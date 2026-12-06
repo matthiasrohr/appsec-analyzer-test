@@ -59,7 +59,7 @@ Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer z
 
 1. `.work/analyzer/<branch>` ist ein Klon des lokalen Checkouts. Vor jedem Suite-Lauf holt das Skript den Stand des lokalen Branches `dev` (Default) bzw. `main`. Uncommittete Änderungen im Checkout gehen nicht ein, und von GitHub wird nichts nachgeladen; dafür im Checkout selbst `git pull` ausführen. Weil der Klon getrennt ist, kann man im Checkout weiterarbeiten, während die Suite läuft.
 2. `.work/sources/<ziel>` wird auf den neuesten Commit gesetzt und mit `git clean` bereinigt.
-3. `assess` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen.
+3. `assess` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen. `.work` ist ein eigenes Git-Repo, damit die `.gitignore`-Einträge, die der Analyzer für jedes Output-Verzeichnis anlegt, dort landen und nicht in diesem Repo.
 4. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
 
 Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`. `--resume` setzt im letzten Verzeichnis fort und holt das Ziel dabei nicht neu, damit der Lauf auf demselben Commit bleibt.

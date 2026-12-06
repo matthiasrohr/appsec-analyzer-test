@@ -225,6 +225,19 @@ def budget(suite: dict, name: str, depth: str) -> float:
     return suite["targets"][name].get("budget", {}).get(depth, suite["budget"][depth])
 
 
+def isolate_work_dir() -> None:
+    """Make .work a Git repository of its own.
+
+    The analyzer adds a .gitignore rule for its output directory to the
+    repository that contains it and does not see that /.work/ already covers
+    it. With .work as that repository the rules land in .work/.gitignore
+    instead of piling up in this repository's .gitignore.
+    """
+    if not (WORK / ".git").exists():
+        WORK.mkdir(exist_ok=True)
+        git("init", "--quiet", str(WORK))
+
+
 def prepare_analyzer(cfg: dict, branch: str) -> Path:
     """Clone the local checkout once, then move to the tip of its branch."""
     clone = WORK / "analyzer" / branch
@@ -301,6 +314,7 @@ class Suite:
         self.suite = suite
         self.cfg = suite["analyzer"]
         self.branch = branch
+        isolate_work_dir()
         self.clone = prepare_analyzer(self.cfg, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
         # FORCE_COLOR keeps the colours in console.log when stdout is no terminal.
