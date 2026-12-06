@@ -8,6 +8,7 @@ directories under .work/runs.
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import sys
 import tempfile
@@ -321,6 +322,106 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(volumes, [f"{run}:{run}"])
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
+
+
+class LocalVerifier(unittest.TestCase):
+    """--local-verifier: a venv on this machine, the app's port on 127.0.0.1 only, this machine's login."""
+
+    CFG = {"compose": "apps/juice-shop/compose.yaml", "service": "app", "port": 3000}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        for patch in (mock.patch.object(suite, "WORK", self.work), mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in suite.CREDENTIALS:
+            os.environ.pop(name, None)
+
+    def main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        outcome = suite.Outcome("juice-shop", "standard", "dry run", kind="verification")
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.object(suite, "TOKEN_FILE", self.work / "no-token"), \
+                mock.patch.object(suite, "Verifier") as verifier, mock.patch.object(suite, "App") as app, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            verifier.return_value.run.return_value = outcome
+            try:
+                code = suite.main()
+            except SystemExit as exit:
+                code = exit.code
+        return code, verifier, app, out.getvalue() + err.getvalue()
+
+    def test_it_needs_no_token_and_publishes_the_port(self):
+        code, verifier, app, out = self.main("--verify-only", "--dry-run", "--local-verifier", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertNotIn("Credentials", out)
+        self.assertTrue(verifier.call_args.args[3])
+        self.assertTrue(app.call_args.args[2])
+        self.assertIn("port published on 127.0.0.1 only", out)
+        self.assertIn("out-of-band findings", out)
+
+    def test_the_container_verifier_still_needs_a_token(self):
+        code, verifier, _, out = self.main("--verify-only", "--dry-run", "juice-shop")
+        self.assertEqual(code, 2)
+        verifier.assert_not_called()
+        self.assertIn("no images", out)
+
+    def test_it_needs_a_verifier_run(self):
+        code, verifier, _, out = self.main("--local-verifier", "juice-shop")
+        self.assertEqual(code, 2)
+        verifier.assert_not_called()
+        self.assertIn("--local-verifier needs --verify or --verify-only", out)
+
+    def test_the_port_is_published_on_loopback_only_and_checked_without_it(self):
+        app = suite.App("juice-shop", self.CFG, publish=True)
+        override = Path(app.compose[app.compose.index("--file", 4) + 1])
+        self.assertEqual(json.loads(override.read_text()),
+                         {"services": {"app": {"ports": ["127.0.0.1::3000"]}}})
+        config = mock.Mock(stdout=json.dumps({"services": {"app": {}}}))
+        with mock.patch.object(suite, "docker", return_value=config) as docker:
+            self.assertEqual(app.check(), "")
+        self.assertNotIn(str(override), docker.call_args.args)
+        self.assertNotIn("--file", suite.App("juice-shop", self.CFG).compose[4:])
+
+    def test_the_url_takes_the_published_port(self):
+        app = suite.App("juice-shop", self.CFG, publish=True)
+        info = {"Config": {"Image": "img", "Labels": {}}, "NetworkSettings": {"Networks": {"net": {}}}}
+        answers = {"ps": "abc\n", "inspect": json.dumps(info), "port": "127.0.0.1:49153\n"}
+
+        def docker(*args):
+            return mock.Mock(stdout=next((v for k, v in answers.items() if k in args), ""))
+
+        with mock.patch.object(suite, "docker", side_effect=docker), mock.patch.object(app, "down"):
+            app.up()
+        self.assertEqual(app.url, "http://127.0.0.1:49153")
+
+    def test_probe_and_verifier_run_on_this_machine(self):
+        verifier = suite.Verifier.__new__(suite.Verifier)
+        verifier.local, verifier.venv = True, Path("/venv")
+        self.assertEqual(verifier.command(["verify"], mock.Mock(), [(Path("/r"), True)], []),
+                         ["/venv/bin/appsec-verifier", "verify"])
+        with mock.patch.object(suite, "checked") as checked:
+            suite.App("juice-shop", self.CFG).probe(verifier, "wait", "http://127.0.0.1:1/", "300")
+        self.assertEqual(checked.call_args.args[:3], (sys.executable, "-I", str(suite.APPS / "probe.py")))
+
+    def test_the_venv_installs_hash_checked_once_per_commit(self):
+        def checked_side_effect(*command):
+            if command[1:3] == ("-m", "venv"):
+                Path(command[3]).mkdir(parents=True)
+
+        with mock.patch.object(suite, "checked", side_effect=checked_side_effect) as checked, \
+                mock.patch.object(suite, "git") as git:
+            venv = suite.prepare_venv(Path("/clone"), "a" * 40)
+            commands = [call.args for call in checked.call_args_list]
+            self.assertIn("--require-hashes", commands[1])
+            self.assertIn("/clone/requirements.lock", commands[1])
+            self.assertEqual(commands[2][-3:], ("--no-deps", "--no-build-isolation", "/clone"))
+            git.assert_called_once_with("clean", "-ffdxq", cwd=Path("/clone"))
+            checked.reset_mock()
+            self.assertEqual(suite.prepare_venv(Path("/clone"), "a" * 40), venv)
+            checked.assert_not_called()
 
 
 if __name__ == "__main__":

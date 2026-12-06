@@ -10,6 +10,7 @@
   ./run-suite.py --container juice-shop       # analyzer in its own container image
   ./run-suite.py --container --verify juice-shop   # then the verifier against the app in Docker
   ./run-suite.py --verify-only juice-shop     # verifier only, against the assessment in results/
+  ./run-suite.py --verify-only --local-verifier juice-shop  # verifier from a venv, with the proof browser
 """
 
 from __future__ import annotations
@@ -353,6 +354,24 @@ def prepare_clone(kind: str, cfg: dict, branch: str) -> Path:
     return clone
 
 
+def prepare_venv(clone: Path, commit: str) -> Path:
+    """A venv with the verifier at commit, as its README installs from a checkout: every package
+    pinned and hash-checked in requirements.lock, then the clone without dependencies. Reused
+    for the same commit."""
+    venv = WORK / "verifier-venv" / commit[:12]
+    if (venv / "complete").is_file():
+        return venv
+    shutil.rmtree(venv, ignore_errors=True)
+    checked(sys.executable, "-m", "venv", str(venv))
+    pip = [str(venv / "bin" / "python"), "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
+    checked(*pip, "--require-hashes", "-r", str(clone / "requirements.lock"))
+    # setup.py copies whole runtime directories; as in the verifier's image, only tracked files go in.
+    git("clean", "-ffdxq", cwd=clone)
+    checked(*pip, "--no-deps", "--no-build-isolation", str(clone))
+    (venv / "complete").touch()
+    return venv
+
+
 def build_image(clone: Path, commit: str, name: str = "appsec-analyzer-suite") -> str:
     """Build the analyzer's or verifier's own image from its Dockerfile in the clone."""
     tag = f"{name}:{commit[:12]}"
@@ -441,7 +460,12 @@ def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> lis
 
 def docker(*args: str) -> subprocess.CompletedProcess:
     """A docker command whose output is shown only when it fails."""
-    done = subprocess.run(["docker", *args], text=True, capture_output=True)
+    return checked("docker", *args)
+
+
+def checked(*command: str) -> subprocess.CompletedProcess:
+    """A command whose output is shown only when it fails."""
+    done = subprocess.run(command, text=True, capture_output=True)
     if done.returncode:
         say(paint((done.stderr.strip() or done.stdout.strip())[-2000:], DIM))
         raise subprocess.CalledProcessError(done.returncode, done.args, done.stdout, done.stderr)
@@ -735,12 +759,26 @@ class App:
     can reach the verifier's loopback listener for SSRF proofs. The analyzer's
     HTTPS check refuses loopback addresses, so during an assessment its container
     joins the app's network instead and uses the service name.
+
+    With publish (--local-verifier) the suite adds a compose file of its own that
+    publishes the port on a free port of this machine's 127.0.0.1, never on
+    another interface. The verifier and apps/probe.py then run on this machine;
+    the app cannot reach their loopback, so SSRF and out-of-band proofs fail.
     """
 
-    def __init__(self, name: str, cfg: dict) -> None:
+    def __init__(self, name: str, cfg: dict, publish: bool = False) -> None:
         self.cfg = cfg
-        self.compose = ["compose", "--project-name", f"appsec-suite-{name}",
-                        "--file", str(ROOT / cfg["compose"])]
+        self.base = ["compose", "--project-name", f"appsec-suite-{name}",
+                     "--file", str(ROOT / cfg["compose"])]
+        self.compose = list(self.base)
+        self.publish = publish
+        if publish:
+            override = WORK / "apps" / f"{name}-publish.yaml"
+            override.parent.mkdir(parents=True, exist_ok=True)
+            # JSON is valid YAML. "127.0.0.1::PORT": a free host port, on loopback only.
+            override.write_text(json.dumps({"services": {cfg["service"]: {
+                "ports": [f"127.0.0.1::{cfg['port']}"]}}}, indent=2) + "\n")
+            self.compose += ["--file", str(override)]
         self.url = f"http://127.0.0.1:{cfg['port']}"
         self.service_url = f"http://{cfg['service']}:{cfg['port']}"
         self.network = ""
@@ -754,8 +792,8 @@ class App:
         return self.image.split("@")[0]
 
     def check(self) -> str:
-        """Why the compose file must not start, or '' when it may."""
-        config = json.loads(docker(*self.compose, "config", "--format", "json").stdout)
+        """Why the compose file must not start, or '' when it may; without the suite's own port."""
+        config = json.loads(docker(*self.base, "config", "--format", "json").stdout)
         services = config.get("services", {})
         if self.cfg["service"] not in services:
             return f"no service {self.cfg['service']} in {self.cfg['compose']}"
@@ -774,6 +812,9 @@ class App:
         self.image = info["Config"].get("Image", "")
         self.labels = info["Config"].get("Labels") or {}
         self.network = next(iter(info["NetworkSettings"]["Networks"]), "")
+        if self.publish:  # "127.0.0.1:49153"
+            address = docker(*self.compose, "port", self.cfg["service"], str(self.cfg["port"])).stdout
+            self.url = f"http://127.0.0.1:{address.split()[0].rpartition(':')[2]}"
 
     def start(self, verifier: Verifier) -> str:
         """Start the app and wait until its ready path answers; the HTTP status it answered with,
@@ -789,7 +830,10 @@ class App:
                         "--timeout", "5"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def probe(self, verifier: Verifier, *args: str) -> subprocess.CompletedProcess:
-        """apps/probe.py with the verifier image's Python, in the app's network namespace."""
+        """apps/probe.py with the verifier image's Python, in the app's network namespace;
+        for a local verifier with this Python, against the published port."""
+        if verifier.local:
+            return checked(sys.executable, "-I", str(APPS / "probe.py"), *args)
         return docker("run", "--rm", "--network", f"container:{self.container}",
                       "--user", verifier.user, "--cap-drop", "ALL",
                       "--security-opt", "no-new-privileges",
@@ -808,22 +852,37 @@ class App:
 
 
 class Verifier:
-    """appsec-verifier in its own container image, against a target app in Docker."""
+    """appsec-verifier against a target app in Docker: in its own container image, or with
+    local (--local-verifier) from a venv on this machine, where its proof browser takes
+    screenshots and HTTP images and confirms XSS findings."""
 
-    def __init__(self, suite: dict, branch: str, steps: Steps) -> None:
+    def __init__(self, suite: dict, branch: str, steps: Steps, local: bool = False) -> None:
         self.suite = suite
         self.cfg = suite["verifier"]
         self.branch = branch
+        self.local = local
         steps.begin("Verifier", f"{branch}: fetching the branch from {self.cfg['checkout']}")
         isolate_work_dir()
         self.clone = prepare_clone("verifier", self.cfg, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
-        steps.update(f"{branch} {self.commit[:8]}: building its container image; "
-                     "the first build takes a few minutes")
-        self.image = build_image(self.clone, self.commit, "appsec-verifier-suite")
-        self.user = container_user()
-        self.version = docker("run", "--rm", self.image, "--version").stdout.strip()
-        steps.end(True, f"{branch} · {self.version} · {self.image} · {steps.elapsed()}")
+        self.image = self.user = self.venv = None
+        if local:
+            steps.update(f"{branch} {self.commit[:8]}: installing it into a venv from "
+                         "requirements.lock; the first install takes a few minutes")
+            self.venv = prepare_venv(self.clone, self.commit)
+            self.version = checked(str(self.venv / "bin" / "appsec-verifier"), "--version").stdout.strip()
+        else:
+            steps.update(f"{branch} {self.commit[:8]}: building its container image; "
+                         "the first build takes a few minutes")
+            self.image = build_image(self.clone, self.commit, "appsec-verifier-suite")
+            self.user = container_user()
+            self.version = docker("run", "--rm", self.image, "--version").stdout.strip()
+        steps.end(True, f"{branch} · {self.version} · {self.image or shown(self.venv)} · {steps.elapsed()}")
+
+    @property
+    def mode(self) -> str:
+        """How the verifier ran, for the console, the manifest and the commit."""
+        return "local, with the proof browser" if self.local else "container, without the proof browser"
 
     def intrusive(self, name: str) -> bool:
         """Whether verify may send write requests: [verifier] intrusive, which an app can override."""
@@ -836,8 +895,10 @@ class Verifier:
 
         The rights as for the analyzer's container. The container sees the
         target's results and source read-only and its own output directory, each
-        under the same path, so paths in args hold.
+        under the same path, so paths in args hold. A local verifier runs from its venv.
         """
+        if self.local:
+            return [str(self.venv / "bin" / "appsec-verifier"), *args]
         names = [n for n in CREDENTIALS if os.environ.get(n)] + env_names
         run = ["docker", "run", "--rm", "--network", f"container:{app.container}",
                "--user", self.user, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -916,12 +977,17 @@ class Verifier:
             mounts = [(dest, True), (outdir, False)] + ([(source, True)] if source else [])
             steps.begin("Preflight" if dry_run else "Verification",
                         "appsec-verifier preflight (tests no finding)" if dry_run else
-                        f"running in its container, working files in {shown(outdir)}",
+                        f"running {'from its venv' if self.local else 'in its container'}, "
+                        f"working files in {shown(outdir)}",
                         output_follows=True)
             say(f"  {' ' * LABEL_WIDTH} {paint(wrapped(shown('appsec-verifier ' + shlex.join(args))), DIM)}")
             say()
-            proc = subprocess.Popen(self.command(args, app, mounts, list(env)),
-                                    env={**os.environ, **env})
+            # As for the local analyzer: FORCE_COLOR keeps the colours in console.log, NO_COLOR
+            # would win over it. The container gets FORCE_COLOR from command().
+            run_env = {**{k: v for k, v in os.environ.items() if k != "NO_COLOR"}, **env}
+            if self.local:
+                run_env["FORCE_COLOR"] = "1"
+            proc = subprocess.Popen(self.command(args, app, mounts, list(env)), env=run_env)
             try:
                 code = proc.wait()
             except KeyboardInterrupt:
@@ -954,8 +1020,8 @@ class Verifier:
             "target": {"name": name, "repo": target["repo"], "commit": commit},
             "depth": depth,
             "assessment": shown(assessment),
-            "verifier": {"branch": self.branch, "commit": self.commit,
-                         "version": self.version, "image": self.image},
+            "verifier": {"branch": self.branch, "commit": self.commit, "version": self.version,
+                         "mode": "local" if self.local else "container", "image": self.image},
             "app": {"compose": cfg["compose"], "image": app.image,
                     "revision": revision or None,
                     "version": app.labels.get("org.opencontainers.image.version")},
@@ -978,7 +1044,7 @@ class Verifier:
         steps.begin("Commit")
         verdicts = summary_value(summary, "Verdicts")
         body = [*summary, "",
-                f"Verifier: {self.version} ({self.commit})",
+                f"Verifier: {self.version} ({self.commit}), {self.mode}",
                 f"App: {app.image}",
                 f"Assessment: {shown(assessment)}, target @ {commit or 'unknown commit'}",
                 f"Cost limit USD {limit:g}, profile {self.cfg['profile']}"]
@@ -1064,7 +1130,7 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
 
 
 def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
-                dry_run: bool) -> None:
+                dry_run: bool, local: bool = False) -> None:
     """What one scan tests: code, app, budget and where the results go."""
     target = suite["targets"][name]
     app = target.get("app") if verify else None
@@ -1076,7 +1142,8 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
         logins = [f"{users} user account{'s' * (users != 1)}"] if users else []
         if app.get("admin"):
             logins.append("an admin")
-        field("App", wrapped(f"{app['compose']} in Docker, no published port"
+        port = "port published on 127.0.0.1 only" if local else "no published port"
+        field("App", wrapped(f"{app['compose']} in Docker, {port}"
                              + (f" · logins: {' and '.join(logins)}" if logins else "")))
     elif verify:
         field("App", paint("none in suite.toml, so no verification", YELLOW))
@@ -1146,7 +1213,14 @@ def main() -> int:
                         help="run only the verifier, against the assessments already in results/")
     parser.add_argument("--verifier", default="main", metavar="BRANCH",
                         help="verifier branch of the local checkout (default: main)")
+    parser.add_argument("--local-verifier", action="store_true",
+                        help="run the verifier from a venv on this machine instead of its container "
+                             "image, so its proof browser (Google Chrome) takes screenshots and HTTP "
+                             "images and confirms XSS findings; the app's port is published on "
+                             "127.0.0.1, so SSRF and out-of-band findings stay unconfirmed")
     opts = parser.parse_args()
+    if opts.local_verifier and not (opts.verify or opts.verify_only):
+        parser.error("--local-verifier needs --verify or --verify-only")
     if opts.verify and opts.verify_only:
         parser.error("--verify and --verify-only exclude each other")
     if opts.verify_only and (opts.resume or opts.container):
@@ -1181,8 +1255,11 @@ def main() -> int:
         field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, {place}: reads each "
                                     "target's code and writes a report with its findings"))
     if verifying:
+        how = ("from a venv on this machine, with the proof browser; SSRF and out-of-band findings "
+               "stay unconfirmed, the app cannot reach its callback" if opts.local_verifier
+               else "in its container image, without the proof browser: no images, no XSS proofs")
         field("Verification", wrapped(f"appsec-verifier {opts.verifier}: starts each target's app "
-                                      "in Docker and tests the findings against it"))
+                                      f"in Docker and tests the findings against it; {how}"))
     assess = 0 if opts.verify_only else sum(budget(suite, n, d) for n, d in scans)
     verify = sum(cost_limit(suite, n) for n, _ in scans) if verifying else 0
     split = f" (assessment {assess:g} + verification {verify:g})" if assess and verify else ""
@@ -1196,16 +1273,19 @@ def main() -> int:
     field("Results", shown(RESULTS) + "/<target>/*-<target>-<depth>.*")
 
     rule("Preparation")
+    # A local verifier uses this machine's claude login, as the local analyzer does.
+    needs_token = opts.container or (verifying and not opts.local_verifier)
     prep = Steps([(title, "") for title, needed in (
-        ("Credentials", opts.container or verifying), ("Analyzer", not opts.verify_only),
+        ("Credentials", needs_token), ("Analyzer", not opts.verify_only),
         ("Verifier", verifying)) if needed])
-    if opts.container or verifying:
+    if needs_token:
         prep.begin("Credentials")
         given = next((n for n in CREDENTIALS if os.environ.get(n)), "")
         problem = load_token_file()
         # Also for a dry run: the verifier's preflight checks the model first, and a JSON login
         # the assessment names costs one model call for its field names.
-        if not problem and verifying and not any(os.environ.get(n) for n in CREDENTIALS):
+        if not problem and verifying and not opts.local_verifier \
+                and not any(os.environ.get(n) for n in CREDENTIALS):
             problem = (f"the verifier runs in a container and needs {' or '.join(CREDENTIALS)}, "
                        f"or the token from claude setup-token in {TOKEN_FILE}; "
                        "a claude login does not carry into it")
@@ -1217,7 +1297,7 @@ def main() -> int:
                  else paint("none set; a claude login does not carry into the container", YELLOW))
     try:
         runner = None if opts.verify_only else Suite(suite, opts.analyzer, opts.container, prep)
-        verifier = Verifier(suite, opts.verifier, prep) if verifying else None
+        verifier = Verifier(suite, opts.verifier, prep, opts.local_verifier) if verifying else None
     except subprocess.CalledProcessError as err:
         prep.end(False, paint(f"{shlex.join(err.cmd)} failed with exit {err.returncode}", RED))
         return 2
@@ -1225,7 +1305,8 @@ def main() -> int:
         prep.end(False, paint(f"{err.filename} not found", RED))
         return 2
     if runner and verifier:
-        runner.rerun += f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
+        runner.rerun += (f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
+                         + (" --local-verifier" if opts.local_verifier else ""))
 
     outcomes = []
 
@@ -1243,9 +1324,9 @@ def main() -> int:
         kind = "assessment"
         # One app for both runs: started by the first that needs it, removed after both.
         target = suite["targets"][name]
-        app = App(name, target["app"]) if verifier and "app" in target else None
+        app = App(name, target["app"], opts.local_verifier) if verifier and "app" in target else None
         steps = Steps(scan_plan(suite, name, depth, runner, verifier, opts.dry_run, opts.resume))
-        scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run)
+        scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run, opts.local_verifier)
         if steps.plan:
             say()
             steps.show()

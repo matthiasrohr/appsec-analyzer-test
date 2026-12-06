@@ -11,6 +11,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - für den HTML-Report Pandoc, für gerenderte Mermaid-Diagramme Mermaid CLI und Chrome
 - für `--container` statt der drei vorigen Punkte Docker und ein Token, siehe [Im Container](#im-container)
 - für `--verify` zusätzlich den Verifier-Checkout, siehe [Verifikation gegen die laufende App](#verifikation-gegen-die-laufende-app)
+- für `--local-verifier` Google Chrome, `unshare` und unprivilegierte User-Namespaces, siehe [Lokaler Verifier mit Proof-Browser](#lokaler-verifier-mit-proof-browser)
 
 ## Aufruf
 
@@ -25,6 +26,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py --container juice-shop             # Analyzer im eigenen Container-Image
 ./run-suite.py --container --verify juice-shop   # danach Verifier gegen die App in Docker
 ./run-suite.py --verify-only juice-shop          # nur Verifier, gegen das Assessment in results/
+./run-suite.py --verify-only --local-verifier juice-shop   # Verifier aus einem venv, mit Proof-Browser
 ```
 
 `--depth` lässt sich wiederholen. Ohne Angabe gelten die Ziele und Tiefen aus `[defaults]` in `suite.toml`, derzeit `juice-shop` mit `standard`. Die Scans laufen nacheinander. Schlägt einer fehl, geht es mit dem nächsten weiter, und das Skript endet mit Exit-Code 1.
@@ -174,7 +176,7 @@ Weitere Beispiele je Anwendung stehen im Kopf des `Makefile`.
 
 `DEPTH` (Default `standard`), `ANALYZER` (`dev`) und `VERIFIER` (`main`) wählen Tiefe und Branches.
 
-Der Verifier läuft immer in seinem eigenen Image. Die Suite baut es wie beim Analyzer aus dem committeten Stand des Branches im lokalen Checkout (`[verifier] checkout`): Klon in `.work/verifier/<branch>`, Tag `appsec-verifier-suite:<commit>`. Uncommittete Änderungen im Checkout gehen nicht ein. Der erste Build dauert einige Minuten und braucht Docker Hub, Debian, PyPI und die npm-Registry. Jeder Verifier-Lauf braucht `CLAUDE_CODE_OAUTH_TOKEN` oder `ANTHROPIC_API_KEY`, wie unter [Im Container](#im-container) beschrieben, auch `-check`: Der Preflight prüft zuerst Modellprofil und Zugang und kontaktiert App und Logins erst danach. Bei einem JSON-Login, den das Assessment nennt (Juice Shop), fragt er das Modell außerdem einmal nach den Feldnamen. Fehlen beide Variablen und die Token-Datei, bricht die Suite mit Exit-Code 2 ab, bevor etwas startet.
+Ohne `--local-verifier` läuft der Verifier in seinem eigenen Image. Die Suite baut es wie beim Analyzer aus dem committeten Stand des Branches im lokalen Checkout (`[verifier] checkout`): Klon in `.work/verifier/<branch>`, Tag `appsec-verifier-suite:<commit>`. Uncommittete Änderungen im Checkout gehen nicht ein. Der erste Build dauert einige Minuten und braucht Docker Hub, Debian, PyPI und die npm-Registry. Jeder Verifier-Lauf braucht `CLAUDE_CODE_OAUTH_TOKEN` oder `ANTHROPIC_API_KEY`, wie unter [Im Container](#im-container) beschrieben, auch `-check`: Der Preflight prüft zuerst Modellprofil und Zugang und kontaktiert App und Logins erst danach. Bei einem JSON-Login, den das Assessment nennt (Juice Shop), fragt er das Modell außerdem einmal nach den Feldnamen. Fehlen beide Variablen und die Token-Datei, bricht die Suite mit Exit-Code 2 ab, bevor etwas startet.
 
 Bei `--container --verify` startet die App schon vor dem Assessment und läuft bis nach der Verifikation; Marker und Setup kommen erst vor der Verifikation. Die HTTPS-Prüfung des Analyzers lehnt Loopback-Adressen ab, deshalb tritt der Analyzer-Container dem Compose-Netzwerk der App bei und bekommt `--base-url http://<service>:<port> --expected-exposure internal`, bei Juice Shop also `http://app:3000`. Der Analyzer schickt einen anonymen GET und zeigt das Ergebnis im Report unter „HTTPS Check of the Deployment“. Es beschreibt den Testcontainer: Der spricht nur HTTP, der Check meldet also immer eine unverschlüsselte Verbindung, und aussagekräftig sind nur die Header, die die App selbst setzt. Kein Modell sieht das Ergebnis, es ändert keinen Befund. Ohne `--verify`, also auch bei `make <ziel>-assess`, startet keine App, und der Abschnitt fehlt im Report.
 
@@ -206,7 +208,17 @@ run-verification-juice-shop-standard.json                    Verifier-Commit, Ap
 
 `evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
 
-Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann, deshalb lassen sich XSS-Befunde so nicht bestätigen. Der GitHub-Workflow verifiziert noch nicht.
+Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann. Im Container-Modus gibt es deshalb weder Screenshots noch HTTP-Bilder im Report, und XSS-Befunde lassen sich nicht bestätigen. Der GitHub-Workflow verifiziert noch nicht.
+
+### Lokaler Verifier mit Proof-Browser
+
+`--local-verifier` (zusammen mit `--verify` oder `--verify-only`) startet den Verifier statt im Image aus einem venv auf diesem Rechner. Dann nimmt sein Proof-Browser, das installierte Google Chrome, Screenshots und HTTP-Bilder auf und bestätigt XSS-Befunde. Der Container-Modus bleibt der Standard.
+
+- Der Verifier kommt aus demselben Klon in `.work/verifier/<branch>`. Die Suite legt dafür `.work/verifier-venv/<commit>` an, wie es die Verifier-README für einen Checkout beschreibt: alle Pakete gepinnt und hash-geprüft aus `requirements.lock`, dann der Klon ohne Abhängigkeiten. Das venv wird je Commit einmal gebaut und wiederverwendet.
+- Die App veröffentlicht ihren Port nur auf `127.0.0.1`, auf einem freien Port. Die Suite ergänzt dafür eine eigene Compose-Datei in `.work/apps/`; die Regeln für `apps/` prüft sie weiter an der Compose-Datei ohne diesen Zusatz. `apps/probe.py` läuft mit dem Python der Suite gegen diesen Port.
+- Es braucht keinen Token: Der Verifier nutzt den `claude`-Login dieses Rechners, wie der lokale Analyzer.
+- SSRF- und Out-of-Band-Befunde bleiben unbestätigt. Der Callback-Listener des Verifiers lauscht nur auf Loopback, und den Loopback des Hosts erreicht die App aus ihrem Container nicht. Das würde nur Host-Networking ändern, das die verwundbare App auf allen Schnittstellen des Hosts erreichbar machte; die Suite verweigert es.
+- Kopf, Konsole und Commit-Nachricht nennen den Modus; `run-verification-*.json` hat dafür `verifier.mode` (`local` oder `container`).
 
 ## GitHub Actions
 

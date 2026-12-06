@@ -1,7 +1,8 @@
 """Readiness and setup requests for a target app, for run-suite.py --verify.
 
 Runs with the Python of the verifier image, in the network namespace of the
-app's container, so 127.0.0.1 is the app. Standard library only.
+app's container, so 127.0.0.1 is the app. With --local-verifier it runs with
+the suite's Python against the port published on 127.0.0.1. Standard library only.
 
   probe.py wait URL SECONDS       wait until URL answers with a status below 400
   probe.py setup BASE_URL STEPS   send the setup requests of [targets.<name>.app]
