@@ -7,7 +7,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - `python3.12` für `run-suite.py` (nur Standardbibliothek)
 - der Analyzer-Checkout mit `.venv` (PyYAML, jsonschema, Jinja2); beide Pfade stehen in `suite.toml`
 - `claude` CLI mit Login für das Profil `claude`
-- Zugriff auf GitHub zum Holen der Zielrepos
+- Zugriff auf GitHub; der Analyzer klont die Zielrepos selbst
 - für den HTML-Report Pandoc, für gerenderte Mermaid-Diagramme Mermaid CLI und Chrome
 
 ## Aufruf
@@ -26,7 +26,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 
 ## Ziele
 
-Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, PyGoat, RailsGoat, GoVWA, Damn Vulnerable LLM Agent und TerraGoat. Gescannt wird jeweils der neueste Commit des Default-Branches, oder der eines Branches, der mit `branch = "..."` gesetzt ist. Alle Tiefen eines Ziels nutzen innerhalb eines Suite-Laufs denselben Commit.
+Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, PyGoat, RailsGoat, GoVWA, Damn Vulnerable LLM Agent und TerraGoat. Die Suite übergibt dem Analyzer nur die Repo-URL. Er klont den neuesten Commit des Default-Branches selbst und prüft dabei auch die Plattform-Einstellungen des Repos, ohne Token nur anhand öffentlicher Daten. Den gescannten Commit liest die Suite danach aus dem Report (`meta.git`).
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
@@ -42,13 +42,12 @@ Der Kopf nennt Analyzer-Branch und -Version, Ziele, Tiefen, Anzahl der Scans und
   Budget     USD 20
   Slug       juice-shop-standard
 
-  ✓ 1/5  Fetch target   bbcf26970885 (default branch)
-  ▸ 2/5  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
+  ▸ 1/4  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
   … Ausgabe des Analyzers …
-  ✓ 2/5  Assessment     exit 0 after 41m 12s
-  ✓ 3/5  Check results  complete · 9 deliverables
-  ✓ 4/5  Publish        results/juice-shop/ · 12 files *-juice-shop-standard.*
-  ✓ 5/5  Commit         4b571fb
+  ✓ 1/4  Assessment     exit 0 after 41m 12s
+  ✓ 2/4  Check results  complete · 9 deliverables · bbcf26970885 (master)
+  ✓ 3/4  Publish        results/juice-shop/ · 12 files *-juice-shop-standard.*
+  ✓ 4/4  Commit         4b571fb
 
   ✓ committed 4b571fb · 118 findings (Critical 4 · High 51 · Medium 63) · USD 18.40 · 41m 12s
 ```
@@ -58,11 +57,10 @@ Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer z
 ## Ablauf je Scan
 
 1. `.work/analyzer/<branch>` ist ein Klon des lokalen Checkouts. Vor jedem Suite-Lauf holt das Skript den Stand des lokalen Branches `dev` (Default) bzw. `main`. Uncommittete Änderungen im Checkout gehen nicht ein, und von GitHub wird nichts nachgeladen; dafür im Checkout selbst `git pull` ausführen. Weil der Klon getrennt ist, kann man im Checkout weiterarbeiten, während die Suite läuft.
-2. `.work/sources/<ziel>` wird auf den neuesten Commit gesetzt und mit `git clean` bereinigt.
-3. `assess` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen. `.work` ist ein eigenes Git-Repo, damit die `.gitignore`-Einträge, die der Analyzer für jedes Output-Verzeichnis anlegt, dort landen und nicht in diesem Repo.
-4. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
+2. `assess --repo <url>` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen. `.work` ist ein eigenes Git-Repo, damit die `.gitignore`-Einträge, die der Analyzer für jedes Output-Verzeichnis anlegt, dort landen und nicht in diesem Repo.
+3. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
 
-Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`. `--resume` setzt im letzten Verzeichnis fort und holt das Ziel dabei nicht neu, damit der Lauf auf demselben Commit bleibt.
+Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`, und `--resume` setzt im letzten Verzeichnis fort. Der Analyzer klont dabei neu; hat sich der Default-Branch inzwischen geändert, beginnt er von vorn und wiederholt alle Modellschritte.
 
 ## Ablage
 

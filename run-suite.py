@@ -40,6 +40,8 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SUMMARY_ROW = re.compile(r"\s+(\S.*?)\s{2,}(\S.*)$")
 SEVERITY = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 USD = re.compile(r"USD\s*([0-9]+(?:\.[0-9]+)?)")
+# meta.git in appsec-assessment.yaml: the commit the analyzer cloned and its branch.
+GIT_META = re.compile(r"^  git:\n    commit_sha: ([0-9a-f]{7,40})\n(?:    branch: (\S+))?", re.M)
 
 # --- console output ----------------------------------------------------------
 
@@ -250,23 +252,15 @@ def prepare_analyzer(cfg: dict, branch: str) -> Path:
     return clone
 
 
-def prepare_target(name: str, target: dict, update: bool) -> tuple[Path, str]:
-    """Clean checkout of the latest commit of the target's branch.
-
-    Without update (for --resume) the clone stays at the commit of the
-    interrupted run.
-    """
-    clone = WORK / "sources" / name
-    if not (clone / ".git").exists():
-        clone.parent.mkdir(parents=True, exist_ok=True)
-        git("clone", "--quiet", "--no-checkout", "--filter=blob:none",
-            target["repo"], str(clone))
-        update = True
-    if update:
-        git("fetch", "--quiet", "--force", "origin", target.get("branch", "HEAD"), cwd=clone)
-        git("checkout", "--quiet", "--force", "--detach", "FETCH_HEAD", cwd=clone)
-    git("clean", "--quiet", "-ffdx", cwd=clone)
-    return clone, git("rev-parse", "HEAD", cwd=clone)
+def scanned_commit(model: Path) -> tuple[str, str]:
+    """Commit and branch the analyzer cloned, from the report's meta.git."""
+    if model.is_file():
+        with model.open(encoding="utf-8", errors="replace") as fh:
+            head = fh.read(64 * 1024)
+        found = GIT_META.search(head)
+        if found:
+            return found.group(1), found.group(2) or ""
+    return "", ""
 
 
 def closing_summary(console: Path) -> list[str]:
@@ -320,7 +314,6 @@ class Suite:
         # FORCE_COLOR keeps the colours in console.log when stdout is no terminal.
         self.env = {**os.environ, "PYTHONPATH": str(self.clone), "FORCE_COLOR": "1"}
         self.version = self.analyzer("--version", capture=True).stdout.strip()
-        self.sources: dict[str, tuple[Path, str]] = {}
 
     def analyzer(self, *args: str, capture: bool = False) -> subprocess.CompletedProcess:
         return subprocess.run([self.cfg["python"], "-m", "appsec_analyzer", *args],
@@ -335,21 +328,8 @@ class Suite:
         field("Budget", f"USD {limit:g}")
         field("Slug", slug)
         say()
-        steps = Steps(("Fetch target", "Preflight") if dry_run else
-                      ("Fetch target", "Assessment", "Check results", "Publish", "Commit"))
-
-        # Every depth of a target scans the same commit within one suite run.
-        steps.begin(paint("cloning or updating", DIM))
-        if name not in self.sources:
-            try:
-                self.sources[name] = prepare_target(name, target, update=not resume)
-            except subprocess.CalledProcessError as err:
-                steps.end(False, f"git {err.cmd[1]} failed with exit {err.returncode}")
-                return Outcome(name, depth, "failed", "(fetch)")
-        source, source_commit = self.sources[name]
-        branch = target.get("branch", "default branch")
-        kept = ", kept for resume" if resume else ""
-        steps.end(True, f"{source_commit[:12]} {paint(f'({branch}{kept})', DIM)}")
+        steps = Steps(("Preflight",) if dry_run else
+                      ("Assessment", "Check results", "Publish", "Commit"))
 
         runs = WORK / "runs" / self.branch / name / depth
         if resume:
@@ -361,7 +341,8 @@ class Suite:
             outdir = earlier[-1]
         else:
             outdir = runs / now().strftime("%Y%m%d-%H%M%S")
-        args = ["assess", "--repo", str(source), "--output", str(outdir),
+        # The analyzer clones the latest commit of the default branch itself.
+        args = ["assess", "--repo", target["repo"], "--output", str(outdir),
                 "--profile", self.cfg["profile"], "--assessment-depth", depth,
                 "--budget", str(limit), "--non-interactive", "--console-log", "color",
                 "--slug", slug, *self.cfg.get("args", []), *target.get("args", [])]
@@ -373,7 +354,7 @@ class Suite:
             steps.begin("appsec-analyzer preflight (no model calls)", output_follows=True)
             say(f"  {' ' * LABEL_WIDTH} {command}")
             say()
-            check = self.analyzer("preflight", "--repo", str(source),
+            check = self.analyzer("preflight", "--repo", target["repo"],
                                   "--profile", self.cfg["profile"],
                                   "--assessment-depth", depth, "--budget", str(limit))
             say()
@@ -421,15 +402,16 @@ class Suite:
             steps.end(False, reason)
             failed.detail = f"({reason})"
             return failed
-        steps.end(True, f"complete · {len(slugged)} deliverables")
+        commit, branch = scanned_commit(outdir / f"appsec-assessment-{slug}.yaml")
+        on = f" · {commit[:12]} ({branch or 'default branch'})" if commit else ""
+        steps.end(True, f"complete · {len(slugged)} deliverables{on}")
 
         steps.begin()
         dest = RESULTS / name
         written = publish(outdir, dest, slug, deliverables)
         summary = closing_summary(outdir / "console.log")
         manifest = {
-            "target": {"name": name, "repo": target["repo"],
-                       "branch": target.get("branch", "default"), "commit": source_commit},
+            "target": {"name": name, "repo": target["repo"], "branch": branch, "commit": commit},
             "depth": depth,
             "analyzer": {"branch": self.branch, "commit": self.commit,
                          "version": self.version},
@@ -451,7 +433,7 @@ class Suite:
         findings = summary_value(summary, "Findings")
         body = [*summary, "",
                 f"Analyzer: {self.version} ({self.commit})",
-                f"Target: {target['repo']} @ {source_commit}",
+                f"Target: {target['repo']} @ {commit or 'unknown commit'}",
                 f"Depth: {depth}, budget USD {limit}, profile {self.cfg['profile']}"]
         files = f":(glob){rel}/*-{slug}.*"
         try:
@@ -481,13 +463,14 @@ def list_targets(suite: dict) -> None:
         mark = paint("●", GREEN) if name in defaults else " "
         limits = " / ".join(f"{budget(suite, name, d):g}" for d in DEPTHS)
         rows.append((mark, paint(name, BOLD) if name in defaults else name,
-                     target.get("branch", "default"), limits, target["about"]))
+                     limits, target["about"]))
     say(paint("Predefined targets", BOLD))
     say()
-    table(("", "Target", "Branch", "Budget USD", "Application"), rows)
+    table(("", "Target", "Budget USD", "Application"), rows)
     say()
     say(paint(f"  ● default target · default depth: {', '.join(suite['defaults']['depths'])}"
               f" · budget per depth: {' / '.join(DEPTHS)}", DIM))
+    say(paint("  The analyzer clones the latest commit of each repository's default branch.", DIM))
 
 
 def print_summary(outcomes: list[Outcome]) -> None:
