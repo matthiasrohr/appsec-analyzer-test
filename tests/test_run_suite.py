@@ -1,5 +1,5 @@
 """run-suite.py: the token file, the credential check before a verifier run, intrusive mode,
-colours in the analyzer's console log.
+colours in the analyzer's console log, the steps each scan shows before it starts.
 
   python3.12 -m unittest discover -s tests
 """
@@ -10,6 +10,7 @@ import io
 import os
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -80,6 +81,12 @@ class TokenFile(unittest.TestCase):
         verifier.assert_not_called()
         self.assertIn(str(self.file), out)
 
+    def test_the_header_names_the_targets_before_anything_starts(self):
+        code, _, out = self.main("--verify-only", "juice-shop")
+        self.assertEqual(code, 2)
+        self.assertLess(out.index("OWASP Juice Shop"), out.index("Preparation"))
+        self.assertIn("up to USD 30", out)
+
     def test_verifier_with_a_readable_file_stops_without_showing_the_token(self):
         self.write(TOKEN, 0o644)
         code, verifier, out = self.main("--verify-only", "--dry-run", "juice-shop")
@@ -128,8 +135,9 @@ class ConsoleColours(unittest.TestCase):
                 mock.patch.object(suite, "isolate_work_dir"), \
                 mock.patch.object(suite, "prepare_clone", return_value=Path("/clone")), \
                 mock.patch.object(suite, "git", return_value="0" * 40), \
-                mock.patch.object(suite.Suite, "analyzer", return_value=mock.Mock(stdout="appsec-analyzer x")):
-            runner = suite.Suite(suite.load_suite(), "dev", container=False)
+                mock.patch.object(suite.Suite, "analyzer", return_value=mock.Mock(stdout="appsec-analyzer x")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            runner = suite.Suite(suite.load_suite(), "dev", False, suite.Steps([("Analyzer", "")]))
         self.assertNotIn("NO_COLOR", runner.env)
         self.assertEqual(runner.env["FORCE_COLOR"], "1")
 
@@ -140,6 +148,50 @@ class ConsoleColours(unittest.TestCase):
             command = runner.command(["assess"])
         self.assertIn("FORCE_COLOR=1", command)
         self.assertFalse(any("NO_COLOR" in part for part in command))
+
+
+class Plan(unittest.TestCase):
+    """The steps a scan lists up front are those it runs, in that order."""
+
+    ASSESS = ["Assessment", "Check results", "Publish", "Commit"]
+
+    def titles(self, name="juice-shop", container=True, verify=True, assess=True, dry_run=False):
+        runner = types.SimpleNamespace(image="img" if container else None) if assess else None
+        verifier = types.SimpleNamespace(intrusive=lambda name: True) if verify else None
+        plan = suite.scan_plan(suite.load_suite(), name, "standard", runner, verifier, dry_run, False)
+        return [title for title, _ in plan]
+
+    def test_full_test_starts_the_app_once_before_the_assessment(self):
+        self.assertEqual(self.titles(), ["App", *self.ASSESS, "Source", "Setup", "Verification",
+                                         "Publish", "Commit"])
+
+    def test_a_local_analyzer_leaves_the_app_to_the_verifier(self):
+        self.assertEqual(self.titles(container=False),
+                         [*self.ASSESS, "Source", "App", "Setup", "Verification", "Publish", "Commit"])
+
+    def test_assessment_only(self):
+        self.assertEqual(self.titles(verify=False), self.ASSESS)
+
+    def test_a_target_without_an_app_gets_no_verification(self):
+        self.assertEqual(self.titles(name="webgoat"), self.ASSESS)
+
+    def test_verify_only_and_its_dry_run(self):
+        self.assertEqual(self.titles(assess=False),
+                         ["Source", "App", "Setup", "Verification", "Publish", "Commit"])
+        self.assertEqual(self.titles(assess=False, dry_run=True), ["Source", "App", "Setup", "Preflight"])
+
+    def test_dry_run_of_both(self):
+        self.assertEqual(self.titles(dry_run=True), ["Preflight", "Source", "App", "Setup", "Preflight"])
+
+    def test_steps_start_by_title_and_name_what_did_not_run(self):
+        steps = suite.Steps([(t, "") for t in ("App", "Assessment", "Check results", "Publish")])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            steps.begin("Assessment")  # no app to start
+            steps.end(False, "exit 1")
+            steps.skip_rest()
+        self.assertIn("2/4", out.getvalue())
+        self.assertIn("not run: Check results, Publish", out.getvalue())
 
 
 if __name__ == "__main__":

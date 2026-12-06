@@ -39,22 +39,51 @@ Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-
 
 ## Konsolenausgabe
 
-Der Kopf nennt Analyzer-Branch und -Version, Ziele, Tiefen, Anzahl der Scans und das Gesamtbudget. Jeder Scan bekommt einen eigenen Abschnitt mit nummerierten Schritten; `▸` heißt läuft, `✓` erledigt, `✗` fehlgeschlagen:
+Der Kopf erscheint sofort, bevor etwas gebaut oder gestartet wird: die Ziele mit ihrer Beschreibung aus `suite.toml`, die Tiefen, was Analyzer und Verifier tun, die Anzahl der Scans mit dem Budget und gegebenenfalls der Modus. Ziele ohne App markiert er bei `--verify` mit „no app, not verified“. Danach kommt die Vorbereitung in eigenen Schritten: Zugangsdaten (nur die Quelle, nie der Wert), Analyzer und Verifier mit Branch, Version und Image. Solange ein Image gebaut wird, steht das in der laufenden Zeile.
+
+Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle Schritte mit dem, was sie tun. Bei `--verify` laufen Assessment und Verifikation unter einer Nummerierung. `▸` heißt läuft, `✓` erledigt, `✗` fehlgeschlagen; nach einem Fehler nennt eine Zeile die Schritte, die nicht mehr laufen:
 
 ```
-━━ [1/1] juice-shop · standard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Target     juice-shop  https://github.com/juice-shop/juice-shop.git
-  Budget     USD 20
-  Slug       juice-shop-standard
+━━ Preparation ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ✓ 1/3  Credentials  CLAUDE_CODE_OAUTH_TOKEN from ~/.config/appsec-suite/oauth-token
+  ✓ 2/3  Analyzer     dev · 743fa223 (2026-12-06) · appsec-analyzer-suite:743fa2235663 · 4s
+  ✓ 3/3  Verifier     main · 0.1.0a1 (dcf8c464, 2026-12-06) · appsec-verifier-suite:dcf8c46477fb · 2s
 
-  ▸ 1/4  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
+━━ [1/1] juice-shop · standard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Target       juice-shop  OWASP Juice Shop: TypeScript, Express, Angular
+  Code         https://github.com/juice-shop/juice-shop.git, latest commit of the default branch
+  App          apps/juice-shop/compose.yaml in Docker, no published port · logins: 2 user accounts
+               and an admin
+  Budget       assessment USD 20 · verification USD 30
+  Results      results/juice-shop/*-juice-shop-standard.*
+
+   1  App            start apps/juice-shop/compose.yaml; the analyzer's HTTPS check reads the
+                     headers it sets
+   2  Assessment     appsec-analyzer reads the code and writes the report with its findings
+   3  Check results  the run is complete and wrote *-juice-shop-standard.*
+   4  Publish        copy the report to results/juice-shop/
+   5  Commit         commit the assessment
+   6  Source         check out the scanned commit, read-only for the verifier
+   7  Setup          place a marker file for path-traversal proofs
+   8  Verification   appsec-verifier sends requests to the app to confirm or refute each finding,
+                     with marked write requests where only a write shows it
+   9  Publish        copy the verification and the annotated report to results/juice-shop/
+  10  Commit         commit the verification
+
+  ✓  1/10  App            bkimminich/juice-shop:v20.5.0 · the analyzer reaches it at http://app:3000 · 25s
+  ▸  2/10  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
   … Ausgabe des Analyzers …
-  ✓ 1/4  Assessment     exit 0 after 41m 12s
-  ✓ 2/4  Check results  complete · 9 deliverables · bbcf26970885 (master)
-  ✓ 3/4  Publish        results/juice-shop/ · 12 files *-juice-shop-standard.*
-  ✓ 4/4  Commit         4b571fb
+  ✓  2/10  Assessment     exit 0 after 40m 12s
+  ✓  3/10  Check results  complete · 9 deliverables · bbcf26970885 (master)
+  ✓  4/10  Publish        results/juice-shop/ · 12 files *-juice-shop-standard.*
+  ✓  5/10  Commit         4b571fb
 
-  ✓ committed 4b571fb · 118 findings (Critical 4 · High 51 · Medium 63) · USD 18.40 · 41m 12s
+  ✓ committed 4b571fb · 127 findings (Critical 7 · High 48 · Medium 72) · USD 19.37 · 40m 12s
+
+  ✓  6/10  Source         .work/sources/juice-shop/bbcf26970885… @ bbcf26970885
+  ✓  7/10  Setup          marker /juice-shop/verifier-marker.txt
+  ▸  8/10  Verification   running in its container, working files in .work/verify/main/juice-shop/…
+  … Ausgabe des Verifiers …
 ```
 
 Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen. Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.

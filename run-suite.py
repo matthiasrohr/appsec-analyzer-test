@@ -78,7 +78,7 @@ TTY = sys.stdout.isatty()
 COLOR = not os.environ.get("NO_COLOR") and (TTY or bool(os.environ.get("FORCE_COLOR")))
 BOLD, DIM, RED, GREEN, YELLOW, CYAN = "1", "90", "31", "32", "33", "36"
 SEVERITY_COLOR = {"Critical": RED, "High": YELLOW}
-LABEL_WIDTH = 10
+LABEL_WIDTH = 12
 
 
 def paint(text: str, *codes: str) -> str:
@@ -89,6 +89,9 @@ def paint(text: str, *codes: str) -> str:
 
 
 def say(text: str = "") -> None:
+    if Steps.open_line:  # other output goes below the line of a running step
+        print(flush=True)
+        Steps.open_line = False
     print(text, flush=True)
 
 
@@ -113,33 +116,71 @@ def wrapped(text: str) -> str:
 
 
 class Steps:
-    """Numbered steps of one scan: '▸' while running, then '✓' or '✗'."""
+    """Numbered steps, listed with what each does before the first one starts.
 
-    def __init__(self, titles: tuple[str, ...]) -> None:
-        self.titles = titles
+    '▸' marks the running step, then '✓' or '✗' its end. On a terminal the line
+    of a short step stays open and its end replaces it.
+    """
+
+    open_line = False  # shared with say(), which ends an open line before other output
+
+    def __init__(self, plan: list[tuple[str, str]]) -> None:
+        self.plan = plan  # (title, what the step does)
+        self.size = max((len(title) for title, _ in plan), default=0)
         self.index = 0
-        self.pending = False
+        self.title = ""
+        self.running = False
+        self.started = now()
+
+    def show(self) -> None:
+        """The plan: each step with what it does."""
+        digits = len(str(len(self.plan)))
+        indent = " " * (digits + self.size + 6)
+        for number, (title, about) in enumerate(self.plan, 1):
+            about = textwrap.fill(about, width() - 2, initial_indent=indent, subsequent_indent=indent,
+                                  break_on_hyphens=False, break_long_words=False)[len(indent):]
+            say(f"  {paint(str(number).rjust(digits), DIM)}  {title.ljust(self.size)}  {paint(about, DIM)}")
 
     def _line(self, mark: str, detail: str) -> str:
-        number = paint(f"{self.index}/{len(self.titles)}", DIM)
-        title = self.titles[self.index - 1].ljust(max(map(len, self.titles)))
-        return f"  {mark} {number}  {paint(title, BOLD)}  {detail}".rstrip()
+        total = len(self.plan)
+        number = paint(f"{self.index}/{total}".rjust(2 * len(str(total)) + 1), DIM)
+        return f"  {mark} {number}  {paint(self.title.ljust(self.size), BOLD)}  {detail}".rstrip()
 
-    def begin(self, detail: str = "", output_follows: bool = False) -> None:
-        """Start the next step; a short step's line is replaced when it ends."""
-        self.index += 1
+    def begin(self, title: str, detail: str = "", output_follows: bool = False) -> None:
+        """Start the next planned step with this title; a short step's line is replaced when it ends."""
+        later = [t for t, _ in self.plan[self.index:]]
+        self.index += later.index(title) + 1 if title in later else 1
+        self.title, self.running, self.started = title, True, now()
         line = self._line(paint("▸", CYAN, BOLD), detail)
         if output_follows:
             say(line)
         elif TTY:
             print(line, end="", flush=True)
-            self.pending = True
+            Steps.open_line = True
+
+    def update(self, detail: str) -> None:
+        """New detail on the open line of the running step."""
+        if Steps.open_line:
+            print("\r\x1b[K" + self._line(paint("▸", CYAN, BOLD), detail), end="", flush=True)
 
     def end(self, ok: bool, detail: str = "") -> None:
         mark = paint("✓", GREEN, BOLD) if ok else paint("✗", RED, BOLD)
-        prefix = "\r\x1b[K" if self.pending else ""
-        self.pending = False
+        prefix = "\r\x1b[K" if Steps.open_line else ""
+        Steps.open_line = False
+        self.running = False
         say(prefix + self._line(mark, detail))
+
+    def elapsed(self) -> str:
+        """Time since the running step began."""
+        return duration(round((now() - self.started).total_seconds()))
+
+    def skip_rest(self) -> None:
+        """Name the planned steps that do not run after a failure."""
+        later = [title for title, _ in self.plan[self.index:]]
+        if later:
+            total, first = len(self.plan), self.index + 1
+            numbers = f"{first}/{total}" if first == total else f"{first}–{total}/{total}"
+            say(paint(f"  – {numbers}  not run: {', '.join(later)}", DIM))
 
 
 def visible(text: str) -> int:
@@ -258,6 +299,12 @@ def budget(suite: dict, name: str, depth: str) -> float:
     return suite["targets"][name].get("budget", {}).get(depth, suite["budget"][depth])
 
 
+def cost_limit(suite: dict, name: str) -> float:
+    """The verifier's cost limit for the target's app; 0 without an app."""
+    app = suite["targets"][name].get("app")
+    return app.get("cost_limit", suite["verifier"]["cost_limit"]) if app else 0
+
+
 def isolate_work_dir() -> None:
     """Make .work a Git repository of its own.
 
@@ -287,9 +334,7 @@ def prepare_clone(kind: str, cfg: dict, branch: str) -> Path:
 def build_image(clone: Path, commit: str, name: str = "appsec-analyzer-suite") -> str:
     """Build the analyzer's or verifier's own image from its Dockerfile in the clone."""
     tag = f"{name}:{commit[:12]}"
-    say(paint(f"Building container image {tag} …", DIM))
-    subprocess.run(["docker", "build", "--quiet", "--tag", tag, str(clone)],
-                   check=True, stdout=subprocess.DEVNULL)
+    docker("build", "--quiet", "--tag", tag, str(clone))
     return tag
 
 
@@ -476,13 +521,17 @@ def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
 
 
 class Suite:
-    def __init__(self, suite: dict, branch: str, container: bool) -> None:
+    def __init__(self, suite: dict, branch: str, container: bool, steps: Steps) -> None:
         self.suite = suite
         self.cfg = suite["analyzer"]
         self.branch = branch
+        steps.begin("Analyzer", f"{branch}: fetching the branch from {self.cfg['checkout']}")
         isolate_work_dir()
         self.clone = prepare_clone("analyzer", self.cfg, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
+        if container:
+            steps.update(f"{branch} {self.commit[:8]}: building its container image; "
+                         "the first build takes a few minutes")
         self.image = build_image(self.clone, self.commit) if container else None
         self.user = container_user() if container else None
         self.rerun = f"./run-suite.py{' --container' if container else ''} --analyzer {branch}"
@@ -491,6 +540,8 @@ class Suite:
         self.env = {**{k: v for k, v in os.environ.items() if k != "NO_COLOR"},
                     "PYTHONPATH": str(self.clone), "FORCE_COLOR": "1"}
         self.version = self.analyzer("--version", capture=True).stdout.strip()
+        steps.end(True, " · ".join(filter(None, (branch, self.version.removeprefix("appsec-analyzer "),
+                                                 self.image, steps.elapsed()))))
 
     def command(self, args: list[str] | tuple[str, ...], mount: Path | None = None,
                 network: str | None = None) -> list[str]:
@@ -513,25 +564,19 @@ class Suite:
         return subprocess.run(self.command(args, mount), cwd=self.clone, env=self.env, text=True,
                               stdout=subprocess.PIPE if capture else None)
 
-    def run(self, name: str, depth: str, resume: bool, dry_run: bool,
+    def run(self, name: str, depth: str, resume: bool, dry_run: bool, steps: Steps,
             verifier: Verifier | None = None, app: App | None = None) -> Outcome:
         target = self.suite["targets"][name]
         # The app of a run with the verifier also serves the analyzer's HTTPS check, from its container.
         app = app if self.image and not dry_run else None
         limit = budget(self.suite, name, depth)
         slug = f"{name}-{depth}"
-        field("Target", f"{paint(name, BOLD, CYAN)}  {paint(target['repo'], DIM)}")
-        field("Budget", f"USD {limit:g}")
-        field("Slug", slug)
-        say()
-        steps = Steps(("Preflight",) if dry_run else
-                      ("Assessment", "Check results", "Publish", "Commit"))
 
         runs = WORK / "runs" / self.branch / name / depth
         if resume:
             earlier = sorted(p for p in runs.glob("*") if p.is_dir())
             if not earlier:
-                steps.begin()
+                steps.begin("Assessment")
                 steps.end(False, "no earlier run to resume")
                 return Outcome(name, depth, "skipped", "(no earlier run)")
             outdir = earlier[-1]
@@ -549,7 +594,7 @@ class Suite:
         command = paint(wrapped(shown("appsec-analyzer " + shlex.join(args))), DIM)
 
         if dry_run:
-            steps.begin("appsec-analyzer preflight (no model calls)", output_follows=True)
+            steps.begin("Preflight", "appsec-analyzer preflight (no model calls)", output_follows=True)
             say(f"  {' ' * LABEL_WIDTH} {command}")
             say()
             check = self.analyzer("preflight", "--repo", target["repo"],
@@ -561,14 +606,16 @@ class Suite:
                 return Outcome(name, depth, "failed", f"(preflight exit {check.returncode})")
             return Outcome(name, depth, "dry run")
 
-        verb = "resuming" if resume else "running"
-        steps.begin(f"{verb}, working files in {shown(outdir)}", output_follows=True)
-        if app and (problem := app.check()):
-            steps.end(False, problem)
-            return Outcome(name, depth, "failed", "(compose file)")
         if app:
+            steps.begin("App", f"starting {app.cfg['compose']}")
+            if problem := app.check():
+                steps.end(False, problem)
+                return Outcome(name, depth, "failed", "(compose file)")
             app.start(verifier)
-            say(f"  {' ' * LABEL_WIDTH} {paint(f'app {app.image} at {app.service_url}', DIM)}")
+            steps.end(True, f"{app.short_image} · the analyzer reaches it at {app.service_url}"
+                            f" · {steps.elapsed()}")
+        verb = "resuming" if resume else "running"
+        steps.begin("Assessment", f"{verb}, working files in {shown(outdir)}", output_follows=True)
         say(f"  {' ' * LABEL_WIDTH} {command}")
         say()
         runs.mkdir(parents=True, exist_ok=True)
@@ -591,7 +638,7 @@ class Suite:
             failed.detail = f"(exit {code})"
             return failed
 
-        steps.begin()
+        steps.begin("Check results")
         listing = self.analyzer("results", "--output", str(outdir), capture=True, mount=runs)
         try:
             results = json.loads(listing.stdout)
@@ -609,7 +656,7 @@ class Suite:
         on = f" · {commit[:12]} ({branch or 'default branch'})" if commit else ""
         steps.end(True, f"complete · {len(slugged)} deliverables{on}")
 
-        steps.begin()
+        steps.begin("Publish")
         dest = RESULTS / name
         written = publish(outdir, dest, slug, deliverables)
         summary = closing_summary(outdir / "console.log")
@@ -633,7 +680,7 @@ class Suite:
         rel = str(dest.relative_to(ROOT))
         steps.end(True, f"{rel}/ · {len(written) + 1} files *-{slug}.*")
 
-        steps.begin()
+        steps.begin("Commit")
         findings = summary_value(summary, "Findings")
         body = [*summary, "",
                 f"Analyzer: {self.version} ({self.commit})",
@@ -681,6 +728,11 @@ class App:
         self.container = ""
         self.image = ""
         self.labels: dict[str, str] = {}
+
+    @property
+    def short_image(self) -> str:
+        """The image without its digest, for the console."""
+        return self.image.split("@")[0]
 
     def check(self) -> str:
         """Why the compose file must not start, or '' when it may."""
@@ -737,20 +789,20 @@ class App:
 class Verifier:
     """appsec-verifier in its own container image, against a target app in Docker."""
 
-    def __init__(self, suite: dict, branch: str) -> None:
+    def __init__(self, suite: dict, branch: str, steps: Steps) -> None:
         self.suite = suite
         self.cfg = suite["verifier"]
         self.branch = branch
+        steps.begin("Verifier", f"{branch}: fetching the branch from {self.cfg['checkout']}")
         isolate_work_dir()
         self.clone = prepare_clone("verifier", self.cfg, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
+        steps.update(f"{branch} {self.commit[:8]}: building its container image; "
+                     "the first build takes a few minutes")
         self.image = build_image(self.clone, self.commit, "appsec-verifier-suite")
         self.user = container_user()
         self.version = docker("run", "--rm", self.image, "--version").stdout.strip()
-
-    def limit(self, name: str) -> float:
-        app = self.suite["targets"][name].get("app")
-        return app.get("cost_limit", self.cfg["cost_limit"]) if app else 0
+        steps.end(True, f"{branch} · {self.version} · {self.image} · {steps.elapsed()}")
 
     def intrusive(self, name: str) -> bool:
         """Whether verify may send write requests: [verifier] intrusive, which an app can override."""
@@ -773,52 +825,48 @@ class Verifier:
             run += ["--volume", f"{path}:{path}{':ro' if read_only else ''}"]
         return [*run, self.image, *args]
 
-    def run(self, name: str, depth: str, dry_run: bool, app: App | None = None) -> Outcome:
+    def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
+            app: App | None = None) -> Outcome:
         target = self.suite["targets"][name]
         cfg = target.get("app")
         if not cfg:
             return Outcome(name, depth, "skipped", "(no app in suite.toml)", kind="verification")
+        say()
         slug = f"{name}-{depth}"
         dest = RESULTS / name
         assessment = dest / f"appsec-assessment-{slug}.yaml"
-        limit = self.limit(name)
-        say()
-        field("Verify", f"{shown(assessment)} · app {cfg['compose']}"
-                        + ("" if dry_run else f" · USD {limit:g}"))
-        say()
-        steps = Steps(("Source", "App", "Setup", "Preflight") if dry_run else
-                      ("Source", "App", "Setup", "Verification", "Publish", "Commit"))
+        limit = cost_limit(self.suite, name)
         if not assessment.is_file():
-            steps.begin()
+            steps.begin("Source")
             steps.end(False, f"no assessment yet; run one first, e.g. make {name}-full-test")
             return Outcome(name, depth, "skipped", "(no assessment)", kind="verification")
         commit, _ = scanned_commit(assessment)
 
-        steps.begin()
+        steps.begin("Source")
         source = checkout_source(target["repo"], commit, name) if commit else None
         steps.end(True, f"{shown(source)} @ {commit[:12]}" if source else
                   "scanned commit unknown; the agent gets no --source")
 
         problem = app.check()
         if problem:
-            steps.begin()
+            steps.begin("App")
             steps.end(False, problem)
             return Outcome(name, depth, "failed", "(compose file)", kind="verification")
         outdir = WORK / "verify" / self.branch / name / depth / now().strftime("%Y%m%d-%H%M%S")
         notes = []
         started = now()
         try:
-            reused = bool(app.container)
-            steps.begin(f"starting {cfg['compose']}")
-            app.start(self)
-            steps.end(True, f"{app.image} · {'running since the assessment' if reused else 'ready'}")
+            if not app.container:  # otherwise running since the assessment
+                steps.begin("App", f"starting {cfg['compose']}")
+                app.start(self)
+                steps.end(True, f"{app.short_image} · ready · {steps.elapsed()}")
             revision = app.labels.get("org.opencontainers.image.revision", "")
             if revision and commit and not (revision.startswith(commit[:7])
                                             or commit.startswith(revision[:7])):
                 notes.append(("Version", paint(f"app image built from {revision[:12]}, "
                                                f"assessment scanned {commit[:12]}", YELLOW)))
 
-            steps.begin()
+            steps.begin("Setup")
             marker = app.place_marker(cfg["marker"]) if cfg.get("marker") else None
             setup = cfg.get("setup", [])
             if setup:
@@ -845,7 +893,8 @@ class Verifier:
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
             mounts = [(dest, True), (outdir, False)] + ([(source, True)] if source else [])
-            steps.begin("appsec-verifier preflight (tests no finding)" if dry_run else
+            steps.begin("Preflight" if dry_run else "Verification",
+                        "appsec-verifier preflight (tests no finding)" if dry_run else
                         f"running in its container, working files in {shown(outdir)}",
                         output_follows=True)
             say(f"  {' ' * LABEL_WIDTH} {paint(wrapped(shown('appsec-verifier ' + shlex.join(args))), DIM)}")
@@ -877,7 +926,7 @@ class Verifier:
             return Outcome(name, depth, "failed", f"(exit {code})", seconds=seconds,
                            kind="verification", notes=[*notes, ("Files", shown(outdir))])
 
-        steps.begin()
+        steps.begin("Publish")
         written = publish_verification(outdir, dest, slug)
         summary = verifier_summary(outdir / "console.log")
         manifest = {
@@ -905,7 +954,7 @@ class Verifier:
         rel = str(dest.relative_to(ROOT))
         steps.end(True, f"{rel}/ · {len(written) + 1} files")
 
-        steps.begin()
+        steps.begin("Commit")
         verdicts = summary_value(summary, "Verdicts")
         body = [*summary, "",
                 f"Verifier: {self.version} ({self.commit})",
@@ -951,6 +1000,70 @@ def list_targets(suite: dict) -> None:
               f" · budget per depth: {' / '.join(DEPTHS)}", DIM))
     say(paint("  The analyzer clones the latest commit of each repository's default branch.", DIM))
     say(paint("  ✓ App: starts in Docker for --verify, from apps/<target>/compose.yaml.", DIM))
+
+
+def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier: Verifier | None,
+              dry_run: bool, resume: bool) -> list[tuple[str, str]]:
+    """The steps of one scan in the order they run, each with what it does."""
+    app = suite["targets"][name].get("app") if verifier else None
+    dest = f"{shown(RESULTS / name)}/"
+    plan = []
+    if runner and dry_run:
+        plan.append(("Preflight", "appsec-analyzer preflight: repository access and provider "
+                                  "setup; no model calls"))
+    elif runner:
+        if app and runner.image:
+            plan.append(("App", f"start {app['compose']}; the analyzer's HTTPS check reads the "
+                                "headers it sets"))
+        plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
+                                "appsec-analyzer reads the code and writes the report with its findings"),
+                 ("Check results", f"the run is complete and wrote *-{name}-{depth}.*"),
+                 ("Publish", f"copy the report to {dest}"),
+                 ("Commit", "commit the assessment")]
+    if app:
+        plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
+        if not (runner and runner.image and not dry_run):  # else it runs since the assessment
+            plan.append(("App", f"start {app['compose']} and wait until it answers"))
+        count = len(app.get("setup", []))
+        setup = [f"send {count} setup request{'s' * (count != 1)}"] if count else []
+        if app.get("marker"):
+            setup.append("place a marker file for path-traversal proofs")
+        plan.append(("Setup", ", ".join(setup) or "nothing to prepare"))
+        if dry_run:
+            plan.append(("Preflight", "appsec-verifier preflight: app, setup and logins; "
+                                      "tests no finding"))
+        else:
+            writes = (", with marked write requests where only a write shows it"
+                      if verifier.intrusive(name) else "")
+            plan += [("Verification", "appsec-verifier sends requests to the app to confirm or "
+                                      f"refute each finding{writes}"),
+                     ("Publish", f"copy the verification and the annotated report to {dest}"),
+                     ("Commit", "commit the verification")]
+    return plan
+
+
+def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
+                dry_run: bool) -> None:
+    """What one scan tests: code, app, budget and where the results go."""
+    target = suite["targets"][name]
+    app = target.get("app") if verify else None
+    field("Target", f"{paint(name, BOLD, CYAN)}  {paint(target['about'], DIM)}")
+    field("Code", target["repo"] + paint(", latest commit of the default branch" if assess else
+                                         ", the commit the assessment in results/ scanned", DIM))
+    if app:
+        users = len(app.get("accounts", []))
+        logins = [f"{users} user account{'s' * (users != 1)}"] if users else []
+        if app.get("admin"):
+            logins.append("an admin")
+        field("App", wrapped(f"{app['compose']} in Docker, no published port"
+                             + (f" · logins: {' and '.join(logins)}" if logins else "")))
+    elif verify:
+        field("App", paint("none in suite.toml, so no verification", YELLOW))
+    budgets = ([f"assessment USD {budget(suite, name, depth):g}"] if assess else []) + \
+              ([f"verification USD {cost_limit(suite, name):g}"] if app else [])
+    if budgets and not dry_run:
+        field("Budget", " · ".join(budgets))
+    field("Results", f"{shown(RESULTS / name)}/*-{name}-{depth}.*")
 
 
 def print_summary(outcomes: list[Outcome]) -> None:
@@ -1022,46 +1135,29 @@ def main() -> int:
     depths = select_depths(suite, opts.depth)
     scans = [(name, depth) for name in targets for depth in depths]
 
+    # Printed before anything starts: what the suite tests, and how.
     say(paint("appsec-analyzer test suite", BOLD))
     say()
-    if opts.container or verifying:
-        problem = load_token_file()
-        if problem:
-            say(paint(f"✗ {problem}", RED, BOLD))
-            return 2
-    # Also for a dry run: the verifier's preflight checks the model first, and a JSON login the
-    # assessment names costs one model call for its field names.
-    if verifying and not any(os.environ.get(n) for n in CREDENTIALS):
-        say(paint(f"✗ The verifier runs in a container and needs {' or '.join(CREDENTIALS)}, "
-                  f"or the token from claude setup-token in {TOKEN_FILE}; "
-                  "a claude login does not carry into it.", RED, BOLD))
-        return 2
-    what = f"Analyzer {opts.analyzer}"
-    try:
-        runner = None if opts.verify_only else Suite(suite, opts.analyzer, opts.container)
-        what = f"Verifier {opts.verifier}"
-        verifier = Verifier(suite, opts.verifier) if verifying else None
-    except subprocess.CalledProcessError as err:
-        say(paint(f"✗ {what} not ready: {shlex.join(err.cmd)} "
-                  f"failed with exit {err.returncode}", RED, BOLD))
-        return 2
-    except FileNotFoundError as err:
-        say(paint(f"✗ {what} not ready: {err.filename} not found", RED, BOLD))
-        return 2
-    if runner and verifier:
-        runner.rerun += f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
-    if runner:
-        field("Analyzer", f"{paint(opts.analyzer, BOLD)} · {runner.version.removeprefix('appsec-analyzer ')}")
-        if runner.image:
-            field("Container", runner.image)
-    if verifier:
-        field("Verifier", f"{paint(opts.verifier, BOLD)} · {verifier.version} · {verifier.image}")
-    field("Targets", wrapped(", ".join(targets)))
+    size = max(map(len, targets))
+    rows = []
+    for name in targets:
+        row = f"{paint(name.ljust(size), BOLD)}  {paint(suite['targets'][name]['about'], DIM)}"
+        if verifying and "app" not in suite["targets"][name]:
+            row += paint(" · no app, not verified", YELLOW)
+        rows.append(row)
+    field("Targets", ("\n" + " " * (LABEL_WIDTH + 3)).join(rows))
     field("Depths", ", ".join(depths))
-    limits = sum(budget(suite, n, d) for n, d in scans) if runner else 0
-    if verifier:
-        limits += sum(verifier.limit(n) for n, _ in scans)
-    field("Scans", f"{len(scans)} · up to USD {limits:g} in total")
+    if not opts.verify_only:
+        place = "in its container image" if opts.container else "from its local clone"
+        field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, {place}: reads each "
+                                    "target's code and writes a report with its findings"))
+    if verifying:
+        field("Verification", wrapped(f"appsec-verifier {opts.verifier}: starts each target's app "
+                                      "in Docker and tests the findings against it"))
+    assess = 0 if opts.verify_only else sum(budget(suite, n, d) for n, d in scans)
+    verify = sum(cost_limit(suite, n) for n, _ in scans) if verifying else 0
+    split = f" (assessment {assess:g} + verification {verify:g})" if assess and verify else ""
+    field("Scans", f"{len(scans)} · up to USD {assess + verify:g} in total{split}")
     if opts.dry_run:
         field("Mode", paint("dry run: preflight only, no model calls", YELLOW))
     elif opts.resume:
@@ -1070,9 +1166,43 @@ def main() -> int:
         field("Mode", paint("verify only: the assessments already in results/", YELLOW))
     field("Results", shown(RESULTS) + "/<target>/*-<target>-<depth>.*")
 
+    rule("Preparation")
+    prep = Steps([(title, "") for title, needed in (
+        ("Credentials", opts.container or verifying), ("Analyzer", not opts.verify_only),
+        ("Verifier", verifying)) if needed])
+    if opts.container or verifying:
+        prep.begin("Credentials")
+        given = next((n for n in CREDENTIALS if os.environ.get(n)), "")
+        problem = load_token_file()
+        # Also for a dry run: the verifier's preflight checks the model first, and a JSON login
+        # the assessment names costs one model call for its field names.
+        if not problem and verifying and not any(os.environ.get(n) for n in CREDENTIALS):
+            problem = (f"the verifier runs in a container and needs {' or '.join(CREDENTIALS)}, "
+                       f"or the token from claude setup-token in {TOKEN_FILE}; "
+                       "a claude login does not carry into it")
+        if problem:
+            prep.end(False, paint(problem, RED))
+            return 2
+        prep.end(True, f"{given} from the environment" if given else
+                 f"CLAUDE_CODE_OAUTH_TOKEN from {TOKEN_FILE}" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
+                 else paint("none set; a claude login does not carry into the container", YELLOW))
+    try:
+        runner = None if opts.verify_only else Suite(suite, opts.analyzer, opts.container, prep)
+        verifier = Verifier(suite, opts.verifier, prep) if verifying else None
+    except subprocess.CalledProcessError as err:
+        prep.end(False, paint(f"{shlex.join(err.cmd)} failed with exit {err.returncode}", RED))
+        return 2
+    except FileNotFoundError as err:
+        prep.end(False, paint(f"{err.filename} not found", RED))
+        return 2
+    if runner and verifier:
+        runner.rerun += f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
+
     outcomes = []
 
-    def report(outcome: Outcome) -> None:
+    def report(outcome: Outcome, steps: Steps) -> None:
+        if not outcome.ok:
+            steps.skip_rest()
         say()
         say("  " + outcome.line())
         for label, value in outcome.notes:
@@ -1085,12 +1215,18 @@ def main() -> int:
         # One app for both runs: started by the first that needs it, removed after both.
         target = suite["targets"][name]
         app = App(name, target["app"]) if verifier and "app" in target else None
+        steps = Steps(scan_plan(suite, name, depth, runner, verifier, opts.dry_run, opts.resume))
+        scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run)
+        if steps.plan:
+            say()
+            steps.show()
+            say()
         try:
             if runner:
-                report(runner.run(name, depth, opts.resume, opts.dry_run, verifier, app))
+                report(runner.run(name, depth, opts.resume, opts.dry_run, steps, verifier, app), steps)
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"
-                report(verifier.run(name, depth, opts.dry_run, app))
+                report(verifier.run(name, depth, opts.dry_run, steps, app), steps)
         except KeyboardInterrupt:
             say()
             if kind == "assessment":
@@ -1101,8 +1237,10 @@ def main() -> int:
                     "the verifier's files stay in .work/verify/.")
             return 130
         except subprocess.CalledProcessError as err:
+            if steps.running:
+                steps.end(False, f"{shlex.join(err.cmd[:2])} failed with exit {err.returncode}")
             report(Outcome(name, depth, "failed",
-                           f"({shlex.join(err.cmd[:2])} exit {err.returncode})", kind=kind))
+                           f"({shlex.join(err.cmd[:2])} exit {err.returncode})", kind=kind), steps)
         finally:
             if app:
                 app.down()
