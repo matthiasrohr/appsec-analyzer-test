@@ -732,3 +732,239 @@ class LocalVerifier(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PAUSE_STOP = "\x1b[33m⏸ Assessment paused as requested after phase 4/8 Controls\x1b[0m\n" \
+    "  Status       finished steps are kept\n" \
+    "  Used         USD 1.37 of 12.00 used at API prices; a call still running is not counted\n" \
+    "  Continue     run the same command again with --resume\n"
+BUDGET_STOP = "⏸ Assessment paused\n  Reason       budget exhausted\n" \
+    "  Used         USD 12.00 of 12.00 used at API prices\n"
+
+
+class PauseAfter(unittest.TestCase):
+    """--pause-after: a run that stops where it was asked (exit 4) passes; any other stop fails."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(suite, "WORK", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.runner = suite.Suite.__new__(suite.Suite)
+        self.runner.suite = suite.load_suite()
+        self.runner.cfg, self.runner.branch, self.runner.image = self.runner.suite["analyzer"], "dev", None
+        self.runner.clone, self.runner.env, self.runner.rerun = Path("/clone"), {}, "./run-suite.py"
+
+    def run_with(self, code, console, pause_after="controls", quiet=False):
+        """The analyzer writes console as its console.log and ends with code."""
+        calls = []
+
+        def popen(command, **kwargs):
+            calls.append((command, kwargs))
+            outdir = Path(command[command.index("--output") + 1])
+            outdir.mkdir(parents=True, exist_ok=True)
+            (outdir / "console.log").write_text(console)
+            if kwargs.get("stdout"):
+                kwargs["stdout"].write(console)
+            proc = mock.Mock()
+            proc.wait.return_value = code
+            return proc
+
+        with mock.patch.object(suite.subprocess, "Popen", side_effect=popen), \
+                contextlib.redirect_stdout(io.StringIO()):
+            outcome = self.runner.run("juice-shop", "quick", False, False, suite.SilentSteps([]),
+                                      pause_after=pause_after, quiet=quiet)
+        return outcome, calls
+
+    def test_a_pause_at_the_asked_phase_passes_with_its_cost(self):
+        outcome, [(command, _)] = self.run_with(4, "12:00:00  start\n" + PAUSE_STOP)
+        self.assertEqual((outcome.status, outcome.ok), ("paused", True))
+        self.assertEqual(outcome.detail, "after phase 4/8 Controls")
+        self.assertEqual(outcome.cost, "USD 1.37")
+        self.assertEqual(command[command.index("--pause-after") + 1], "controls")
+        self.assertNotIn("--progress-file", command)
+
+    def test_a_budget_stop_or_a_failure_fails(self):
+        for code, console in ((3, BUDGET_STOP), (1, "✗ Assessment failed\n"), (2, "usage: …\n")):
+            with self.subTest(code=code):
+                outcome, _ = self.run_with(code, console)
+                self.assertEqual((outcome.status, outcome.ok), ("failed", False))
+                self.assertEqual(outcome.detail, f"(exit {code})")
+
+    def test_the_phase_name_when_the_console_does_not_tell_it(self):
+        outcome, _ = self.run_with(4, "")
+        self.assertEqual((outcome.status, outcome.detail), ("paused", "after controls"))
+
+    def test_without_pause_after_exit_4_fails(self):
+        outcome, [(command, _)] = self.run_with(4, PAUSE_STOP, pause_after=None)
+        self.assertEqual(outcome.status, "failed")
+        self.assertNotIn("--pause-after", command)
+
+    def test_quiet_sends_the_output_and_the_progress_into_the_run(self):
+        outcome, [(command, kwargs)] = self.run_with(4, PAUSE_STOP, quiet=True)
+        self.assertEqual(Path(command[command.index("--progress-file") + 1]),
+                         outcome.run_dir / suite.PROGRESS_FILE)
+        self.assertEqual(kwargs["stderr"], suite.subprocess.STDOUT)
+        self.assertIn("paused as requested after phase 4/8", (outcome.run_dir / suite.OUTPUT_FILE).read_text())
+
+    def test_it_applies_to_assessments_only(self):
+        for args in (["--compact", "--verify"], ["--pause-after", "controls", "--verify-only"],
+                     ["--pause-after", "controls", "--dry-run"], ["--pause-after", "4"]):
+            with self.subTest(args=args), mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                suite.main()
+
+
+class CompatAll(unittest.TestCase):
+    def test_make_compat_all_names_every_target_of_suite_toml(self):
+        done = subprocess.run(["make", "-n", "compat-all"], cwd=ROOT, text=True, check=True,
+                              stdout=subprocess.PIPE)
+        named = done.stdout.split("--depth quick", 1)[1].split()
+        self.assertEqual(named, list(suite.load_suite()["targets"]))
+
+
+class CompactView(unittest.TestCase):
+    """--compact: one line per scan; details only below one that failed."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.run = Path(tmp.name)
+
+    def test_the_phase_and_the_cost_so_far_from_the_progress_file(self):
+        progress = self.run / suite.PROGRESS_FILE
+        self.assertEqual(suite.live_state(progress), ("", "", ""))
+        progress.write_text(
+            '{"event": "run_start", "lines": ["Budget  model calls stop at $12.00"]}\n'
+            '{"event": "phase_done", "phase": "Reconnaissance", "number": 1, "total": 8, '
+            '"detail": "1m07s · ≈ USD 0.16 · USD 0.16 of 12.00 used at API prices"}\n'
+            '{"event": "phase_start", "phase": "Architecture", "number": 2, "total": 8, "left": "~21m", '
+            '"detail": "x"}\n'
+            '{"event": "progr')  # still being written
+        self.assertEqual(suite.live_state(progress), ("2/8 Architecture", "USD 0.16", "~21m"))
+        progress.write_text('{"event": "run_start", "lines": []}\n')
+        self.assertEqual(suite.live_state(progress), ("starting the analysis", "", ""))
+
+    def lines(self, outcomes, output=None):
+        out = io.StringIO()
+        view = suite.Compact([(o.name, o.depth) for o in outcomes])
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", False):
+            for outcome in outcomes:
+                view.begin(outcome.name, outcome.depth)
+                view.end(outcome, output)
+        return suite.ANSI.sub("", out.getvalue())
+
+    def test_a_passed_scan_is_one_line_with_cost_and_time(self):
+        out = self.lines([suite.Outcome("juice-shop", "quick", "paused", "after phase 4/8 Controls",
+                                        cost="USD 1.37", seconds=252)])
+        self.assertRegex(out, r"\n  ✓ \[1/1\] juice-shop  after phase 4/8 Controls\s+USD 1\.37\s+4m 12s\n$")
+
+    def test_a_failed_scan_shows_its_phase_the_end_of_the_output_and_how_to_continue(self):
+        (self.run / suite.PROGRESS_FILE).write_text(
+            '{"event": "phase_start", "phase": "Architecture", "number": 2, "total": 8}\n')
+        output = self.run / suite.OUTPUT_FILE
+        output.write_text("noise\n" * 20 + "\x1b[31m✗ Assessment failed\x1b[0m\n  Reason   ValueError: x\n")
+        failed = suite.Outcome("webgoat", "quick", "failed", "(exit 1)", seconds=160, run_dir=self.run,
+                               notes=[("Continue", "./run-suite.py --resume webgoat --depth quick")])
+        out = self.lines([failed], output)
+        self.assertRegex(out, r"✗ \[1/1\] webgoat  failed in 2/8 Architecture \(exit 1\)")
+        self.assertIn("      ✗ Assessment failed\n        Reason   ValueError: x\n", out)
+        self.assertEqual(out.count("noise"), 6)  # the last eight lines only
+        self.assertRegex(out, r"Continue\s+\./run-suite\.py --resume webgoat --depth quick")
+
+    def test_a_long_error_message_wraps_and_keeps_every_word(self):
+        output = self.run / suite.OUTPUT_FILE
+        message = "appsec-analyzer assess: error: argument --pause-after: invalid choice: '4' " \
+                  "(choose from reconnaissance, architecture, trust-boundaries, controls, " \
+                  "threat-analysis, consolidation, abuse-cases)"
+        output.write_text(message + "\n")
+        out = self.lines([suite.Outcome("dvwa", "quick", "failed", "(exit 2)", seconds=1)], output)
+        details = out.split("1s\n", 1)[1].split("      Output")[0]
+        self.assertEqual(" ".join(details.split()), message)
+        self.assertTrue(all(len(line) <= 100 for line in out.splitlines()))
+
+    def test_ctrl_c_ends_the_line_names_the_resume_and_stops_the_suite(self):
+        runner = mock.Mock(branch="dev", rerun="./run-suite.py --container --analyzer dev --compact")
+        done = suite.Outcome("juice-shop", "quick", "paused", "after phase 4/8 Controls",
+                             cost="USD 1.37", seconds=252)
+        runner.run.side_effect = [done, KeyboardInterrupt()]
+        opts = types.SimpleNamespace(resume=False, pause_after="controls")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", False), \
+                mock.patch.object(suite, "latest_run", return_value=None):
+            code = suite.run_compact([("juice-shop", "quick"), ("dvwa", "quick"), ("vampi", "quick")],
+                                     runner, opts)
+        text = suite.ANSI.sub("", out.getvalue())
+        self.assertEqual(code, 130)
+        self.assertEqual(runner.run.call_count, 2)  # vampi does not start
+        self.assertRegex(text, r"⏸ \[2/3\] dvwa\s+interrupted")
+        self.assertIn("--compact --resume dvwa --depth quick", text)
+        self.assertRegex(text, r"1 passed · 1 interrupted · 1 not run · USD 1\.37")
+
+    def test_on_a_terminal_every_scan_shows_from_the_start(self):
+        view = suite.Compact([("juice-shop", "quick"), ("dvwa", "quick"), ("vampi", "quick")])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", True):
+            view.begin("juice-shop", "quick")
+            view.tick(None)
+            view.end(suite.Outcome("juice-shop", "quick", "paused", "after phase 4/8 Controls",
+                                   cost="USD 1.37", seconds=252), None)
+            view.begin("dvwa", "quick")
+        raw = out.getvalue()  # no colours in tests, only the cursor movements
+        text = suite.ANSI.sub("", raw)
+        first = raw.split("\x1b[")[0]  # before the first redraw
+        self.assertRegex(first, r"━━ Apps ━+\n\s+App\s+Result\s+Cost\s+Time\n.*pre-run checks.*\n"
+                                r"  · \[2/3\] dvwa\n  · \[3/3\] vampi\n\n  3 to go · 0s\n")
+        last = raw.rsplit("\x1b[J", 1)[1]
+        self.assertRegex(text, r"✓ \[1/3\] juice-shop  after phase 4/8 Controls")
+        self.assertRegex(last, r"\[2/3\] dvwa\s+pre-run checks.*\n  · \[3/3\] vampi\n\n  1 passed · 2 to go · USD 1\.37")
+
+    def test_before_the_first_scan_the_list_shows_every_app_with_what_it_is(self):
+        view = suite.Compact([("juice-shop", "quick"), ("dvwa", "quick")],
+                             {"juice-shop": "OWASP Juice Shop: TypeScript", "dvwa": "DVWA: PHP, MariaDB"})
+        steps = suite.CompactSteps([("Analyzer", "")], view)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", True):
+            view.draw()
+            steps.begin("Analyzer", "dev 846b2601: building its container image")
+            steps.end(True, "dev · 846b2601")
+        raw = out.getvalue()
+        self.assertIn("building its container image\n\n━━ Apps", raw)
+        last = raw.rsplit("\x1b[J", 1)[1]
+        self.assertRegex(last, r"^  Analyzer     dev · 846b2601\n\n━━ Apps ━+\n.*\n"
+                               r"  · \[1/2\] juice-shop  OWASP Juice Shop: TypeScript\n"
+                               r"  · \[2/2\] dvwa        DVWA: PHP, MariaDB\n\n  2 to go")
+
+
+class CompactHeader(unittest.TestCase):
+    def test_its_own_head_and_no_preparation_block(self):
+        out = io.StringIO()
+        argv = ["run-suite.py", "--compact", "--pause-after", "controls", "--depth", "quick", "juice-shop", "dvwa"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(suite, "Suite") as runner, \
+                mock.patch.object(suite, "run_compact", return_value=0) as run, \
+                contextlib.redirect_stdout(out):
+            runner.return_value.rerun = "./run-suite.py --analyzer dev"
+            self.assertEqual(suite.main(), 0)
+        text = suite.ANSI.sub("", out.getvalue())
+        self.assertTrue(text.startswith("━━ appsec-analyzer compatibility run ━"))
+        self.assertRegex(text, r"Test\s+2 apps up to the end of the phase controls; passed when the analyzer "
+                               r"stops there\n")
+        self.assertRegex(text, r"Depth\s+quick · budget at most USD 24\n")
+        for normal in ("Preparation", "Targets", "Assessment"):
+            self.assertNotIn(normal, text)
+        self.assertEqual(run.call_args.args[0], [("juice-shop", "quick"), ("dvwa", "quick")])
+        self.assertEqual(runner.return_value.rerun, "./run-suite.py --analyzer dev --compact --pause-after controls")
+
+    def test_a_preparation_step_is_one_row_or_its_failure(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", False):
+            steps = suite.CompactSteps([("Credentials", ""), ("Analyzer", "")])
+            steps.begin("Credentials")
+            steps.end(True, "CLAUDE_CODE_OAUTH_TOKEN from the environment")
+            steps.begin("Analyzer", "building")
+            steps.update("still building")
+            steps.end(False, "docker build failed with exit 1")
+        text = suite.ANSI.sub("", out.getvalue())
+        self.assertEqual(text, "  Credentials  CLAUDE_CODE_OAUTH_TOKEN from the environment\n"
+                               "  Analyzer     ✗ docker build failed with exit 1\n")

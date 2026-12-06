@@ -49,16 +49,49 @@
 #
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.
+#
+# Compatibility run: the chosen targets up to the end of the phase controls,
+# one line each; details only for a scan that did not get there.
+#
+#   make compat COMPAT="juice-shop dvwa"
+#   make compat COMPAT="'*goat'" PAUSE_AFTER=architecture ANALYZER=main
+#   make compat-all                    every target in COMPAT_ALL below
 
 DEPTH ?= standard
 ANALYZER ?= dev
 VERIFIER ?= main
 # Extra run-suite.py options, as the GitHub workflow passes them.
 ARGS ?=
+# make compat: the targets or patterns, the phase to stop after and the depth.
+COMPAT ?=
+# PAUSE_AFTER: the phase after which the analyzer stops, in run order:
+#   reconnaissance, architecture, trust-boundaries, controls, threat-analysis,
+#   consolidation, abuse-cases
+# controls is the last phase that runs once for the whole system; from
+# threat-analysis on, work and cost grow with the number of components.
+PAUSE_AFTER ?= controls
+COMPAT_DEPTH ?= quick
+# make compat-all: every target of suite.toml by name; tests/test_run_suite.py
+# fails when a target is missing here.
+COMPAT_ALL = \
+	juice-shop dvwa webgoat vulnerableapp nodegoat crapi vampi dvga pygoat \
+	railsgoat govwa oopssec-store aspgoat dvla finbot dvmcp terragoat \
+	wrongsecrets androgoat \
+	insecure-spring-app insecure-large-spring-app insecure-python-app insecure-ai-app \
+	spring-petclinic jhipster-sample-app eshop lobsters miniflux linkding umami \
+	saleor ory-kratos
+COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) $(ARGS)
 
-.PHONY: list
+.PHONY: list compat compat-all
 list:
 	./run-suite.py --list
+
+compat:
+	@test -n "$(COMPAT)" || { echo 'make compat needs COMPAT="target ..."; all targets: make compat-all'; exit 2; }
+	$(COMPAT_RUN) $(COMPAT)
+
+compat-all:
+	$(COMPAT_RUN) $(COMPAT_ALL)
 
 %-full-test:
 	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*

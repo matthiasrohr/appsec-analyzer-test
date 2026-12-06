@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import datetime as dt
 import fnmatch
@@ -30,7 +31,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import textwrap
+import time
 
 if sys.version_info < (3, 12):
     sys.exit(f"run-suite.py needs Python 3.12; python {sys.version.split()[0]} started it.\n"
@@ -44,6 +47,9 @@ WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
 # In each run directory: the analyzer branch that started it, so --resume picks a run of the same branch.
 BRANCH_FILE = "analyzer-branch"
+# In each run directory of --compact: the analyzer's progress events and its console output.
+PROGRESS_FILE = "progress.jsonl"
+OUTPUT_FILE = "analyzer-output.log"
 # In each run directory once --publish or --commit published it: the commit.
 PUBLISHED_FILE = "published"
 DEPTHS = ("quick", "standard", "thorough")
@@ -78,6 +84,18 @@ DOLLARS = re.compile(r"\$([0-9]+(?:\.[0-9]+)?) of \$")
 PHASE_DONE = re.compile(r"^\d\d:\d\d:\d\d\s+\d+/\d+ (\S+(?: \S+)*)\s{2,}done\s+(.*)$")
 PHASE_COST = re.compile(r"≈ USD ([0-9]+(?:\.[0-9]+)?)")
 SPAN = re.compile(r"^(?:(\d+)h ?)?(?:(\d+)m)?(?:(\d+)s)?$")
+# The phases after which the analyzer's --pause-after can stop a run, in run order. A run that
+# stopped there exits with 4, apart from failures, budget stops and interruptions, and its
+# console.log names the phase: "⏸ Assessment paused as requested after phase 4/8 Controls".
+PAUSE_PHASES = ("reconnaissance", "architecture", "trust-boundaries", "controls",
+                "threat-analysis", "consolidation", "abuse-cases")
+PAUSED_EXIT = 4
+PAUSED = re.compile(r"Assessment paused as requested after phase (\d+)/(\d+) (\S.*?)\s*$", re.M)
+# What a stopped run spent, from its stop message: "Used  USD 0.21 of 20.00 used at API prices".
+USED = re.compile(r"^\s+Used\s+USD ([0-9]+(?:\.[0-9]+)?) of ", re.M)
+# The running total in a progress record: "… · USD 8.20 of 20.00 used at API prices".
+SPENT = re.compile(r"USD ([0-9]+(?:\.[0-9]+)?) of [0-9.]+ used")
+SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 # A verified finding in a summary table of verification.md:
 # "| 🟥 **Verified** | [T-008](#t-008) · Title | 🔴 Critical | What the test showed |"
 VERIFIED_ROW = re.compile(r"^\| [^|]*\*\*Verified[^|]*\| \[([A-Z]+-\d+)\]\([^)]*\) · (.*?) \| (.*?) \|")
@@ -262,10 +280,11 @@ class Outcome:
 
     @property
     def ok(self) -> bool:
-        return self.status in ("complete", "committed", "dry run")
+        return self.status in ("complete", "committed", "dry run", "paused")
 
     def status_text(self) -> str:
-        colour = {"complete": GREEN, "committed": GREEN, "dry run": YELLOW}.get(self.status, RED)
+        colour = {"complete": GREEN, "committed": GREEN, "paused": GREEN,
+                  "dry run": YELLOW}.get(self.status, RED)
         mark = "✓" if self.ok else "✗"
         return paint(f"{mark} {self.status} {self.detail}".rstrip(), colour)
 
@@ -390,9 +409,13 @@ def prepare_venv(clone: Path, commit: str) -> Path:
 
 
 def build_image(clone: Path, commit: str, name: str = "appsec-analyzer-suite") -> str:
-    """Build the analyzer's or verifier's own image from its Dockerfile in the clone."""
+    """Build the analyzer's or verifier's own image from its Dockerfile in the clone; an image
+    this suite built for the same commit before is used again."""
     tag = f"{name}:{commit[:12]}"
-    docker("build", "--quiet", "--tag", tag, str(clone))
+    known = subprocess.run(["docker", "image", "inspect", tag], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+    if known.returncode:
+        docker("build", "--quiet", "--tag", tag, str(clone))
     return tag
 
 
@@ -492,6 +515,27 @@ def analyzer_phases(console: Path) -> list[dict]:
                                   "seconds": span_seconds(columns[-1]) if columns else None,
                                   "usd": float(cost.group(1)) if cost else None}
     return list(phases.values())
+
+
+def paused_at(console: Path) -> tuple[int, int, str] | None:
+    """Phase number, total and name where --pause-after stopped the run, from its console.log."""
+    try:
+        match = PAUSED.search(ANSI.sub("", console.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return None
+    return (int(match.group(1)), int(match.group(2)), match.group(3)) if match else None
+
+
+def spent_text(console: Path) -> str:
+    """'USD 1.23': what a run that stopped spent, from its stop message, else from its phases."""
+    try:
+        text = ANSI.sub("", console.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return ""
+    if used := USED.findall(text):
+        return f"USD {float(used[-1]):.2f}"
+    costs = [p["usd"] for p in analyzer_phases(console) if p.get("usd") is not None]
+    return f"USD {sum(costs):.2f}" if costs else ""
 
 
 def verified_findings(report: Path) -> list[dict]:
@@ -746,7 +790,11 @@ class Suite:
                               stdout=subprocess.PIPE if capture else None)
 
     def run(self, name: str, depth: str, resume: bool, dry_run: bool, steps: Steps,
-            verifier: Verifier | None = None, app: App | None = None) -> Outcome:
+            verifier: Verifier | None = None, app: App | None = None, pause_after: str | None = None,
+            quiet: bool = False, tick=None) -> Outcome:
+        """One assessment. Quiet, the analyzer writes its console to OUTPUT_FILE in the run directory
+        instead of to this terminal, and a progress file next to it; tick(progress file) runs while
+        it works."""
         target = self.suite["targets"][name]
         # The app of a run with the verifier also serves the analyzer's HTTPS check, from its container.
         app = app if self.image and not dry_run else None
@@ -768,6 +816,11 @@ class Suite:
             args += ["--base-url", app.service_url, "--expected-exposure", "internal"]
         if resume:
             args.append("--resume")
+        if pause_after:
+            args += ["--pause-after", pause_after]
+        output = run_dir / OUTPUT_FILE if quiet else None
+        if output:
+            args += ["--progress-file", str(run_dir / PROGRESS_FILE)]
         command = paint(wrapped(shown("appsec-analyzer " + shlex.join(args))), DIM)
 
         if dry_run:
@@ -793,25 +846,43 @@ class Suite:
                             f"{app.service_url} · {steps.elapsed()}")
         verb = "resuming" if resume else "running"
         steps.begin("Assessment", f"{verb}, working files in {shown(outdir)}", output_follows=True)
-        say(f"  {' ' * LABEL_WIDTH} {command}")
-        say()
+        if not output:
+            say(f"  {' ' * LABEL_WIDTH} {command}")
+            say()
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / BRANCH_FILE).write_text(self.branch + "\n")
         started = now()
-        proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None),
-                                cwd=self.clone, env=self.env)
-        try:
-            code = proc.wait()
-        except KeyboardInterrupt:
-            proc.wait()  # the analyzer got the interrupt too and stops on its own
-            raise
+        with open(output, "w") if output else contextlib.nullcontext() as out:
+            proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None),
+                                    cwd=self.clone, env=self.env, stdout=out,
+                                    stderr=subprocess.STDOUT if out else None)
+            try:
+                while True:
+                    try:
+                        code = proc.wait(timeout=0.1 if tick else None)
+                        break
+                    except subprocess.TimeoutExpired:
+                        tick(run_dir / PROGRESS_FILE)
+            except KeyboardInterrupt:
+                proc.wait()  # the analyzer got the interrupt too and stops on its own
+                raise
         finished = now()
         seconds = round((finished - started).total_seconds())
-        say()
-        steps.end(code == 0, f"exit {code} after {duration(seconds)}")
-        failed = Outcome(name, depth, "failed", seconds=seconds,
+        if not output:
+            say()
+        paused = code == PAUSED_EXIT and bool(pause_after)
+        steps.end(code == 0 or paused, f"exit {code} after {duration(seconds)}"
+                                       + (" · paused as --pause-after asked" if paused else ""))
+        failed = Outcome(name, depth, "failed", seconds=seconds, run_dir=run_dir,
+                         cost=spent_text(outdir / "console.log"),
                          notes=[("Files", shown(outdir)),
                                 ("Continue", f"{self.rerun} --resume {name} --depth {depth}")])
+        if paused:
+            stop = paused_at(outdir / "console.log")
+            failed.status = "paused"
+            failed.detail = f"after phase {stop[0]}/{stop[1]} {stop[2]}" if stop else f"after {pause_after}"
+            failed.phases = analyzer_phases(outdir / "console.log")
+            return failed
         if code != 0:
             failed.detail = f"(exit {code})"
             return failed
@@ -1362,6 +1433,308 @@ def publish_scans(scans: list[tuple[str, str]]) -> int:
     return 1 if failed else 0
 
 
+# --- compact view ------------------------------------------------------------
+
+def live_state(progress: Path) -> tuple[str, str, str]:
+    """The phase a running assessment is in ('3/8 Trust boundaries'), what it has spent so far and
+    the analyzer's guess of the time left ('~21m'), from its progress file; empty before the
+    first record."""
+    phase = spent = left = ""
+    try:
+        lines = progress.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return phase, spent, left
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue  # the analyzer may be writing it right now
+        if not isinstance(record, dict):
+            continue
+        if record.get("event") == "run_start" and not phase:
+            phase = "starting the analysis"
+        if record.get("phase") and record.get("number") and record.get("total"):
+            phase = f"{record['number']}/{record['total']} {record['phase']}"
+            left = str(record.get("left") or "")
+        if found := SPENT.search(str(record.get("detail", ""))):
+            spent = f"USD {float(found.group(1)):.2f}"
+    return phase, spent, CONTROL.sub("", left)[:12]
+
+
+class SilentSteps(Steps):
+    """Steps that print nothing: the compact view shows one line per scan instead."""
+
+    def begin(self, title: str, detail: str = "", output_follows: bool = False) -> None:
+        self.running = True
+
+    def update(self, detail: str) -> None:
+        pass
+
+    def end(self, ok: bool, detail: str = "") -> None:
+        self.running = False
+
+    def skip_rest(self) -> None:
+        pass
+
+
+class CompactSteps(Steps):
+    """The preparation in the compact header: a spinner above the list of apps while a step runs,
+    then one row for it."""
+
+    def __init__(self, plan: list[tuple[str, str]], view: Compact | None = None) -> None:
+        super().__init__(plan)
+        self.view = view
+        self.spinner = None
+
+    def begin(self, title: str, detail: str = "", output_follows: bool = False) -> None:
+        self.title, self.detail, self.running, self.started = title, detail, True, now()
+        if TTY and self.view:
+            self.view.prep = self
+            self.stop = threading.Event()
+            self.spinner = threading.Thread(target=self._spin, daemon=True)
+            self.spinner.start()
+
+    def _spin(self) -> None:
+        while True:
+            self.view.frame += 1
+            self.view.draw()
+            if self.stop.wait(0.1):
+                return
+
+    def update(self, detail: str) -> None:
+        self.detail = detail
+
+    def end(self, ok: bool, detail: str = "") -> None:
+        if self.spinner:
+            self.stop.set()
+            self.spinner.join()
+            self.spinner = None
+        if self.view:
+            self.view.prep = None
+            self.view.clear()
+        self.running = False
+        field(self.title, detail if ok else paint(f"✗ {detail}", RED))
+        if ok and self.view:
+            self.view.draw()
+
+    def skip_rest(self) -> None:
+        pass
+
+
+def compact_header(suite: dict, scans: list[tuple[str, str]], depths: list[str],
+                   opts: argparse.Namespace) -> None:
+    """The head of the compact view: what it tests and how; the preparation adds its rows."""
+    title = "appsec-analyzer compatibility run" if opts.pause_after else "appsec-analyzer test suite"
+    say(rule_text(title))
+    say()
+    apps = len(dict.fromkeys(name for name, _ in scans))
+    if opts.pause_after:
+        field("Test", f"{apps} app{'s' * (apps != 1)} up to the end of the phase "
+                      f"{paint(opts.pause_after, BOLD)}; passed when the analyzer stops there")
+    else:
+        field("Test", f"{apps} app{'s' * (apps != 1)}, complete assessments")
+    limit = sum(budget(suite, n, d) for n, d in scans)
+    field("Depth", f"{', '.join(depths)} · budget at most USD {limit:g}")
+    if opts.resume:
+        field("Mode", paint("resume the latest run of each app", YELLOW))
+    field("Runs", f"{shown(WORK / 'runs')}/<app>/<depth>/<time>/")
+
+
+def rule_text(title: str) -> str:
+    bar = "━" * max(width() - len(title) - 4, 3)
+    return f"{paint('━━', CYAN)} {paint(title, BOLD)} {paint(bar, CYAN)}"
+
+
+class Compact:
+    """All scans as a list under their own rule, shown from the start, one line each: ✓ or ✗ for
+    the finished, a spinner with phase, cost and time for the running one, · and what the app is
+    for those still to come, and the totals below. While the suite prepares, its running step
+    shows above the list. Details only below a scan that did not get where it should. On no
+    terminal only the finished lines and the totals."""
+
+    def __init__(self, scans: list[tuple[str, str]], about: dict[str, str] | None = None) -> None:
+        self.scans = scans
+        self.about = about or {}
+        self.begun = False  # the rule and the column names stay once the first scan starts
+        self.prep: CompactSteps | None = None  # the running preparation step
+        self.lock = threading.Lock()  # the preparation's spinner draws from its own thread
+        several = len({depth for _, depth in scans}) > 1
+        self.labels = [f"{name} {depth}" if several else name for name, depth in scans]
+        self.size = max(map(len, self.labels))
+        self.digits = len(str(len(scans)))
+        self.index = 0  # of the running scan, from 1
+        self.outcomes: list[Outcome] = []
+        self.live = 0  # lines of the part that is drawn again
+        self.started = time.monotonic()
+        self.frame = 0
+        self.polled = 0.0
+        self.state = ("", "", "")
+
+    def heading(self) -> str:
+        """The column names above the rows."""
+        number = " " * (2 * self.digits + 3)
+        return paint(f"    {number} {'App'.ljust(self.size)}  {'Result'.ljust(36)} {'Cost'.rjust(10)} "
+                     f"{'Time'.rjust(7)}", DIM)
+
+    def row(self, index: int, mark: str, text: str = "", cost: str = "",
+            seconds: int | None = None) -> str:
+        number = paint(f"[{index:>{self.digits}}/{len(self.scans)}]", DIM)
+        line = f"  {mark} {number} {paint(self.labels[index - 1].ljust(self.size), BOLD)}"
+        if text or cost or seconds is not None:
+            line += f"  {pad(text, 36)} {paint(cost.rjust(10), DIM)}" \
+                    + (f" {paint(duration(seconds).rjust(7), DIM)}" if seconds is not None else "")
+        return line.rstrip()
+
+    def totals(self, final: bool = False) -> str:
+        parts = []
+        passed = sum(o.ok for o in self.outcomes)
+        for count, label, colour in (
+                (passed, "passed", GREEN),
+                (sum(o.status == "failed" or o.status == "skipped" for o in self.outcomes), "failed", RED),
+                (sum(o.status == "interrupted" for o in self.outcomes), "interrupted", YELLOW),
+                (len(self.scans) - len(self.outcomes), "not run" if final else "to go", "")):
+            if count:
+                parts.append(paint(f"{count} {label}", colour))
+        usd = sum(float(USD.search(o.cost).group(1)) for o in self.outcomes if o.cost)
+        if not final and self.state[1]:
+            usd += float(USD.search(self.state[1]).group(1))
+        if usd:
+            parts.append(f"USD {usd:.2f}")
+        parts.append(duration(round(time.monotonic() - self.started)))
+        return "  " + paint(" · ", DIM).join(parts)
+
+    def clear(self) -> None:
+        """Remove the part that is drawn again, so a line for good can take its place."""
+        with self.lock:
+            if self.live:
+                print(f"\x1b[{self.live}F\x1b[J", end="")
+                self.live = 0
+
+    def waiting_row(self, index: int) -> str:
+        about = self.about.get(self.scans[index - 1][0], "")
+        room = width() - visible(self.row(index, "·")) - 3
+        if len(about) > room:
+            about = about[:max(room - 1, 0)] + "…"
+        return self.row(index, paint("·", DIM), paint(about, DIM))
+
+    def draw(self) -> None:
+        """The preparation's step or the running scan, those to come as far as the terminal has
+        room, and the totals."""
+        if not TTY:
+            return
+        spin = paint(SPINNER[self.frame % len(SPINNER)], CYAN, BOLD)
+        lines = []
+        if not self.begun:
+            if prep := self.prep:
+                detail = f"{prep.title.ljust(LABEL_WIDTH - 2)} {paint(prep.detail, DIM)}"
+                lines.append(f"  {spin} {detail}")
+            lines += ["", rule_text("Apps"), self.heading()]
+            waiting = list(range(1, len(self.scans) + 1))
+        else:
+            phase, spent, left = self.state
+            text = (phase or "pre-run checks") + (f" · {left} left" if left else "")
+            lines = [self.row(self.index, spin, paint(text, CYAN), spent,
+                              round(time.monotonic() - self.scan_started))]
+            waiting = list(range(self.index + 1, len(self.scans) + 1))
+        room = max(shutil.get_terminal_size((100, 24)).lines - len(lines) - 4, 1)
+        rows = waiting if len(waiting) <= room else waiting[:room - 1]
+        lines += [self.waiting_row(i) for i in rows]
+        if len(rows) < len(waiting):
+            lines.append(paint(f"      … {len(waiting) - len(rows)} more", DIM))
+        lines += ["", self.totals()]
+        self.clear()
+        with self.lock:
+            print("\n".join(lines), flush=True)
+            self.live = len(lines)
+
+    def begin(self, name: str, depth: str) -> None:
+        if not self.begun:
+            self.clear()
+            print("\n" + rule_text("Apps") + "\n" + self.heading(), flush=True)
+            self.begun = True
+        self.index += 1
+        self.scan_started, self.state, self.polled = time.monotonic(), ("", "", ""), 0.0
+        self.draw()
+
+    def tick(self, progress: Path | None) -> None:
+        if not TTY:
+            return
+        if progress and time.monotonic() - self.polled >= 1:
+            self.polled, self.state = time.monotonic(), live_state(progress)
+        self.frame += 1
+        self.draw()
+
+    def end(self, outcome: Outcome, output: Path | None) -> None:
+        """The scan's line for good, with the details of a failure below it."""
+        mark = paint("✓", GREEN, BOLD) if outcome.ok else paint("✗", RED, BOLD)
+        if outcome.status == "paused":
+            text = paint(outcome.detail, GREEN)
+        elif outcome.ok:
+            text = paint(outcome.status, GREEN)
+        else:
+            phase = live_state(outcome.run_dir / PROGRESS_FILE)[0] if outcome.run_dir else ""
+            text = paint(f"{outcome.status}{' in ' + phase if phase else ''} {outcome.detail}".rstrip(),
+                         YELLOW if outcome.status == "interrupted" else RED)
+            if outcome.status == "interrupted":
+                mark = paint("⏸", YELLOW, BOLD)
+        self.clear()
+        self.state = ("", "", "")
+        self.outcomes.append(outcome)
+        print(self.row(self.index, mark, text, outcome.cost, outcome.seconds), flush=True)
+        if not outcome.ok:
+            self.details(outcome, output)
+
+    def details(self, outcome: Outcome, output: Path | None) -> None:
+        """The end of the analyzer's output, which holds its stop message, then where to look on.
+        Long lines wrap; nothing of the message is cut."""
+        indent = " " * 6
+        try:
+            tail = [ANSI.sub("", line).rstrip() for line in
+                    output.read_text(encoding="utf-8", errors="replace").splitlines()] if output else []
+        except OSError:
+            tail = []
+        tail = [CONTROL.sub("", line) for line in tail if line.strip()][-8:]
+        for line in tail:
+            lead = indent + " " * (len(line) - len(line.lstrip()))
+            print(paint(textwrap.fill(line.strip(), max(width() - 2, 40), initial_indent=lead,
+                                      subsequent_indent=lead + "  ", break_on_hyphens=False,
+                                      break_long_words=True), DIM))
+        rows = [*outcome.notes, *([("Output", shown(output))] if tail else [])]
+        for label, value in rows:
+            print(f"{indent}{paint(label.ljust(LABEL_WIDTH), DIM)} {value}")
+        print(flush=True)
+
+    def finish(self) -> None:
+        self.clear()
+        print()
+        print(self.totals(final=True), flush=True)
+
+
+def run_compact(scans: list[tuple[str, str]], runner: Suite, opts: argparse.Namespace,
+                view: Compact | None = None) -> int:
+    view = view or Compact(scans)
+    for name, depth in scans:
+        view.begin(name, depth)
+        try:
+            outcome = runner.run(name, depth, opts.resume, False, SilentSteps([]),
+                                 pause_after=opts.pause_after, quiet=True, tick=view.tick)
+        except KeyboardInterrupt:
+            # The analyzer got the interrupt too, stopped on its own and kept its finished steps.
+            run = latest_run(name, depth, runner.branch)
+            stopped = Outcome(name, depth, "interrupted", run_dir=run,
+                              seconds=round(time.monotonic() - view.scan_started),
+                              cost=spent_text(run / "assessment" / "console.log") if run else "",
+                              notes=[("Continue", f"{runner.rerun} --resume {name} --depth {depth}")])
+            view.end(stopped, None)
+            view.finish()
+            return 130
+        except subprocess.CalledProcessError as err:
+            outcome = Outcome(name, depth, "failed", f"({shlex.join(err.cmd[:2])} exit {err.returncode})")
+        view.end(outcome, outcome.run_dir / OUTPUT_FILE if outcome.run_dir else None)
+    view.finish()
+    return 0 if all(o.ok for o in view.outcomes) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1400,6 +1773,13 @@ def main() -> int:
     parser.add_argument("--publish", action="store_true",
                         help="run nothing; copy the newest complete run of each selected scan from "
                              ".work/runs to results/ and commit it")
+    parser.add_argument("--pause-after", choices=PAUSE_PHASES, metavar="PHASE",
+                        help="let the analyzer stop before the phase after PHASE, a cheap compatibility "
+                             "run; a scan that stops there passes, and --resume continues it. PHASE is "
+                             "one of: " + ", ".join(PAUSE_PHASES))
+    parser.add_argument("--compact", action="store_true",
+                        help="one line per scan with its phase, cost and time; the analyzer's output "
+                             "goes to its run directory and shows only when a scan fails")
     parser.add_argument("--commit", action="store_true",
                         help="publish and commit each scan right after it completed, as --publish does")
     opts = parser.parse_args()
@@ -1412,6 +1792,10 @@ def main() -> int:
         parser.error("--verify and --verify-only exclude each other")
     if opts.verify_only and (opts.resume or opts.container):
         parser.error("--verify-only runs no analyzer; --resume and --container apply to the analyzer")
+    if (opts.pause_after or opts.compact) and (opts.verify or opts.verify_only or opts.dry_run
+                                               or opts.publish):
+        parser.error("--pause-after and --compact apply to assessments only; not with --verify, "
+                     "--verify-only, --dry-run or --publish")
     verifying = opts.verify or opts.verify_only
 
     suite = load_suite()
@@ -1430,47 +1814,57 @@ def main() -> int:
         return publish_scans(scans)
 
     # Printed before anything starts: what the suite tests, and how.
-    say(paint("appsec-analyzer test suite", BOLD))
-    say()
-    size = max(map(len, targets))
-    rows = []
-    for name in targets:
-        row = f"{paint(name.ljust(size), BOLD)}  {paint(suite['targets'][name]['about'], DIM)}"
-        if verifying and "app" not in suite["targets"][name]:
-            row += paint(" · no app, not verified", YELLOW)
-        rows.append(row)
-    field("Targets", ("\n" + " " * (LABEL_WIDTH + 3)).join(rows))
-    field("Depths", ", ".join(depths))
-    if not opts.verify_only:
-        place = "in its container image" if opts.container else "from its local clone"
-        field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, {place}: reads each "
-                                    "target's code and writes a report with its findings"))
-    if verifying:
-        how = ("from a venv on this machine, with the proof browser; SSRF and out-of-band findings "
-               "stay unconfirmed, the app cannot reach its callback" if opts.local_verifier
-               else "in its container image, without the proof browser: no images, no XSS proofs")
-        field("Verification", wrapped(f"appsec-verifier {opts.verifier}: starts each target's app "
-                                      f"in Docker and tests the findings against it; {how}"))
-    assess = 0 if opts.verify_only else sum(budget(suite, n, d) for n, d in scans)
-    verify = sum(cost_limit(suite, n) for n, _ in scans) if verifying else 0
-    split = f" (assessment {assess:g} + verification {verify:g})" if assess and verify else ""
-    field("Scans", f"{len(scans)} · up to USD {assess + verify:g} in total{split}")
-    if opts.dry_run:
-        field("Mode", paint("dry run: preflight only, no model calls", YELLOW))
-    elif opts.resume:
-        field("Mode", paint("resume the latest run of each scan", YELLOW))
-    elif opts.verify_only:
-        field("Mode", paint("verify only: the assessments already in results/", YELLOW))
-    field("Results", f"{shown(WORK / 'runs')}/<target>/<depth>/<time>/; "
-          + ("copied to results/ and committed after each scan" if opts.commit and not opts.dry_run
-             else "--publish copies them to results/ and commits them"))
+    view = None
+    if opts.compact:
+        view = Compact(scans, {name: suite["targets"][name]["about"] for name, _ in scans})
+        compact_header(suite, scans, depths, opts)
+        view.draw()
+    else:
+        say(paint("appsec-analyzer test suite", BOLD))
+        say()
+        size = max(map(len, targets))
+        rows = []
+        for name in targets:
+            row = f"{paint(name.ljust(size), BOLD)}  {paint(suite['targets'][name]['about'], DIM)}"
+            if verifying and "app" not in suite["targets"][name]:
+                row += paint(" · no app, not verified", YELLOW)
+            rows.append(row)
+        field("Targets", ("\n" + " " * (LABEL_WIDTH + 3)).join(rows))
+        field("Depths", ", ".join(depths))
+        if not opts.verify_only:
+            place = "in its container image" if opts.container else "from its local clone"
+            field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, {place}: reads each "
+                                        "target's code and writes a report with its findings"))
+        if verifying:
+            how = ("from a venv on this machine, with the proof browser; SSRF and out-of-band findings "
+                   "stay unconfirmed, the app cannot reach its callback" if opts.local_verifier
+                   else "in its container image, without the proof browser: no images, no XSS proofs")
+            field("Verification", wrapped(f"appsec-verifier {opts.verifier}: starts each target's app "
+                                          f"in Docker and tests the findings against it; {how}"))
+        assess = 0 if opts.verify_only else sum(budget(suite, n, d) for n, d in scans)
+        verify = sum(cost_limit(suite, n) for n, _ in scans) if verifying else 0
+        split = f" (assessment {assess:g} + verification {verify:g})" if assess and verify else ""
+        field("Scans", f"{len(scans)} · up to USD {assess + verify:g} in total{split}")
+        if opts.pause_after:
+            field("Pause", f"after {opts.pause_after}; a scan that gets there passes")
+        if opts.dry_run:
+            field("Mode", paint("dry run: preflight only, no model calls", YELLOW))
+        elif opts.resume:
+            field("Mode", paint("resume the latest run of each scan", YELLOW))
+        elif opts.verify_only:
+            field("Mode", paint("verify only: the assessments already in results/", YELLOW))
+        field("Results", f"{shown(WORK / 'runs')}/<target>/<depth>/<time>/; "
+              + ("copied to results/ and committed after each scan" if opts.commit and not opts.dry_run
+                 else "--publish copies them to results/ and commits them"))
 
-    rule("Preparation")
+    if not opts.compact:
+        rule("Preparation")
     # A local verifier uses this machine's claude login, as the local analyzer does.
     needs_token = opts.container or (verifying and not opts.local_verifier)
-    prep = Steps([(title, "") for title, needed in (
+    plan = [(title, "") for title, needed in (
         ("Credentials", needs_token), ("Analyzer", not opts.verify_only),
-        ("Verifier", verifying)) if needed])
+        ("Verifier", verifying)) if needed]
+    prep = CompactSteps(plan, view) if opts.compact else Steps(plan)
     if needs_token:
         prep.begin("Credentials")
         given = next((n for n in CREDENTIALS if os.environ.get(n)), "")
@@ -1497,9 +1891,18 @@ def main() -> int:
     except FileNotFoundError as err:
         prep.end(False, paint(f"{err.filename} not found", RED))
         return 2
+    except KeyboardInterrupt:  # docker build and git got it too and stopped
+        prep.end(False, "interrupted")
+        return 130
     if runner and verifier:
         runner.rerun += (f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
                          + (" --local-verifier" if opts.local_verifier else ""))
+
+    if opts.compact or opts.pause_after:
+        runner.rerun += (" --compact" if opts.compact else "") \
+                        + (f" --pause-after {opts.pause_after}" if opts.pause_after else "")
+    if opts.compact:
+        return run_compact(scans, runner, opts, view)
 
     outcomes = []
 
@@ -1529,7 +1932,8 @@ def main() -> int:
         try:
             run_dir = None
             if runner:
-                report(runner.run(name, depth, opts.resume, opts.dry_run, steps, verifier, app), steps)
+                report(runner.run(name, depth, opts.resume, opts.dry_run, steps, verifier, app,
+                                  pause_after=opts.pause_after), steps)
                 run_dir = outcomes[-1].run_dir
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"

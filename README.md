@@ -29,6 +29,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py --verify-only --local-verifier juice-shop   # Verifier aus einem venv, mit Proof-Browser
 ./run-suite.py --publish juice-shop              # letzten vollständigen Lauf nach results/ und committen
 ./run-suite.py --commit --container juice-shop   # nach jedem Scan sofort veröffentlichen und committen
+./run-suite.py --container --compact --pause-after controls --depth quick '*'   # Kompatibilitätslauf, wie make compat-all
 ```
 
 `--depth` lässt sich wiederholen. Ohne Angabe gelten die Ziele und Tiefen aus `[defaults]` in `suite.toml`, derzeit `juice-shop` mit `standard`. Die Scans laufen nacheinander. Schlägt einer fehl, geht es mit dem nächsten weiter, und das Skript endet mit Exit-Code 1.
@@ -87,7 +88,7 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
 
 Mit `--commit` kommt als letzter Schritt `Publish` dazu, siehe [Veröffentlichen](#veröffentlichen).
 
-Am Ende steht eine Zusammenfassung, für die man nicht zurückblättern muss. Eine Tabelle fasst alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen, darunter `Total cost` mit der Summe aller Läufe, nach einem vollen Test aufgeteilt in Assessment und Verifikation. Ein fehlgeschlagener Lauf meldet keine Kosten; die Zeile weist dann darauf hin, dass sie fehlen. Danach folgt je Scan ein Block mit Urteil, Befunden und Maßnahmen aus der Abschlusszusammenfassung des Analyzers, den verifizierten Befunden mit Schweregrad und Titel, Dauer und Kosten jeder Analyzer-Phase und der Verifikation und den Pfaden zu Report, Konsolenausgabe, Verifikationsbericht und annotiertem Report. Zuletzt steht der Befehl, mit dem man die Läufe veröffentlicht:
+Am Ende steht eine Zusammenfassung, für die man nicht zurückblättern muss. Eine Tabelle fasst alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen, darunter `Total cost` mit der Summe aller Läufe, nach einem vollen Test aufgeteilt in Assessment und Verifikation. Ein fehlgeschlagener Lauf meldet die Kosten aus der Stop-Meldung des Analyzers oder, wenn die fehlt, aus seinen fertigen Phasen. Findet die Suite keine von beiden, weist die Zeile darauf hin, dass sie fehlen. Danach folgt je Scan ein Block mit Urteil, Befunden und Maßnahmen aus der Abschlusszusammenfassung des Analyzers, den verifizierten Befunden mit Schweregrad und Titel, Dauer und Kosten jeder Analyzer-Phase und der Verifikation und den Pfaden zu Report, Konsolenausgabe, Verifikationsbericht und annotiertem Report. Zuletzt steht der Befehl, mit dem man die Läufe veröffentlicht:
 
 ```
   juice-shop · standard
@@ -113,6 +114,47 @@ Am Ende steht eine Zusammenfassung, für die man nicht zurückblättern muss. Ei
 ```
 
 Die Phasen liest die Suite aus den `done`-Zeilen in `console.log` des Analyzers, die verifizierten Befunde aus den Tabellen in `verification.md`. Beides steht auch in den Manifesten des Laufs (`phases`, `verified`). Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.
+
+## Kompatibilitätslauf
+
+Ein Kompatibilitätslauf prüft schnell und günstig, ob der Analyzer bei den gewählten Zielen sauber bis zum Ende der Phase `controls` kommt. Die teure Bedrohungsanalyse danach läuft nicht. Er ist kein Standardmodus: Er läuft nur über die beiden Targets oder die Flags unten.
+
+```sh
+make compat COMPAT="juice-shop dvwa"                # gewählte Ziele, quick, Analyzer dev
+make compat COMPAT="'*goat'" PAUSE_AFTER=architecture COMPAT_DEPTH=standard ANALYZER=main
+make compat-all                                     # alle Ziele aus COMPAT_ALL im Makefile
+```
+
+`make compat` ohne `COMPAT` bricht ab. `COMPAT_ALL` im Makefile nennt jedes Ziel aus `suite.toml` beim Namen; kommt dort ein Ziel dazu, schlägt ein Test fehl, bis es auch in der Liste steht. Beide Targets rufen `run-suite.py` mit `--container --compact --pause-after controls --depth quick` auf. `--pause-after PHASE` gibt die Suite an den Analyzer weiter, der vor der Phase nach PHASE anhält und dann mit Exit-Code 4 endet. PHASE ist eine von `reconnaissance`, `architecture`, `trust-boundaries`, `controls`, `threat-analysis`, `consolidation` und `abuse-cases`. Als bestanden zählt nur Exit-Code 4. Ein erschöpftes Budget, ein Rate-Limit oder eine verlorene Verbindung (Exit-Code 3) zählen als Fehler. Die erreichte Phase liest die Suite aus der Stop-Meldung in `console.log`. Ein so pausierter Lauf bekommt kein Manifest, lässt sich nicht veröffentlichen und kann mit `--resume` zu Ende laufen. `--pause-after` und `--compact` gibt es nur für Assessments, also nicht zusammen mit `--verify`, `--verify-only`, `--dry-run` oder `--publish`.
+
+Mit `--compact` steht oben ein knapper Kopf: was geprüft wird, Tiefe und Budget, wo die Läufe liegen, dann Zugangsdaten und Analyzer, während des Image-Builds mit Spinner. Ein Image, das die Suite für denselben Analyzer-Commit schon gebaut hat, nimmt sie wieder (das gilt auch ohne `--compact`). Darunter steht von Anfang an der Block `Apps` mit allen Apps, eine Zeile je App. Wartende haben `·` und ihre Beschreibung aus `suite.toml`, fertige ✓ oder ✗. Die laufende zeigt einen Spinner, die aktuelle Phase mit der Restzeit-Schätzung des Analyzers, die bisherigen Kosten und die Dauer; vor der ersten Phase steht dort `pre-run checks`. Darunter steht eine Summenzeile. Phase und Kosten liest die Suite einmal pro Sekunde aus der Progress-Datei des Analyzers (`progress.jsonl` im Laufverzeichnis). Die Ausgabe des Analyzers geht nach `analyzer-output.log` daneben, nicht aufs Terminal. Unter einem gescheiterten Scan stehen die letzten acht Zeilen davon, also die Stop-Meldung mit dem Grund, vollständig und bei Bedarf umbrochen, dazu die Pfade und der Befehl zum Fortsetzen:
+
+```
+━━ appsec-analyzer compatibility run ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Test         4 apps up to the end of the phase controls; passed when the analyzer stops there
+  Depth        quick · budget at most USD 48
+  Runs         .work/runs/<app>/<depth>/<time>/
+  Credentials  CLAUDE_CODE_OAUTH_TOKEN from ~/.config/appsec-suite/oauth-token
+  Analyzer     dev · 846b2601 (2026-12-06) · appsec-analyzer-suite:846b260104e2 · 33s
+
+━━ Apps ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+          App         Result                                     Cost    Time
+  ✓ [1/4] juice-shop  after phase 4/8 Controls               USD 1.37  4m 12s
+  ✗ [2/4] dvwa        failed in 2/8 Architecture (exit 1)    USD 0.60  2m 40s
+      ✗ Assessment failed
+        Reason   ValueError: … in orchestration_controller.py:1234
+      Files        .work/runs/dvwa/quick/20261206-210000/assessment
+      Continue     ./run-suite.py --container --analyzer dev --compact --pause-after controls --resume dvwa --depth quick
+      Output       .work/runs/dvwa/quick/20261206-210000/analyzer-output.log
+
+  ⠼ [3/4] webgoat     2/7 Architecture · ~21m left           USD 0.60  1m 10s
+  · [4/4] nodegoat    OWASP NodeGoat: Node.js, Express, MongoDB
+
+  1 passed · 1 failed · 2 to go · USD 2.57 · 8m 02s
+```
+
+Am Ende bleibt die Summenzeile mit den Zählern, den Gesamtkosten und der Gesamtdauer stehen. Der Exit-Code ist 0, wenn alle Scans ihr Ziel erreicht haben, sonst 1. Ctrl-C erreicht auch den Analyzer, der seine fertigen Schritte behält und anhält. Die laufende Zeile endet dann mit `⏸ interrupted`, darunter stehen der Befehl zum Fortsetzen und die Summe der bisherigen Scans. Weitere Ziele starten nicht, der Exit-Code ist 130. Ohne Terminal, etwa in CI oder hinter `| tee`, gibt es keinen Spinner, sondern pro Scan nur die fertige Zeile.
 
 ## Ablauf je Scan
 
