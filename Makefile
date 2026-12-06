@@ -30,6 +30,10 @@
 #   make dvla-assess                   Damn Vulnerable LLM Agent
 #   make dvmcp-assess                  Damn Vulnerable MCP Server
 #   make terragoat-assess              TerraGoat: Terraform
+#   make insecure-spring-app-assess        Java, Spring Boot
+#   make insecure-large-spring-app-assess  Java, Spring Boot, 50 services
+#   make insecure-python-app-assess        Python, FastAPI, Django
+#   make insecure-ai-app-assess            Python, FastAPI, LangGraph agent
 #
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.

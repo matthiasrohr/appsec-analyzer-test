@@ -35,7 +35,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 
 ## Ziele
 
-Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, PyGoat, RailsGoat, GoVWA, OopsSec Store, AspGoat, Damn Vulnerable LLM Agent, OWASP FinBot CTF, Damn Vulnerable MCP Server, TerraGoat, OWASP WrongSecrets und AndroGoat. Die Suite übergibt dem Analyzer nur die Repo-URL. Er klont den neuesten Commit des Default-Branches selbst und prüft dabei auch die Plattform-Einstellungen des Repos, ohne Token nur anhand öffentlicher Daten. Den gescannten Commit liest die Suite danach aus dem Report (`meta.git`).
+Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, PyGoat, RailsGoat, GoVWA, OopsSec Store, AspGoat, Damn Vulnerable LLM Agent, OWASP FinBot CTF, Damn Vulnerable MCP Server, TerraGoat, OWASP WrongSecrets, AndroGoat, Insecure Spring App, Insecure Large Spring App, Insecure Python App und Insecure AI App. Die Suite übergibt dem Analyzer nur die Repo-URL. Er klont den neuesten Commit des Default-Branches selbst und prüft dabei auch die Plattform-Einstellungen des Repos, ohne Token nur anhand öffentlicher Daten. Den gescannten Commit liest die Suite danach aus dem Report (`meta.git`).
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
