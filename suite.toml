@@ -24,6 +24,23 @@ quick = 12
 standard = 20
 thorough = 40
 
+[verifier]
+# Local appsec-verifier checkout. --verify builds its image from the committed
+# state of a branch (--verifier, default main), never from uncommitted changes.
+checkout = "/home/mrohr/appsec-verifier"
+profile = "claude"
+# Upper limit in USD per verification run; an app can override it with cost_limit.
+cost_limit = 30
+# Let verify send marked write requests (POST, PUT, PATCH; never DELETE) for
+# findings only a write can show, such as stored XSS: run-suite.py adds
+# --allow-intrusive. What a write creates goes with the app container, which is
+# removed after every run. An app can turn it off with intrusive = false;
+# anything but true counts as off.
+intrusive = true
+# Extra verify options for every run. run-suite.py always adds --non-interactive,
+# --yes, --console-log color and --overwrite.
+args = ["--show-costs", "--annotate"]
+
 # Predefined targets: complete, intentionally vulnerable applications. The
 # suite passes only the repository URL; the analyzer clones the latest commit
 # of the default branch itself. Optional per target: args = [...]
@@ -33,9 +50,41 @@ about = "OWASP Juice Shop: TypeScript, Express, Angular"
 repo = "https://github.com/juice-shop/juice-shop.git"
 budget = { thorough = 50 }
 
+# Optional per target: the app that --verify starts in Docker. compose and
+# service name the container the verifier joins, port and ready where it
+# answers, setup the requests that prepare it (apps/probe.py), marker a path in
+# the container for path-traversal proofs. The passwords are the target's public
+# seed data and work only in the disposable container, which publishes no port.
+[targets.juice-shop.app]
+compose = "apps/juice-shop/compose.yaml"
+service = "app"
+port = 3000
+ready = "/rest/admin/application-version"
+accounts = [
+  { user = "jim@juice-sh.op", password = "ncc-1701" },
+  { user = "bender@juice-sh.op", password = "OhG0dPlease1nsertLiquor!" },
+]
+admin = { user = "admin@juice-sh.op", password = "admin123" }
+marker = "/juice-shop/verifier-marker.txt"
+
 [targets.dvwa]
 about = "DVWA: PHP, MariaDB"
 repo = "https://github.com/digininja/DVWA.git"
+
+[targets.dvwa.app]
+compose = "apps/dvwa/compose.yaml"
+service = "dvwa"
+port = 80
+ready = "/login.php"
+setup = [
+  { path = "/setup.php", csrf = "user_token", form = { create_db = "Create / Reset Database" }, expect = "Database has been created." },
+]
+accounts = [
+  { user = "gordonb", password = "abc123" },
+  { user = "pablo", password = "letmein" },
+]
+admin = { user = "admin", password = "password" }
+marker = "/tmp/verifier-marker.txt"
 
 [targets.webgoat]
 about = "OWASP WebGoat: Java, Spring Boot"
@@ -56,6 +105,18 @@ repo = "https://github.com/OWASP/crAPI.git"
 [targets.vampi]
 about = "VAmPI: Python, Flask REST API"
 repo = "https://github.com/erev0s/VAmPI.git"
+
+[targets.vampi.app]
+compose = "apps/vampi/compose.yaml"
+service = "app"
+port = 5000
+ready = "/"
+setup = [{ path = "/createdb", expect = "Database populated." }]
+accounts = [
+  { user = "name1", password = "pass1" },
+  { user = "name2", password = "pass2" },
+]
+admin = { user = "admin", password = "pass1" }
 
 [targets.dvga]
 about = "Damn Vulnerable GraphQL Application: Python, GraphQL"

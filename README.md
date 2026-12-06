@@ -10,6 +10,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - Zugriff auf GitHub; der Analyzer klont die Zielrepos selbst
 - für den HTML-Report Pandoc, für gerenderte Mermaid-Diagramme Mermaid CLI und Chrome
 - für `--container` statt der drei vorigen Punkte Docker und ein Token, siehe [Im Container](#im-container)
+- für `--verify` zusätzlich den Verifier-Checkout, siehe [Verifikation gegen die laufende App](#verifikation-gegen-die-laufende-app)
 
 ## Aufruf
 
@@ -22,6 +23,8 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py --dry-run '*'                     # nur Preflight, keine Modellaufrufe
 ./run-suite.py --resume juice-shop --depth thorough
 ./run-suite.py --container juice-shop             # Analyzer im eigenen Container-Image
+./run-suite.py --container --verify juice-shop   # danach Verifier gegen die App in Docker
+./run-suite.py --verify-only juice-shop          # nur Verifier, gegen das Assessment in results/
 ```
 
 `--depth` lässt sich wiederholen. Ohne Angabe gelten die Ziele und Tiefen aus `[defaults]` in `suite.toml`, derzeit `juice-shop` mit `standard`. Die Scans laufen nacheinander. Schlägt einer fehl, geht es mit dem nächsten weiter, und das Skript endet mit Exit-Code 1.
@@ -32,7 +35,7 @@ Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop,
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
-Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs` und `--sarif`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht. Anzeigen mit `less -R`.
+Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs` und `--sarif`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
 
 ## Konsolenausgabe
 
@@ -92,13 +95,73 @@ git diff --no-index results/juice-shop/appsec-assessment-juice-shop-quick.md res
 
 `--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur die Laufverzeichnisse des jeweiligen Scans, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
 
-Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` (aus `claude setup-token`) durch, wenn eine der Variablen gesetzt ist. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
+Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` durch, wenn eine der Variablen gesetzt ist. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
+
+Ist keine der beiden gesetzt, liest die Suite `CLAUDE_CODE_OAUTH_TOKEN` aus `~/.config/appsec-suite/oauth-token`. Dann laufen `--container`, `--verify` und die Make-Ziele aus jeder Shell, auch aus Claude Code heraus. Den Token erzeugt `claude setup-token`; er läuft über die Claude-Subscription, nicht über die API. Einmal ablegen, ohne dass er in Kommandozeile oder Shell-History landet (Token einfügen, Enter):
+
+```sh
+mkdir -p -m 700 ~/.config/appsec-suite
+(umask 077 && read -rs t && printf '%s\n' "$t" > ~/.config/appsec-suite/oauth-token)
+```
+
+Die Datei muss dir gehören und darf nur für dich lesbar sein, sonst bricht die Suite mit Exit-Code 2 ab, bevor etwas startet.
 
 ```sh
 ./run-suite.py --container juice-shop --depth quick
 ```
 
 Unterschied zum lokalen Lauf: Das Image enthält weder Mermaid CLI noch Chrome, Mermaid-Blöcke bleiben im HTML-Report deshalb als Code stehen. `run-*.json` nennt unter `analyzer.image` das verwendete Image.
+
+## Verifikation gegen die laufende App
+
+Mit `--verify` startet die Suite nach jedem committeten Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. `--verify-only` überspringt den Analyzer und nimmt das Assessment, das schon in `results/<ziel>/` liegt. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa und vampi; `--list` markiert sie mit ✓ unter App.
+
+Kurzformen im `Makefile`:
+
+```sh
+make list                       # Ziele, ✓ unter App: verifizierbar
+make juice-shop-full-test       # Assessment im Container, dann Verifikation
+make dvwa-full-test DEPTH=quick
+make juice-shop-assess          # nur Assessment im Container, ohne App
+make juice-shop-verify          # nur Verifier, gegen das Assessment in results/
+make juice-shop-check           # App, Setup und Logins; testet keinen Befund
+```
+
+`DEPTH` (Default `standard`), `ANALYZER` (`dev`) und `VERIFIER` (`main`) wählen Tiefe und Branches.
+
+Der Verifier läuft immer in seinem eigenen Image. Die Suite baut es wie beim Analyzer aus dem committeten Stand des Branches im lokalen Checkout (`[verifier] checkout`): Klon in `.work/verifier/<branch>`, Tag `appsec-verifier-suite:<commit>`. Uncommittete Änderungen im Checkout gehen nicht ein. Der erste Build dauert einige Minuten und braucht Docker Hub, Debian, PyPI und die npm-Registry. Jeder Verifier-Lauf braucht `CLAUDE_CODE_OAUTH_TOKEN` oder `ANTHROPIC_API_KEY`, wie unter [Im Container](#im-container) beschrieben, auch `-check`: Der Preflight prüft zuerst Modellprofil und Zugang und kontaktiert App und Logins erst danach. Bei einem JSON-Login, den das Assessment nennt (Juice Shop), fragt er das Modell außerdem einmal nach den Feldnamen. Fehlen beide Variablen und die Token-Datei, bricht die Suite mit Exit-Code 2 ab, bevor etwas startet.
+
+Bei `--container --verify` startet die App schon vor dem Assessment und läuft bis nach der Verifikation; Marker und Setup kommen erst vor der Verifikation. Die HTTPS-Prüfung des Analyzers lehnt Loopback-Adressen ab, deshalb tritt der Analyzer-Container dem Compose-Netzwerk der App bei und bekommt `--base-url http://<service>:<port> --expected-exposure internal`, bei Juice Shop also `http://app:3000`. Der Analyzer schickt einen anonymen GET und zeigt das Ergebnis im Report unter „HTTPS Check of the Deployment“. Es beschreibt den Testcontainer: Der spricht nur HTTP, der Check meldet also immer eine unverschlüsselte Verbindung, und aussagekräftig sind nur die Header, die die App selbst setzt. Kein Modell sieht das Ergebnis, es ändert keinen Befund. Ohne `--verify`, also auch bei `make <ziel>-assess`, startet keine App, und der Abschnitt fehlt im Report.
+
+Ablauf je Ziel:
+
+1. Den gescannten Commit liest die Suite aus `meta.git` des Assessments und holt den Quellcode dieses Commits nach `.work/sources/<ziel>/<commit>`. Der Verifier bekommt ihn schreibgeschützt mit `--source`.
+2. Läuft die App nicht schon seit dem Assessment, startet `docker compose up --wait` `apps/<ziel>/compose.yaml` unter dem Projektnamen `appsec-suite-<ziel>`. `apps/probe.py` wartet im Netzwerk der App, bis der Pfad `ready` antwortet, und schickt die Anfragen aus `setup`, bei DVWA etwa das Anlegen der Datenbank.
+3. Ist `marker` gesetzt, legt die Suite per `docker cp` eine Datei mit Zufallstoken an diesen Pfad im App-Container. Damit kann der Verifier Path-Traversal nachweisen.
+4. Den Scope schreibt die Suite für jeden Lauf neu nach `.work/verify/…/scope.yaml`, nur für den Besitzer lesbar: `base_url` der App, ein Zeitfenster von 12 Stunden, `environment: local` und gegebenenfalls die Marker-Datei.
+5. Der Verifier-Container läuft mit `--network container:<app>` im Netzwerk-Namespace der App, ohne Capabilities und mit `no-new-privileges`. Er erreicht die App über `127.0.0.1:<port>`, und die App erreicht seinen Callback-Listener für SSRF-Beweise, der nur auf Loopback lauscht.
+6. Nach der Verifikation entfernt `docker compose down --volumes` die App, ebenso nach einem Fehler, nach Ctrl-C oder wenn das Assessment scheitert.
+
+Endet der Verifier mit Exit-Code 0 (alle ausgewählten Befunde getestet) oder 3 (ein Limit hat den Lauf beendet), veröffentlicht und committet die Suite die Verifikation, bei `--verify` als zweiten Commit nach dem Assessment. Bei 3 weist die Ausgabe darauf hin, dass nicht alle Befunde getestet wurden. Bei jedem anderen Exit-Code wird nichts veröffentlicht, die Dateien bleiben in `.work/verify/`.
+
+Schreibanfragen: Mit `[verifier] intrusive = true`, so in `suite.toml` voreingestellt, bekommt `verify` die Option `--allow-intrusive`. Dann darf der Verifier für Befunde, die sich nur mit einer Schreibanfrage zeigen lassen, etwa Stored XSS, markierte POST-, PUT- und PATCH-Anfragen schicken, nie DELETE. Was er dabei anlegt, verschwindet mit dem App-Container nach dem Lauf. Eine App schaltet das mit `intrusive = false` in `[targets.<ziel>.app]` ab; fehlt der Eintrag oder steht dort etwas anderes als `true`, bleibt es aus. `-check` führt diese Befunde trotzdem unter „Not testable“, weil `appsec-verifier preflight` die Option nicht kennt.
+
+Regeln für `apps/`: Eine Compose-Datei veröffentlicht keine Ports und nutzt weder `network_mode: host` noch `privileged`, sonst verweigert die Suite den Start. So ist die absichtlich verwundbare App von keinem anderen Rechner erreichbar. Images sind per Digest gepinnt; den Digest einer neuen Version liefert `docker buildx imagetools inspect IMAGE:TAG`. Die App kommt aus dem veröffentlichten Image und ist nicht aus dem gescannten Commit gebaut. Trägt das Image das Label `org.opencontainers.image.revision` und weicht es vom gescannten Commit ab, zeigt die Suite eine Notiz.
+
+Die Passwörter in `suite.toml` sind öffentliche Seed-Daten der Ziele und gelten nur im Wegwerf-Container. Sie gehen ausschließlich als Umgebungsvariablen `SUITE_ACCOUNT_<n>_PASSWORD` und `SUITE_ADMIN_PASSWORD` in den Container, nie in die Kommandozeile, nach `run-verification-*.json` oder in die Commit-Nachricht.
+
+Die Verifikation liegt neben dem Assessment in `results/<ziel>/`:
+
+```
+verification-juice-shop-standard.md / .yaml                  Report und Daten des Verifiers
+appsec-assessment-juice-shop-standard.annotated.md / .yaml   Assessment mit dem Ergebnis je Befund
+console-verification-juice-shop-standard.log                 Konsolenausgabe in Farbe
+run-verification-juice-shop-standard.json                    Verifier-Commit, App-Image, Konten, Befehl, Zeiten
+```
+
+`evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `.work/verify/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
+
+Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann, deshalb lassen sich XSS-Befunde so nicht bestätigen. Der GitHub-Workflow verifiziert noch nicht.
 
 ## GitHub Actions
 

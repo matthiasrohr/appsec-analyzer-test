@@ -1,0 +1,31 @@
+# DVWA for run-suite.py --verify. No ports: the verifier reaches the app
+# from inside its network namespace, so no other host can reach it. Images are
+# pinned by digest; to update one, look up the new digest with
+# docker buildx imagetools inspect IMAGE:TAG.
+#
+# DVWA starts at security level impossible, at which no weakness can be
+# exploited; low lets the verifier reproduce the findings. The database
+# credentials are DVWA's defaults and the database is reachable only from the
+# app.
+
+services:
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest@sha256:61167ec23fbf861f7d96a7beb4be3612d043d48dbc6b239d4f90d7e8cdff8115
+    environment:
+      DB_SERVER: db
+      DEFAULT_SECURITY_LEVEL: low
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: docker.io/library/mariadb:10@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
