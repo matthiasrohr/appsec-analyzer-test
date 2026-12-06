@@ -125,7 +125,7 @@ make compat COMPAT="'*goat'" PAUSE_AFTER=architecture COMPAT_DEPTH=standard ANAL
 make compat-all                                     # alle Ziele aus COMPAT_ALL im Makefile
 ```
 
-`make compat` ohne `COMPAT` bricht ab. `COMPAT_ALL` im Makefile nennt jedes Ziel aus `suite.toml` beim Namen; kommt dort ein Ziel dazu, schlägt ein Test fehl, bis es auch in der Liste steht. Beide Targets rufen `run-suite.py` mit `--container --compact --pause-after controls --depth quick` auf. `--pause-after PHASE` gibt die Suite an den Analyzer weiter, der vor der Phase nach PHASE anhält und dann mit Exit-Code 4 endet. PHASE ist eine von `reconnaissance`, `architecture`, `trust-boundaries`, `controls`, `threat-analysis`, `consolidation` und `abuse-cases`. Als bestanden zählt nur Exit-Code 4. Ein erschöpftes Budget, ein Rate-Limit oder eine verlorene Verbindung (Exit-Code 3) zählen als Fehler. Die erreichte Phase liest die Suite aus der Stop-Meldung in `console.log`. Ein so pausierter Lauf bekommt kein Manifest, lässt sich nicht veröffentlichen und kann mit `--resume` zu Ende laufen. `--pause-after` und `--compact` gibt es nur für Assessments, also nicht zusammen mit `--verify`, `--verify-only`, `--dry-run` oder `--publish`.
+`make compat` ohne `COMPAT` bricht ab. `COMPAT_ALL` im Makefile nennt jedes Ziel aus `suite.toml` beim Namen; kommt dort ein Ziel dazu, schlägt ein Test fehl, bis es auch in der Liste steht. Beide Targets rufen `run-suite.py` mit `--container --compact --pause-after controls --depth quick --budget 40` auf; `COMPAT_BUDGET` ändert das Budget je App, `--budget USD` ersetzt bei jedem Aufruf das Budget aus `suite.toml`. `--pause-after PHASE` gibt die Suite an den Analyzer weiter, der vor der Phase nach PHASE anhält und dann mit Exit-Code 4 endet. PHASE ist eine von `reconnaissance`, `architecture`, `trust-boundaries`, `controls`, `threat-analysis`, `consolidation` und `abuse-cases`. Als bestanden zählt nur Exit-Code 4. Ein erschöpftes Budget, ein Rate-Limit oder eine verlorene Verbindung (Exit-Code 3) zählen als Fehler. Die erreichte Phase liest die Suite aus der Stop-Meldung in `console.log`. Ein so pausierter Lauf bekommt kein Manifest, lässt sich nicht veröffentlichen und kann mit `--resume` zu Ende laufen. `--pause-after` und `--compact` gibt es nur für Assessments, also nicht zusammen mit `--verify`, `--verify-only`, `--dry-run` oder `--publish`.
 
 Mit `--compact` steht oben ein knapper Kopf: was geprüft wird, Tiefe und Budget, wo die Läufe liegen, dann Zugangsdaten und Analyzer, während des Image-Builds mit Spinner. Ein Image, das die Suite für denselben Analyzer-Commit schon gebaut hat, nimmt sie wieder (das gilt auch ohne `--compact`). Darunter steht von Anfang an der Block `Apps` mit allen Apps, eine Zeile je App. Wartende haben `·` und ihre Beschreibung aus `suite.toml`, fertige ✓ oder ✗. Die laufende zeigt einen Spinner, die aktuelle Phase mit der Restzeit-Schätzung des Analyzers, die bisherigen Kosten und die Dauer; vor der ersten Phase steht dort `pre-run checks`. Darunter steht eine Summenzeile. Phase und Kosten liest die Suite einmal pro Sekunde aus der Progress-Datei des Analyzers (`progress.jsonl` im Laufverzeichnis). Die Ausgabe des Analyzers geht nach `analyzer-output.log` daneben, nicht aufs Terminal. Unter einem gescheiterten Scan stehen die letzten acht Zeilen davon, also die Stop-Meldung mit dem Grund, vollständig und bei Bedarf umbrochen, dazu die Pfade und der Befehl zum Fortsetzen:
 
@@ -133,7 +133,7 @@ Mit `--compact` steht oben ein knapper Kopf: was geprüft wird, Tiefe und Budget
 ━━ appsec-analyzer compatibility run ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   Test         4 apps up to the end of the phase controls; passed when the analyzer stops there
-  Depth        quick · budget at most USD 48
+  Depth        quick · budget USD 40 per app
   Runs         .work/runs/<app>/<depth>/<time>/
   Credentials  CLAUDE_CODE_OAUTH_TOKEN from ~/.config/appsec-suite/oauth-token
   Analyzer     dev · 846b2601 (2026-12-06) · appsec-analyzer-suite:846b260104e2 · 33s
@@ -316,6 +316,16 @@ gh run watch
 ```
 
 Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Die Ziele `-full-test`, `-verify` und `-check` verifizieren im Container, ohne Proof-Browser. Ihre Varianten mit `-browser` nehmen `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
+
+Den [Kompatibilitätslauf](#kompatibilitätslauf) startet ein eigener Workflow, `.github/workflows/compat-run.yml`:
+
+```sh
+gh workflow run compat-run.yml                        # alle Apps, make compat-all
+gh workflow run compat-run.yml -f app=juice-shop      # eine App, make compat COMPAT=juice-shop
+gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f depth=standard -f analyzer=main
+```
+
+Eingaben sind `app` (`all` oder ein Ziel aus `suite.toml`), `pause_after` (Default `controls`), `depth` (Default `quick`) und `analyzer` (`dev` oder `main`). Den Analyzer holt er wie der andere Workflow von `appsec-foundry/appsec-analyzer`. Er committet und pusht nichts und hat deshalb nur Leserechte. Die Zeilen aus dem Block `Apps` stehen auf der Übersichtsseite des Laufs, die Laufverzeichnisse mit `console.log`, `analyzer-output.log` und `progress.jsonl` liegen als Artifact bereit. Der Job schlägt fehl, wenn eine App die Phase nicht erreicht. Ohne Terminal gibt es keinen Spinner, nur die fertigen Zeilen. Auch dieser Workflow braucht jedes neue Ziel in seiner Liste `options`; ein Test prüft das, ebenso die Phasen.
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
 

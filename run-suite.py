@@ -336,6 +336,8 @@ def select_depths(suite: dict, chosen: list[str] | None) -> list[str]:
 
 
 def budget(suite: dict, name: str, depth: str) -> float:
+    if "budget_override" in suite:  # --budget
+        return suite["budget_override"]
     return suite["targets"][name].get("budget", {}).get(depth, suite["budget"][depth])
 
 
@@ -1533,8 +1535,9 @@ def compact_header(suite: dict, scans: list[tuple[str, str]], depths: list[str],
                       f"{paint(opts.pause_after, BOLD)}; passed when the analyzer stops there")
     else:
         field("Test", f"{apps} app{'s' * (apps != 1)}, complete assessments")
-    limit = sum(budget(suite, n, d) for n, d in scans)
-    field("Depth", f"{', '.join(depths)} · budget at most USD {limit:g}")
+    limits = sorted({budget(suite, n, d) for n, d in scans})
+    each = f"USD {limits[0]:g}" if len(limits) == 1 else f"USD {limits[0]:g} to {limits[-1]:g}"
+    field("Depth", f"{', '.join(depths)} · budget {each} per app")
     if opts.resume:
         field("Mode", paint("resume the latest run of each app", YELLOW))
     field("Runs", f"{shown(WORK / 'runs')}/<app>/<depth>/<time>/")
@@ -1777,6 +1780,8 @@ def main() -> int:
                         help="let the analyzer stop before the phase after PHASE, a cheap compatibility "
                              "run; a scan that stops there passes, and --resume continues it. PHASE is "
                              "one of: " + ", ".join(PAUSE_PHASES))
+    parser.add_argument("--budget", type=float, metavar="USD",
+                        help="budget of each assessment in USD instead of the one in suite.toml")
     parser.add_argument("--compact", action="store_true",
                         help="one line per scan with its phase, cost and time; the analyzer's output "
                              "goes to its run directory and shows only when a scan fails")
@@ -1799,6 +1804,10 @@ def main() -> int:
     verifying = opts.verify or opts.verify_only
 
     suite = load_suite()
+    if opts.budget is not None:
+        if opts.budget <= 0:
+            parser.error("--budget takes an amount above 0")
+        suite["budget_override"] = opts.budget
     if opts.checkout:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:

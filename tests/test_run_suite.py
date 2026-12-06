@@ -816,12 +816,43 @@ class PauseAfter(unittest.TestCase):
                 suite.main()
 
 
+class Budget(unittest.TestCase):
+    def test_budget_replaces_the_one_in_suite_toml_for_every_scan(self):
+        out = io.StringIO()
+        argv = ["run-suite.py", "--compact", "--budget", "40", "--depth", "thorough", "juice-shop", "dvwa"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(suite, "Suite") as runner, \
+                mock.patch.object(suite, "run_compact", return_value=0), contextlib.redirect_stdout(out):
+            runner.return_value.rerun = "./run-suite.py"
+            suite.main()
+        self.assertRegex(suite.ANSI.sub("", out.getvalue()), r"Depth\s+thorough · budget USD 40 per app\n")
+        loaded = runner.call_args.args[0]
+        self.assertEqual(suite.budget(loaded, "juice-shop", "thorough"), 40)  # 50 in suite.toml
+
+    def test_it_takes_an_amount_above_0(self):
+        with mock.patch.object(sys, "argv", ["run-suite.py", "--budget", "0"]), \
+                contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            suite.main()
+
+
 class CompatAll(unittest.TestCase):
     def test_make_compat_all_names_every_target_of_suite_toml(self):
         done = subprocess.run(["make", "-n", "compat-all"], cwd=ROOT, text=True, check=True,
                               stdout=subprocess.PIPE)
-        named = done.stdout.split("--depth quick", 1)[1].split()
+        named = done.stdout.split("--budget 40", 1)[1].split()
         self.assertEqual(named, list(suite.load_suite()["targets"]))
+
+
+class CompatWorkflow(unittest.TestCase):
+    def test_the_workflow_offers_every_target_of_suite_toml(self):
+        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
+        block = text.split("      app:\n", 1)[1].split("      pause_after:", 1)[0]
+        options = [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
+        self.assertEqual(options, ["all", *suite.load_suite()["targets"]])
+
+    def test_the_workflow_offers_every_phase(self):
+        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
+        line = text.split("      pause_after:", 1)[1].split("options: [", 1)[1].split("]", 1)[0]
+        self.assertEqual(sorted(line.split(", ")), sorted(suite.PAUSE_PHASES))
 
 
 class CompactView(unittest.TestCase):
@@ -950,7 +981,7 @@ class CompactHeader(unittest.TestCase):
         self.assertTrue(text.startswith("━━ appsec-analyzer compatibility run ━"))
         self.assertRegex(text, r"Test\s+2 apps up to the end of the phase controls; passed when the analyzer "
                                r"stops there\n")
-        self.assertRegex(text, r"Depth\s+quick · budget at most USD 24\n")
+        self.assertRegex(text, r"Depth\s+quick · budget USD 12 per app\n")
         for normal in ("Preparation", "Targets", "Assessment"):
             self.assertNotIn(normal, text)
         self.assertEqual(run.call_args.args[0], [("juice-shop", "quick"), ("dvwa", "quick")])

@@ -1,0 +1,136 @@
+# Compatibility run on a GitHub runner: does the analyzer get through each app up to
+# the end of a phase? One line per app; the analyzer in its container image. Commits
+# and pushes nothing; the run directories stay as an artifact.
+#   gh workflow run compat-run.yml                       all apps (make compat-all)
+#   gh workflow run compat-run.yml -f app=juice-shop     one app (make compat)
+#   gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f analyzer=main
+name: Compatibility run
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "all, or one app from suite.toml"
+        type: choice
+        default: all
+        options:
+          - all
+          - juice-shop
+          - dvwa
+          - webgoat
+          - vulnerableapp
+          - nodegoat
+          - crapi
+          - vampi
+          - dvga
+          - pygoat
+          - railsgoat
+          - govwa
+          - oopssec-store
+          - aspgoat
+          - dvla
+          - finbot
+          - dvmcp
+          - terragoat
+          - wrongsecrets
+          - androgoat
+          - insecure-spring-app
+          - insecure-large-spring-app
+          - insecure-python-app
+          - insecure-ai-app
+          - spring-petclinic
+          - jhipster-sample-app
+          - eshop
+          - lobsters
+          - miniflux
+          - linkding
+          - umami
+          - saleor
+          - ory-kratos
+      pause_after:
+        description: "Phase after which the analyzer stops"
+        type: choice
+        options: [controls, reconnaissance, architecture, trust-boundaries, threat-analysis, consolidation, abuse-cases]
+        default: controls
+      depth:
+        description: "Assessment depth"
+        type: choice
+        options: [quick, standard, thorough]
+        default: quick
+      analyzer:
+        description: "Analyzer branch on GitHub"
+        type: choice
+        options: [dev, main]
+        default: dev
+
+permissions:
+  contents: read
+
+# One compatibility run at a time, so parallel runs do not share the model allowance.
+concurrency:
+  group: compat-run
+  cancel-in-progress: false
+
+jobs:
+  compat:
+    name: Compatibility run
+    runs-on: ubuntu-24.04
+    # The maximum for GitHub-hosted runners; an app still running then is lost.
+    timeout-minutes: 360
+    env:
+      FORCE_COLOR: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the analyzer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-analyzer
+          ref: ${{ inputs.analyzer }}
+          path: .work/analyzer-checkout
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Inputs reach the shell only as environment variables, never as expanded text.
+      - name: Run the compatibility check
+        env:
+          APP: ${{ inputs.app }}
+          PAUSE_AFTER: ${{ inputs.pause_after }}
+          COMPAT_DEPTH: ${{ inputs.depth }}
+          ANALYZER: ${{ inputs.analyzer }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -o pipefail
+          # A secret that is not set arrives as an empty variable; the CLI would take it as set.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          args="--checkout .work/analyzer-checkout"
+          if [ "$APP" = all ]; then
+            make compat-all PAUSE_AFTER="$PAUSE_AFTER" COMPAT_DEPTH="$COMPAT_DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
+          else
+            make compat COMPAT="$APP" PAUSE_AFTER="$PAUSE_AFTER" COMPAT_DEPTH="$COMPAT_DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
+          fi | tee "$RUNNER_TEMP/compat.log"
+
+      # The lines of the run, one per app, on the run's summary page.
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/compat.log" ] || exit 0
+          {
+            echo '```'
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/compat.log" | sed -n '/━━ Apps/,$p'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Everything the runs left under .work/runs: console.log, analyzer-output.log, progress.jsonl.
+      - name: Keep the run directories
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compat-${{ inputs.app }}-${{ github.run_id }}
+          path: .work/runs
+          if-no-files-found: ignore
+          include-hidden-files: true

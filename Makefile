@@ -71,6 +71,8 @@ COMPAT ?=
 # threat-analysis on, work and cost grow with the number of components.
 PAUSE_AFTER ?= controls
 COMPAT_DEPTH ?= quick
+# Budget of each app in USD; most of it stays unused when the run stops early.
+COMPAT_BUDGET ?= 40
 # make compat-all: every target of suite.toml by name; tests/test_run_suite.py
 # fails when a target is missing here.
 COMPAT_ALL = \
@@ -80,7 +82,7 @@ COMPAT_ALL = \
 	insecure-spring-app insecure-large-spring-app insecure-python-app insecure-ai-app \
 	spring-petclinic jhipster-sample-app eshop lobsters miniflux linkding umami \
 	saleor ory-kratos
-COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) $(ARGS)
+COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) --budget $(COMPAT_BUDGET) $(ARGS)
 
 .PHONY: list compat compat-all
 list:
