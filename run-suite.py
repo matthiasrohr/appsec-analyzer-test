@@ -5,7 +5,7 @@
   ./run-suite.py                              # [defaults] targets and depths
   ./run-suite.py juice-shop dvwa --depth quick
   ./run-suite.py '*goat' --depth all --analyzer main
-  ./run-suite.py --dry-run '*'                # fetch and preflight, no model calls
+  ./run-suite.py --dry-run '*'                # preflight only, no model calls
   ./run-suite.py --resume juice-shop --depth thorough
 """
 
@@ -507,7 +507,7 @@ def main() -> int:
                         help="analyzer branch of the local checkout (default: dev)")
     parser.add_argument("--list", action="store_true", help="list the predefined targets")
     parser.add_argument("--dry-run", action="store_true",
-                        help="fetch sources and run the analyzer preflight; no model calls")
+                        help="run only the analyzer preflight (repository access, provider setup); no model calls")
     parser.add_argument("--resume", action="store_true",
                         help="continue the latest run of each selected scan")
     opts = parser.parse_args()
@@ -534,7 +534,7 @@ def main() -> int:
     field("Depths", ", ".join(depths))
     field("Scans", f"{len(scans)} · up to USD {sum(budget(suite, n, d) for n, d in scans):g} in total")
     if opts.dry_run:
-        field("Mode", paint("dry run: fetch and preflight, no model calls", YELLOW))
+        field("Mode", paint("dry run: preflight only, no model calls", YELLOW))
     elif opts.resume:
         field("Mode", paint("resume the latest run of each scan", YELLOW))
     field("Results", shown(RESULTS) + "/<target>/*-<target>-<depth>.*")

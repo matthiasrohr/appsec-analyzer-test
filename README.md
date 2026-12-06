@@ -18,7 +18,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py --analyzer main                   # dasselbe mit dem Analyzer-Branch main
 ./run-suite.py juice-shop dvwa --depth quick     # Ziele und Tiefe wählen
 ./run-suite.py '*goat' --depth all               # Muster; all = quick, standard, thorough
-./run-suite.py --dry-run '*'                     # holen und Preflight, keine Modellaufrufe
+./run-suite.py --dry-run '*'                     # nur Preflight, keine Modellaufrufe
 ./run-suite.py --resume juice-shop --depth thorough
 ```
 
