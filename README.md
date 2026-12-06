@@ -32,7 +32,7 @@ Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop,
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
-Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--pentest-tasks`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht. Anzeigen mit `less -R`.
+Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs` und `--sarif`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht. Anzeigen mit `less -R`.
 
 ## Konsolenausgabe
 
@@ -73,7 +73,6 @@ results/juice-shop/
   appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
   appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
   appsec-assessment-juice-shop-standard.sarif.json
-  pentest-tasks-juice-shop-standard.yaml
   console-juice-shop-standard.log                           Konsolenausgabe in Farbe
   run-issues-juice-shop-standard.json                       optionale Prüfungen ohne Ergebnis
   run-juice-shop-standard.json                              Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
