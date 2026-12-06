@@ -594,6 +594,20 @@ class VerifyTheRunsAssessment(unittest.TestCase):
             outcome = verifier.run("juice-shop", "standard", False, suite.Steps([("Source", "")]))
         self.assertEqual(outcome.detail, "(no assessment)")
 
+    def test_the_published_assessment_names_the_analyzer_that_made_it(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        results = Path(tmp.name)
+        (results / "juice-shop").mkdir()
+        manifest = results / "juice-shop" / "run-juice-shop-standard.json"
+        manifest.write_text(json.dumps({"analyzer": {"branch": "dev", "commit": "743fa22356638b7b"}}))
+        with mock.patch.object(suite, "RESULTS", results):
+            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "dev 743fa223")
+            manifest.write_text("{not json")
+            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "")
+            manifest.unlink()
+            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "")
+
 
 class LocalVerifier(unittest.TestCase):
     """--local-verifier: a venv on this machine, the app's port on 127.0.0.1 only, this machine's login."""

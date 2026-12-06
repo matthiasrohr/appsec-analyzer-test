@@ -435,6 +435,15 @@ def scanned_commit(model: Path) -> tuple[str, str]:
     return "", ""
 
 
+def assessment_analyzer(name: str, slug: str) -> str:
+    """Branch and commit of the analyzer that made the assessment in results/, from its run-<slug>.json."""
+    try:
+        analyzer = json.loads((RESULTS / name / f"run-{slug}.json").read_text(encoding="utf-8"))["analyzer"]
+        return f"{analyzer['branch']} {analyzer['commit'][:8]}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def closing_summary(console: Path) -> list[str]:
     """Headline and key rows of the analyzer's closing summary in console.log."""
     if not console.is_file():
@@ -1038,6 +1047,10 @@ class Verifier:
             return Outcome(name, depth, "failed", "(compose file)", kind="verification")
         outdir = verification_dir(run_dir, name, depth)
         notes = []
+        if not run_dir:  # the annotated reports copy the HTML and Markdown of that analyzer
+            made_by = assessment_analyzer(name, slug)
+            notes.append(("Assessment", f"analyzer {made_by or '(unknown)'}; the annotated reports keep "
+                                        "the reports it wrote"))
         started = now()
         try:
             if not app.container:  # otherwise running since the assessment
