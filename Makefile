@@ -44,6 +44,8 @@
 #   make miniflux-assess              Go, PostgreSQL
 #   make linkding-assess              Python, Django
 #   make umami-assess                 Next.js, Prisma
+#   make saleor-assess                Python, Django, GraphQL API
+#   make ory-kratos-assess            Go, REST API, identity
 #
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.
