@@ -6,6 +6,8 @@
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-check              app, setup and logins; tests no finding
+#   make juice-shop-full-test-browser  as full-test, the verifier from a venv with its proof
+#                                      browser; also -verify-browser and -check-browser
 #   make juice-shop-publish            the latest complete run to results/, committed
 #
 # Runs stay in .work/runs until they are published; the summary at the end
@@ -53,6 +55,15 @@ list:
 
 %-check:
 	./run-suite.py --verify-only --dry-run --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+
+%-full-test-browser:
+	./run-suite.py --container --verify --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+
+%-verify-browser:
+	./run-suite.py --verify-only --local-verifier --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+
+%-check-browser:
+	./run-suite.py --verify-only --dry-run --local-verifier --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-publish:
 	./run-suite.py --publish --depth $(DEPTH) $*

@@ -2,25 +2,35 @@
 # container images, and pushes the result commits to the branch the workflow ran on.
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test
 #   gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
+#   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser
 name: Scan suite
 
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Makefile target; full-test, verify and check need an app in suite.toml"
+        description: "Makefile target; full-test, verify and check need an app in suite.toml; -browser: verifier with its proof browser"
         type: choice
         default: juice-shop-full-test
         options:
           - juice-shop-full-test
+          - juice-shop-full-test-browser
           - dvwa-full-test
+          - dvwa-full-test-browser
           - vampi-full-test
+          - vampi-full-test-browser
           - juice-shop-verify
+          - juice-shop-verify-browser
           - dvwa-verify
+          - dvwa-verify-browser
           - vampi-verify
+          - vampi-verify-browser
           - juice-shop-check
+          - juice-shop-check-browser
           - dvwa-check
+          - dvwa-check-browser
           - vampi-check
+          - vampi-check-browser
           - juice-shop-assess
           - dvwa-assess
           - webgoat-assess
@@ -94,6 +104,36 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Only for the -browser targets: the verifier runs from a venv on the runner, and its proof
+      # browser starts Chrome in a network namespace of its own (unshare --user --net).
+      - name: Prepare the proof browser
+        if: endsWith(inputs.target, '-browser')
+        run: |
+          # Ubuntu 24.04 lets AppArmor refuse unprivileged user namespaces; the runner is discarded after the job.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --user --net --map-current-user true
+          google-chrome --version
+          if ! python3.12 -c "import ensurepip" 2>/dev/null; then
+            sudo apt-get update -q && sudo apt-get install --yes --no-install-recommends python3.12-venv
+          fi
+          # The verifier's claude profile needs the Claude CLI, as its image has it: the version
+          # its Dockerfile pins, checked against the hash pinned there. No npm install script runs.
+          dockerfile=.work/verifier-checkout/Dockerfile
+          version=$(sed -n 's/^ARG CLAUDE_CLI_VERSION=//p' "$dockerfile")
+          sha512=$(sed -n 's/^ARG CLAUDE_CLI_SHA512_X64=//p' "$dockerfile")
+          if [ -z "$version" ] || [ -z "$sha512" ]; then
+            echo "no pinned Claude CLI version and hash in $dockerfile" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --output "$RUNNER_TEMP/claude.tgz" \
+            "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$version.tgz"
+          echo "$sha512  $RUNNER_TEMP/claude.tgz" | sha512sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/claude.tgz" -C "$RUNNER_TEMP" package/claude
+          install -D -m 0755 "$RUNNER_TEMP/package/claude" "$HOME/.local/bin/claude"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/claude" --version
+
       # Inputs reach the shell only as environment variables, never as expanded text.
       - name: Run the Makefile target
         env:
@@ -104,12 +144,26 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
+          # A secret that is not set arrives as an empty variable; the CLI would take it as set.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
           args="--commit --checkout .work/analyzer-checkout --verifier-checkout .work/verifier-checkout"
           if [ "$DRY_RUN" = true ]; then args+=" --dry-run"; fi
           make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
+
+      # Everything the runs left under .work/runs, also of a failed run: evidence/ with the HAR
+      # files and screenshots the reports link to, which results/ does not take.
+      - name: Keep the run directories
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runs-${{ inputs.target }}-${{ github.run_id }}
+          path: .work/runs
+          if-no-files-found: ignore
+          include-hidden-files: true
 
       # Also after a failed scan: the scans before it may have committed results.
       - name: Push result commits

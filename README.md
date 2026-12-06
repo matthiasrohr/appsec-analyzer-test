@@ -209,6 +209,7 @@ make dvwa-full-test DEPTH=quick
 make juice-shop-assess          # nur Assessment im Container, ohne App
 make juice-shop-verify          # nur Verifier, gegen das Assessment in results/
 make juice-shop-check           # App, Setup und Logins; testet keinen Befund
+make juice-shop-full-test-browser   # wie full-test, Verifier mit Proof-Browser; ebenso -verify-browser, -check-browser
 make juice-shop-publish         # letzten vollständigen Lauf nach results/ und committen
 make vampi-full-test            # die dritte App mit ✓
 make webgoat-assess             # Ziel ohne App: nur Assessment
@@ -272,8 +273,10 @@ gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
 gh run watch
 ```
 
-Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Verifiziert wird im Container, ohne Proof-Browser. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
+Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Die Ziele `-full-test`, `-verify` und `-check` verifizieren im Container, ohne Proof-Browser. Ihre Varianten mit `-browser` nehmen `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
+
+Was die Läufe unter `.work/runs` hinterlassen, auch nach einem Fehler, lädt der Workflow als Artefakt `runs-<target>-<run-id>` hoch (Actions → Lauf → Artifacts). Nur dort liegt `evidence/` mit HAR-Dateien und Screenshots, auf die `verification-*.md` verweist; `results/` übernimmt es nicht. Bei einem öffentlichen Repo kann jeder angemeldete GitHub-Nutzer die Artefakte herunterladen; sie enthalten Daten der Test-App, darunter die öffentlichen Seed-Passwörter.
 
 Grenzen: Ein Job läuft höchstens 6 Stunden, ein Scan, der dann noch läuft, geht verloren. `.work` überlebt den Job nicht, `--resume` gibt es nur lokal. Es läuft immer nur ein Workflow zur Zeit. Die Logs eines öffentlichen Repos sind öffentlich.
