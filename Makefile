@@ -6,6 +6,27 @@
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-check              app, setup and logins; tests no finding
+#
+# Per application. A full test needs an app in suite.toml, ✓ in make list:
+#
+#   make juice-shop-full-test          OWASP Juice Shop: TypeScript, Express, Angular
+#   make dvwa-full-test                DVWA: PHP, MariaDB
+#   make vampi-full-test               VAmPI: Python, Flask REST API
+#   make vampi-check                   VAmPI: app, /createdb and logins only
+#   make dvwa-full-test DEPTH=thorough
+#
+# The other targets have no app; they get the assessment only:
+#
+#   make webgoat-assess                OWASP WebGoat: Java, Spring Boot
+#   make nodegoat-assess               OWASP NodeGoat: Node.js, Express, MongoDB
+#   make crapi-assess                  OWASP crAPI: API microservices
+#   make pygoat-assess DEPTH=quick     PyGoat: Python, Django
+#   make dvla-assess                   Damn Vulnerable LLM Agent
+#   make dvmcp-assess                  Damn Vulnerable MCP Server
+#   make terragoat-assess              TerraGoat: Terraform
+#
+# The summary at the end shows the total cost, split into assessment and
+# verification after a full test.
 
 DEPTH ?= standard
 ANALYZER ?= dev

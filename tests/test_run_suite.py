@@ -194,5 +194,35 @@ class Plan(unittest.TestCase):
         self.assertIn("not run: Check results, Publish", out.getvalue())
 
 
+class Summary(unittest.TestCase):
+    """The summary after the scans ends with their total cost."""
+
+    def summary(self, *outcomes):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            suite.print_summary(list(outcomes))
+        return suite.ANSI.sub("", out.getvalue())
+
+    def outcome(self, kind="assessment", status="committed", cost="", seconds=60):
+        return suite.Outcome("juice-shop", "standard", status, kind=kind, cost=cost, seconds=seconds)
+
+    def test_a_full_test_adds_assessment_and_verification(self):
+        out = self.summary(self.outcome(cost="USD 19.37"), self.outcome("verification", cost="USD 8.03"))
+        self.assertRegex(out, r"Total cost\s+USD 27\.40 \(assessment 19\.37 \+ verification 8\.03\)\n")
+
+    def test_one_kind_of_run_shows_no_split(self):
+        out = self.summary(self.outcome(cost="USD 19.37"), self.outcome(cost="USD 10.00"))
+        self.assertRegex(out, r"Total cost\s+USD 29\.37\n")
+
+    def test_a_failed_run_is_named_as_not_counted(self):
+        out = self.summary(self.outcome(cost="USD 19.37"), self.outcome("verification", status="failed"))
+        self.assertRegex(out, r"Total cost\s+USD 19\.37 · failed runs not counted")
+
+    def test_no_cost_line_without_spending(self):
+        out = self.summary(self.outcome(status="dry run", seconds=None),
+                           self.outcome(status="failed", seconds=None))  # failed before it started
+        self.assertNotIn("Total cost", out)
+
+
 if __name__ == "__main__":
     unittest.main()

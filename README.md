@@ -86,7 +86,7 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
   … Ausgabe des Verifiers …
 ```
 
-Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen. Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.
+Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen. Darunter steht `Total cost` mit der Summe aller Läufe, nach einem vollen Test aufgeteilt in Assessment und Verifikation. Ein fehlgeschlagener Lauf meldet keine Kosten; die Zeile weist dann darauf hin, dass sie fehlen. Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.
 
 ## Ablauf je Scan
 
@@ -154,7 +154,11 @@ make dvwa-full-test DEPTH=quick
 make juice-shop-assess          # nur Assessment im Container, ohne App
 make juice-shop-verify          # nur Verifier, gegen das Assessment in results/
 make juice-shop-check           # App, Setup und Logins; testet keinen Befund
+make vampi-full-test            # die dritte App mit ✓
+make webgoat-assess             # Ziel ohne App: nur Assessment
 ```
+
+Weitere Beispiele je Anwendung stehen im Kopf des `Makefile`.
 
 `DEPTH` (Default `standard`), `ANALYZER` (`dev`) und `VERIFIER` (`main`) wählen Tiefe und Branches.
 

@@ -1079,14 +1079,22 @@ def print_summary(outcomes: list[Outcome]) -> None:
         count = sum(o.status == status for o in outcomes)
         if count:
             totals.append(paint(f"{count} {status}", colour))
-    spent = [float(USD.search(o.cost).group(1)) for o in outcomes if o.cost]
-    if spent:
-        totals.append(f"USD {sum(spent):.2f}")
     seconds = sum(o.seconds or 0 for o in outcomes)
     if seconds:
         totals.append(duration(seconds))
     say()
     say("  " + paint(" · ", DIM).join(totals))
+    spent: dict[str, float] = {}
+    for o in outcomes:
+        if o.cost:
+            spent[o.kind] = spent.get(o.kind, 0) + float(USD.search(o.cost).group(1))
+    # A run that failed after it started has spent money but reports no cost.
+    uncounted = any(o.status == "failed" and o.seconds and not o.cost for o in outcomes)
+    if spent or uncounted:
+        split = " + ".join(f"{kind} {usd:.2f}" for kind, usd in spent.items())
+        field("Total cost", f"USD {sum(spent.values()):.2f}"
+              + (f" ({split})" if len(spent) > 1 else "")
+              + (paint(" · failed runs not counted", YELLOW) if uncounted else ""))
 
 
 def main() -> int:
