@@ -101,6 +101,21 @@ class TokenFile(unittest.TestCase):
         self.assertNotIn(VAR, os.environ)
 
 
+class ListTargets(unittest.TestCase):
+    def test_only_vulnerable_false_marks_a_normal_app(self):
+        config = {"defaults": {"targets": [], "depths": ["standard"]},
+                  "budget": {"quick": 1, "standard": 2, "thorough": 3},
+                  "targets": {"goat": {"about": "Goat"},
+                              "shop": {"about": "Shop", "vulnerable": False},
+                              "odd": {"about": "Odd", "vulnerable": "false"}}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            suite.list_targets(config)
+        kinds = {line.split()[0]: line.split()[-2] for line in out.getvalue().splitlines()
+                 if line.split()[:1] and line.split()[0] in config["targets"]}
+        self.assertEqual(kinds, {"goat": "vulnerable", "shop": "normal", "odd": "vulnerable"})
+
+
 class Intrusive(unittest.TestCase):
     def verifier(self, verifier_cfg, app):
         verifier = suite.Verifier.__new__(suite.Verifier)  # no image build

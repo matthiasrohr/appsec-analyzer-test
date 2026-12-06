@@ -35,6 +35,16 @@
 #   make insecure-python-app-assess        Python, FastAPI, Django
 #   make insecure-ai-app-assess            Python, FastAPI, LangGraph agent
 #
+# Reference targets, not intentionally vulnerable:
+#
+#   make spring-petclinic-assess      Java, Spring Boot
+#   make jhipster-sample-app-assess   Java, Spring Boot, Angular
+#   make eshop-assess                 C#, ASP.NET Core microservices
+#   make lobsters-assess              Ruby on Rails
+#   make miniflux-assess              Go, PostgreSQL
+#   make linkding-assess              Python, Django
+#   make umami-assess                 Next.js, Prisma
+#
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.
 

@@ -1175,16 +1175,18 @@ def list_targets(suite: dict) -> None:
         mark = paint("●", GREEN) if name in defaults else " "
         limits = " / ".join(f"{budget(suite, name, d):g}" for d in DEPTHS)
         app = paint("✓", GREEN) if "app" in target else ""
+        kind = "normal" if target.get("vulnerable", True) is False else "vulnerable"
         rows.append((mark, paint(name, BOLD) if name in defaults else name,
-                     limits, app, target["about"]))
+                     limits, app, kind, target["about"]))
     say(paint("Predefined targets", BOLD))
     say()
-    table(("", "Target", "Budget USD", "App", "Application"), rows)
+    table(("", "Target", "Budget USD", "App", "Kind", "Application"), rows)
     say()
     say(paint(f"  ● default target · default depth: {', '.join(suite['defaults']['depths'])}"
               f" · budget per depth: {' / '.join(DEPTHS)}", DIM))
     say(paint("  The analyzer clones the latest commit of each repository's default branch.", DIM))
     say(paint("  ✓ App: starts in Docker for --verify, from apps/<target>/compose.yaml.", DIM))
+    say(paint("  Kind: vulnerable on purpose, or a normal app (vulnerable = false in suite.toml).", DIM))
 
 
 def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier: Verifier | None,
