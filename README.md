@@ -154,7 +154,7 @@ Mit `--compact` steht oben ein knapper Kopf: was geprüft wird, Tiefe und Budget
   1 passed · 1 failed · 2 to go · USD 2.57 · 8m 02s
 ```
 
-Am Ende bleibt die Summenzeile mit den Zählern, den Gesamtkosten und der Gesamtdauer stehen. Der Exit-Code ist 0, wenn alle Scans ihr Ziel erreicht haben, sonst 1. Ctrl-C erreicht auch den Analyzer, der seine fertigen Schritte behält und anhält. Die laufende Zeile endet dann mit `⏸ interrupted`, darunter stehen der Befehl zum Fortsetzen und die Summe der bisherigen Scans. Weitere Ziele starten nicht, der Exit-Code ist 130. Ohne Terminal, etwa in CI oder hinter `| tee`, gibt es keinen Spinner, sondern pro Scan nur die fertige Zeile.
+Am Ende bleibt die Summenzeile mit den Zählern, den Gesamtkosten und der Gesamtdauer stehen. Der Exit-Code ist 0, wenn alle Scans ihr Ziel erreicht haben, sonst 1. Ctrl-C erreicht auch den Analyzer, der seine fertigen Schritte behält und anhält. Die laufende Zeile endet dann mit `⏸ interrupted`, darunter stehen der Befehl zum Fortsetzen und die Summe der bisherigen Scans. Weitere Ziele starten nicht, der Exit-Code ist 130. Ohne Terminal, etwa in CI oder hinter `| tee`, gibt es keinen Spinner. Stattdessen kommt beim Start jeder App und bei jeder neuen Phase eine eigene Zeile mit `▸`, Kosten und Dauer, am Ende der App ihre Ergebniszeile.
 
 ## Ablauf je Scan
 
@@ -325,7 +325,7 @@ gh workflow run compat-run.yml -f app=juice-shop      # eine App, make compat CO
 gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f depth=standard -f analyzer=main
 ```
 
-Eingaben sind `app` (`all` oder ein Ziel aus `suite.toml`), `pause_after` (Default `controls`), `depth` (Default `quick`) und `analyzer` (`dev` oder `main`). Den Analyzer holt er wie der andere Workflow von `appsec-foundry/appsec-analyzer`. Er committet und pusht nichts und hat deshalb nur Leserechte. Die Zeilen aus dem Block `Apps` stehen auf der Übersichtsseite des Laufs, die Laufverzeichnisse mit `console.log`, `analyzer-output.log` und `progress.jsonl` liegen als Artifact bereit. Der Job schlägt fehl, wenn eine App die Phase nicht erreicht. Ohne Terminal gibt es keinen Spinner, nur die fertigen Zeilen. Auch dieser Workflow braucht jedes neue Ziel in seiner Liste `options`; ein Test prüft das, ebenso die Phasen.
+Eingaben sind `app` (`all` oder ein Ziel aus `suite.toml`), `pause_after` (Default `controls`), `depth` (Default `quick`) und `analyzer` (`dev` oder `main`). Den Analyzer holt er wie der andere Workflow von `appsec-foundry/appsec-analyzer`. Er committet und pusht nichts und hat deshalb nur Leserechte. Die Zeilen aus dem Block `Apps` stehen auf der Übersichtsseite des Laufs, die Laufverzeichnisse mit `console.log`, `analyzer-output.log` und `progress.jsonl` liegen als Artifact bereit. Der Job schlägt fehl, wenn eine App die Phase nicht erreicht. Im Log zeigen Zeilen mit `▸` den Start jeder App und jede neue Phase; die Übersichtsseite lässt sie weg und zeigt nur die Ergebnisse. Auch dieser Workflow braucht jedes neue Ziel in seiner Liste `options`; ein Test prüft das, ebenso die Phasen.
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
 

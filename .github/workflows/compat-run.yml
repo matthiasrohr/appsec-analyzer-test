@@ -114,14 +114,14 @@ jobs:
             make compat COMPAT="$APP" PAUSE_AFTER="$PAUSE_AFTER" COMPAT_DEPTH="$COMPAT_DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
           fi | tee "$RUNNER_TEMP/compat.log"
 
-      # The lines of the run, one per app, on the run's summary page.
+      # The lines of the run, one per app, on the run's summary page; without the progress lines (▸).
       - name: Summary
         if: always()
         run: |
           [ -f "$RUNNER_TEMP/compat.log" ] || exit 0
           {
             echo '```'
-            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/compat.log" | sed -n '/━━ Apps/,$p'
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/compat.log" | sed -n '/━━ Apps/,$p' | grep -v '^  ▸ '
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

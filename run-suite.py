@@ -1657,13 +1657,24 @@ class Compact:
             self.begun = True
         self.index += 1
         self.scan_started, self.state, self.polled = time.monotonic(), ("", "", ""), 0.0
+        self.reported = ""
+        if not TTY:  # a log: the start of each app and each new phase, as lines of their own
+            self.report("pre-run checks")
         self.draw()
 
+    def report(self, text: str) -> None:
+        """A progress line in a log, marked ▸; the result line of the app follows at its end."""
+        print(self.row(self.index, "▸", text, self.state[1], round(time.monotonic() - self.scan_started)),
+              flush=True)
+
     def tick(self, progress: Path | None) -> None:
-        if not TTY:
-            return
-        if progress and time.monotonic() - self.polled >= 1:
+        if progress and time.monotonic() - self.polled >= (1 if TTY else 5):
             self.polled, self.state = time.monotonic(), live_state(progress)
+        if not TTY:
+            if self.state[0] and self.state[0] != self.reported:
+                self.reported = self.state[0]
+                self.report(self.state[0])
+            return
         self.frame += 1
         self.draw()
 

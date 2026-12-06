@@ -933,6 +933,24 @@ class CompactView(unittest.TestCase):
         self.assertIn("--compact --resume dvwa --depth quick", text)
         self.assertRegex(text, r"1 passed · 1 interrupted · 1 not run · USD 1\.37")
 
+    def test_in_a_log_each_app_reports_its_start_and_every_new_phase(self):
+        progress = Path(self.run) / suite.PROGRESS_FILE
+        view = suite.Compact([("juice-shop", "quick")])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", False):
+            view.begin("juice-shop", "quick")
+            for phase in ("Reconnaissance", "Reconnaissance", "Architecture"):
+                progress.write_text(json.dumps({"event": "phase_start", "phase": phase, "number": 1,
+                                                "total": 7}) + "\n")
+                view.polled = 0.0
+                view.tick(progress)
+            view.end(suite.Outcome("juice-shop", "quick", "paused", "after phase 4/7 Controls"), None)
+        lines = [line for line in out.getvalue().splitlines() if "juice-shop" in line]
+        self.assertEqual([line.split("juice-shop")[1].split()[:2] for line in lines],
+                         [["pre-run", "checks"], ["1/7", "Reconnaissance"], ["1/7", "Architecture"],
+                          ["after", "phase"]])
+        self.assertTrue(all(line.startswith("  ▸ ") for line in lines[:3]))
+
     def test_on_a_terminal_every_scan_shows_from_the_start(self):
         view = suite.Compact([("juice-shop", "quick"), ("dvwa", "quick"), ("vampi", "quick")])
         out = io.StringIO()
