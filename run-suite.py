@@ -1375,6 +1375,8 @@ def main() -> int:
                         help="run only the verifier, against the assessments already in results/")
     parser.add_argument("--verifier", default="main", metavar="BRANCH",
                         help="verifier branch of the local checkout (default: main)")
+    parser.add_argument("--verifier-checkout", type=Path, metavar="PATH",
+                        help="verifier checkout to clone (default: [verifier] checkout in suite.toml)")
     parser.add_argument("--local-verifier", action="store_true",
                         help="run the verifier from a venv on this machine instead of its container "
                              "image, so its proof browser (Google Chrome) takes screenshots and HTTP "
@@ -1400,6 +1402,8 @@ def main() -> int:
     suite = load_suite()
     if opts.checkout:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
+    if opts.verifier_checkout:
+        suite["verifier"]["checkout"] = str(opts.verifier_checkout.resolve())
     if opts.list:
         list_targets(suite)
         return 0

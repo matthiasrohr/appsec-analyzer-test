@@ -639,6 +639,12 @@ class LocalVerifier(unittest.TestCase):
         verifier.assert_not_called()
         self.assertIn("no images", out)
 
+    def test_verifier_checkout_replaces_the_one_in_suite_toml(self):
+        code, verifier, _, _ = self.main("--verify-only", "--dry-run", "--local-verifier",
+                                         "--verifier-checkout", "/elsewhere/verifier", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertEqual(verifier.call_args.args[0]["verifier"]["checkout"], "/elsewhere/verifier")
+
     def test_it_needs_a_verifier_run(self):
         code, verifier, _, out = self.main("--local-verifier", "juice-shop")
         self.assertEqual(code, 2)

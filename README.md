@@ -250,7 +250,7 @@ run-verification-juice-shop-standard.json                    Verifier-Commit, Ap
 
 `evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
 
-Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann. Im Container-Modus gibt es deshalb weder Screenshots noch HTTP-Bilder im Report, und XSS-Befunde lassen sich nicht bestätigen. Der GitHub-Workflow verifiziert noch nicht.
+Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann. Im Container-Modus gibt es deshalb weder Screenshots noch HTTP-Bilder im Report, und XSS-Befunde lassen sich nicht bestätigen. Das gilt auch für den GitHub-Workflow.
 
 ### Lokaler Verifier mit Proof-Browser
 
@@ -264,14 +264,15 @@ Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen
 
 ## GitHub Actions
 
-Der Workflow `.github/workflows/scan-suite.yml` startet die Suite auf einem GitHub-Runner mit `--container --commit` und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → Scan suite oder mit:
+Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem GitHub-Runner aus, mit `--commit`, und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → Scan suite oder mit:
 
 ```sh
-gh workflow run scan-suite.yml -f targets="juice-shop dvwa" -f depth=quick
+gh workflow run scan-suite.yml -f target=juice-shop-full-test
+gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
 gh run watch
 ```
 
-Eingaben sind `targets` (leer: `[defaults]`), `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Den Analyzer holt der Workflow von `appsec-foundry/appsec-analyzer` auf GitHub; Commits, die nur im lokalen Checkout liegen, fehlen also.
+Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Verifiziert wird im Container, ohne Proof-Browser. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
 

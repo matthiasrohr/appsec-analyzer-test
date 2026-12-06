@@ -35,22 +35,24 @@
 DEPTH ?= standard
 ANALYZER ?= dev
 VERIFIER ?= main
+# Extra run-suite.py options, as the GitHub workflow passes them.
+ARGS ?=
 
 .PHONY: list
 list:
 	./run-suite.py --list
 
 %-full-test:
-	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $*
+	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-assess:
-	./run-suite.py --container --analyzer $(ANALYZER) --depth $(DEPTH) $*
+	./run-suite.py --container --analyzer $(ANALYZER) --depth $(DEPTH) $(ARGS) $*
 
 %-verify:
-	./run-suite.py --verify-only --verifier $(VERIFIER) --depth $(DEPTH) $*
+	./run-suite.py --verify-only --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-check:
-	./run-suite.py --verify-only --dry-run --verifier $(VERIFIER) --depth $(DEPTH) $*
+	./run-suite.py --verify-only --dry-run --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-publish:
 	./run-suite.py --publish --depth $(DEPTH) $*

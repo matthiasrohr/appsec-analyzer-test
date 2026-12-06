@@ -1,16 +1,45 @@
-# Runs ./run-suite.py on a GitHub runner with the analyzer in its own container
-# image and pushes the result commits to the branch the workflow ran on.
-#   gh workflow run scan-suite.yml -f targets="juice-shop dvwa" -f depth=quick
+# Runs a Makefile target on a GitHub runner, analyzer and verifier in their own
+# container images, and pushes the result commits to the branch the workflow ran on.
+#   gh workflow run scan-suite.yml -f target=juice-shop-full-test
+#   gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
 name: Scan suite
 
 on:
   workflow_dispatch:
     inputs:
-      targets:
-        description: "Targets or patterns, separated by spaces; empty: [defaults] in suite.toml"
-        type: string
-        required: false
-        default: ""
+      target:
+        description: "Makefile target; full-test, verify and check need an app in suite.toml"
+        type: choice
+        default: juice-shop-full-test
+        options:
+          - juice-shop-full-test
+          - dvwa-full-test
+          - vampi-full-test
+          - juice-shop-verify
+          - dvwa-verify
+          - vampi-verify
+          - juice-shop-check
+          - dvwa-check
+          - vampi-check
+          - juice-shop-assess
+          - dvwa-assess
+          - webgoat-assess
+          - vulnerableapp-assess
+          - nodegoat-assess
+          - crapi-assess
+          - vampi-assess
+          - dvga-assess
+          - pygoat-assess
+          - railsgoat-assess
+          - govwa-assess
+          - oopssec-store-assess
+          - aspgoat-assess
+          - dvla-assess
+          - finbot-assess
+          - dvmcp-assess
+          - terragoat-assess
+          - wrongsecrets-assess
+          - androgoat-assess
       depth:
         description: "Assessment depth"
         type: choice
@@ -56,10 +85,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Check out the verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-verifier
+          ref: main
+          path: .work/verifier-checkout
+          fetch-depth: 0
+          persist-credentials: false
+
       # Inputs reach the shell only as environment variables, never as expanded text.
-      - name: Run the suite
+      - name: Run the Makefile target
         env:
-          TARGETS: ${{ inputs.targets }}
+          TARGET: ${{ inputs.target }}
           DEPTH: ${{ inputs.depth }}
           ANALYZER: ${{ inputs.analyzer }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -68,11 +106,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          read -ra targets <<< "$TARGETS"
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
-          args=(--container --commit --checkout .work/analyzer-checkout --analyzer "$ANALYZER" --depth "$DEPTH")
-          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          ./run-suite.py "${args[@]}" -- "${targets[@]}"
+          args="--commit --checkout .work/analyzer-checkout --verifier-checkout .work/verifier-checkout"
+          if [ "$DRY_RUN" = true ]; then args+=" --dry-run"; fi
+          make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
 
       # Also after a failed scan: the scans before it may have committed results.
       - name: Push result commits
