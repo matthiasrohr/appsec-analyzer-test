@@ -611,9 +611,9 @@ class Suite:
             if problem := app.check():
                 steps.end(False, problem)
                 return Outcome(name, depth, "failed", "(compose file)")
-            app.start(verifier)
-            steps.end(True, f"{app.short_image} · the analyzer reaches it at {app.service_url}"
-                            f" · {steps.elapsed()}")
+            status = app.start(verifier)
+            steps.end(True, f"{app.short_image} · answered {status} · the analyzer reaches it at "
+                            f"{app.service_url} · {steps.elapsed()}")
         verb = "resuming" if resume else "running"
         steps.begin("Assessment", f"{verb}, working files in {shown(outdir)}", output_follows=True)
         say(f"  {' ' * LABEL_WIDTH} {command}")
@@ -756,12 +756,14 @@ class App:
         self.labels = info["Config"].get("Labels") or {}
         self.network = next(iter(info["NetworkSettings"]["Networks"]), "")
 
-    def start(self, verifier: Verifier) -> None:
-        """Start the app and wait until its ready path answers; once it runs, nothing to do."""
+    def start(self, verifier: Verifier) -> str:
+        """Start the app and wait until its ready path answers; the HTTP status it answered with,
+        or '' when it runs already."""
         if self.container:
-            return
+            return ""
         self.up()
-        self.probe(verifier, "wait", self.url + self.cfg.get("ready", "/"), "300")
+        answer = self.probe(verifier, "wait", self.url + self.cfg.get("ready", "/"), "300")
+        return answer.stdout.split()[-1]  # probe.py prints "URL answered STATUS"
 
     def down(self) -> None:
         subprocess.run(["docker", *self.compose, "down", "--volumes", "--remove-orphans",
@@ -858,8 +860,8 @@ class Verifier:
         try:
             if not app.container:  # otherwise running since the assessment
                 steps.begin("App", f"starting {cfg['compose']}")
-                app.start(self)
-                steps.end(True, f"{app.short_image} · ready · {steps.elapsed()}")
+                status = app.start(self)
+                steps.end(True, f"{app.short_image} · answered {status} · {steps.elapsed()}")
             revision = app.labels.get("org.opencontainers.image.revision", "")
             if revision and commit and not (revision.startswith(commit[:7])
                                             or commit.startswith(revision[:7])):
@@ -1013,8 +1015,8 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
                                   "setup; no model calls"))
     elif runner:
         if app and runner.image:
-            plan.append(("App", f"start {app['compose']}; the analyzer's HTTPS check reads the "
-                                "headers it sets"))
+            plan.append(("App", f"start {app['compose']} and wait until {app.get('ready', '/')} "
+                                "answers; the analyzer's HTTPS check reads the headers it sets"))
         plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
                                 "appsec-analyzer reads the code and writes the report with its findings"),
                  ("Check results", f"the run is complete and wrote *-{name}-{depth}.*"),
@@ -1023,7 +1025,7 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
     if app:
         plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
         if not (runner and runner.image and not dry_run):  # else it runs since the assessment
-            plan.append(("App", f"start {app['compose']} and wait until it answers"))
+            plan.append(("App", f"start {app['compose']} and wait until {app.get('ready', '/')} answers"))
         count = len(app.get("setup", []))
         setup = [f"send {count} setup request{'s' * (count != 1)}"] if count else []
         if app.get("marker"):

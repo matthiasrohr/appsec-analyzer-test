@@ -183,6 +183,15 @@ class Plan(unittest.TestCase):
     def test_dry_run_of_both(self):
         self.assertEqual(self.titles(dry_run=True), ["Preflight", "Source", "App", "Setup", "Preflight"])
 
+    def test_the_app_step_names_the_path_it_waits_for(self):
+        for assess in (True, False):
+            with self.subTest(assess=assess):
+                runner = types.SimpleNamespace(image="img") if assess else None
+                verifier = types.SimpleNamespace(intrusive=lambda name: True)
+                plan = dict(suite.scan_plan(suite.load_suite(), "juice-shop", "standard", runner,
+                                            verifier, False, False))
+                self.assertIn("wait until /rest/admin/application-version answers", plan["App"])
+
     def test_steps_start_by_title_and_name_what_did_not_run(self):
         steps = suite.Steps([(t, "") for t in ("App", "Assessment", "Check results", "Publish")])
         out = io.StringIO()
@@ -192,6 +201,31 @@ class Plan(unittest.TestCase):
             steps.skip_rest()
         self.assertIn("2/4", out.getvalue())
         self.assertIn("not run: Check results, Publish", out.getvalue())
+
+
+class AppStart(unittest.TestCase):
+    """The App step shows the status the app's ready path answered with."""
+
+    def app(self):
+        return suite.App("juice-shop", {"compose": "apps/juice-shop/compose.yaml", "service": "app",
+                                        "port": 3000, "ready": "/rest/admin/application-version"})
+
+    def test_start_returns_the_status_the_ready_path_answered_with(self):
+        app = self.app()
+        answer = types.SimpleNamespace(
+            stdout="http://127.0.0.1:3000/rest/admin/application-version answered 200\n")
+        with mock.patch.object(app, "up"), mock.patch.object(app, "probe", return_value=answer) as probe:
+            self.assertEqual(app.start(mock.Mock()), "200")
+        probe.assert_called_once_with(mock.ANY, "wait",
+                                      "http://127.0.0.1:3000/rest/admin/application-version", "300")
+
+    def test_a_running_app_is_not_started_again(self):
+        app = self.app()
+        app.container = "abc123"
+        with mock.patch.object(app, "up") as up, mock.patch.object(app, "probe") as probe:
+            self.assertEqual(app.start(mock.Mock()), "")
+        up.assert_not_called()
+        probe.assert_not_called()
 
 
 class Summary(unittest.TestCase):

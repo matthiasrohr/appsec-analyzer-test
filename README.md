@@ -57,7 +57,8 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
   Budget       assessment USD 20 · verification USD 30
   Results      results/juice-shop/*-juice-shop-standard.*
 
-   1  App            start apps/juice-shop/compose.yaml; the analyzer's HTTPS check reads the
+   1  App            start apps/juice-shop/compose.yaml and wait until
+                     /rest/admin/application-version answers; the analyzer's HTTPS check reads the
                      headers it sets
    2  Assessment     appsec-analyzer reads the code and writes the report with its findings
    3  Check results  the run is complete and wrote *-juice-shop-standard.*
@@ -70,7 +71,7 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
    9  Publish        copy the verification and the annotated report to results/juice-shop/
   10  Commit         commit the verification
 
-  ✓  1/10  App            bkimminich/juice-shop:v20.5.0 · the analyzer reaches it at http://app:3000 · 25s
+  ✓  1/10  App            bkimminich/juice-shop:v20.5.0 · answered 200 · the analyzer reaches it at http://app:3000 · 25s
   ▸  2/10  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
   … Ausgabe des Analyzers …
   ✓  2/10  Assessment     exit 0 after 40m 12s
