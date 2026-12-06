@@ -1,0 +1,85 @@
+# Runs ./run-suite.py on a GitHub runner with the analyzer in its own container
+# image and pushes the result commits to the branch the workflow ran on.
+#   gh workflow run scan-suite.yml -f targets="juice-shop dvwa" -f depth=quick
+name: Scan suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Targets or patterns, separated by spaces; empty: [defaults] in suite.toml"
+        type: string
+        required: false
+        default: ""
+      depth:
+        description: "Assessment depth"
+        type: choice
+        options: [standard, quick, thorough, all]
+        default: standard
+      analyzer:
+        description: "Analyzer branch on GitHub"
+        type: choice
+        options: [dev, main]
+        default: dev
+      dry_run:
+        description: "Preflight only, no model calls"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One suite run at a time, so result commits never race each other.
+concurrency:
+  group: scan-suite
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan
+    runs-on: ubuntu-24.04
+    # The maximum for GitHub-hosted runners; a scan still running then is lost.
+    timeout-minutes: 360
+    permissions:
+      contents: write  # push the result commits
+    env:
+      FORCE_COLOR: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out the analyzer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-analyzer
+          ref: ${{ inputs.analyzer }}
+          path: .work/analyzer-checkout
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Inputs reach the shell only as environment variables, never as expanded text.
+      - name: Run the suite
+        env:
+          TARGETS: ${{ inputs.targets }}
+          DEPTH: ${{ inputs.depth }}
+          ANALYZER: ${{ inputs.analyzer }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          read -ra targets <<< "$TARGETS"
+          args=(--container --checkout .work/analyzer-checkout --analyzer "$ANALYZER" --depth "$DEPTH")
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          ./run-suite.py "${args[@]}" -- "${targets[@]}"
+
+      # Also after a failed scan: the scans before it may have committed results.
+      - name: Push result commits
+        if: always()
+        run: |
+          if [ -z "$(git log --oneline "origin/$GITHUB_REF_NAME..HEAD")" ]; then
+            echo "No result commits to push."
+            exit 0
+          fi
+          git pull --rebase --quiet origin "$GITHUB_REF_NAME"
+          git push --quiet origin "HEAD:$GITHUB_REF_NAME"

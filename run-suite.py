@@ -7,6 +7,7 @@
   ./run-suite.py '*goat' --depth all --analyzer main
   ./run-suite.py --dry-run '*'                # preflight only, no model calls
   ./run-suite.py --resume juice-shop --depth thorough
+  ./run-suite.py --container juice-shop       # analyzer in its own container image
 """
 
 from __future__ import annotations
@@ -23,6 +24,11 @@ import shutil
 import subprocess
 import sys
 import textwrap
+
+if sys.version_info < (3, 12):
+    sys.exit(f"run-suite.py needs Python 3.12; python {sys.version.split()[0]} started it.\n"
+             "Start it as ./run-suite.py, which uses python3.12, or with python3.12 run-suite.py.")
+
 import tomllib
 from pathlib import Path
 
@@ -42,6 +48,9 @@ SEVERITY = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 USD = re.compile(r"USD\s*([0-9]+(?:\.[0-9]+)?)")
 # meta.git in appsec-assessment.yaml: the commit the analyzer cloned and its branch.
 GIT_META = re.compile(r"^  git:\n    commit_sha: ([0-9a-f]{7,40})\n(?:    branch: (\S+))?", re.M)
+# Model credentials the container receives when they are set; a Claude login on
+# this machine does not carry into it.
+CREDENTIALS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
 
 # --- console output ----------------------------------------------------------
 
@@ -243,13 +252,34 @@ def isolate_work_dir() -> None:
 def prepare_analyzer(cfg: dict, branch: str) -> Path:
     """Clone the local checkout once, then move to the tip of its branch."""
     clone = WORK / "analyzer" / branch
+    checkout = str(Path(cfg["checkout"]).expanduser())
     if not (clone / ".git").exists():
         clone.parent.mkdir(parents=True, exist_ok=True)
-        git("clone", "--quiet", "--no-checkout",
-            str(Path(cfg["checkout"]).expanduser()), str(clone))
+        git("clone", "--quiet", "--no-checkout", checkout, str(clone))
+    git("remote", "set-url", "origin", checkout, cwd=clone)  # --checkout may name another one
     git("fetch", "--quiet", "--prune", "origin", cwd=clone)
     git("checkout", "--quiet", "--force", "-B", branch, f"origin/{branch}", cwd=clone)
     return clone
+
+
+def build_image(clone: Path, commit: str) -> str:
+    """Build the analyzer's own image from its Dockerfile in the clone."""
+    tag = f"appsec-analyzer-suite:{commit[:12]}"
+    say(paint(f"Building container image {tag} …", DIM))
+    subprocess.run(["docker", "build", "--quiet", "--tag", tag, str(clone)],
+                   check=True, stdout=subprocess.DEVNULL)
+    return tag
+
+
+def container_user() -> str:
+    """The user that owns the mounted run directory, as in the analyzer's docs/container.md.
+
+    Docker as a system service: your own user ID in group 0. Rootless Docker:
+    root, which is then your own user.
+    """
+    info = subprocess.run(["docker", "info", "--format", "{{.SecurityOptions}}"],
+                          check=True, text=True, stdout=subprocess.PIPE).stdout
+    return "0:0" if "rootless" in info else f"{os.getuid()}:0"
 
 
 def scanned_commit(model: Path) -> tuple[str, str]:
@@ -304,20 +334,36 @@ def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> lis
 
 
 class Suite:
-    def __init__(self, suite: dict, branch: str) -> None:
+    def __init__(self, suite: dict, branch: str, container: bool) -> None:
         self.suite = suite
         self.cfg = suite["analyzer"]
         self.branch = branch
         isolate_work_dir()
         self.clone = prepare_analyzer(self.cfg, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
+        self.image = build_image(self.clone, self.commit) if container else None
+        self.user = container_user() if container else None
+        self.rerun = f"./run-suite.py{' --container' if container else ''} --analyzer {branch}"
         # FORCE_COLOR keeps the colours in console.log when stdout is no terminal.
         self.env = {**os.environ, "PYTHONPATH": str(self.clone), "FORCE_COLOR": "1"}
         self.version = self.analyzer("--version", capture=True).stdout.strip()
 
-    def analyzer(self, *args: str, capture: bool = False) -> subprocess.CompletedProcess:
-        return subprocess.run([self.cfg["python"], "-m", "appsec_analyzer", *args],
-                              cwd=self.clone, env=self.env, text=True,
+    def command(self, args: list[str] | tuple[str, ...], mount: Path | None = None) -> list[str]:
+        """The analyzer command, run from the clone or in its container image."""
+        if not self.image:
+            return [self.cfg["python"], "-m", "appsec_analyzer", *args]
+        # The rights from the analyzer's docs/container.md. The container sees only
+        # the run directories of one scan, under the same path, so paths in args hold.
+        run = ["docker", "run", "--rm", "--user", self.user, "--cap-drop", "ALL",
+               "--security-opt", "no-new-privileges", "--env", "FORCE_COLOR=1",
+               *(f"--env={name}" for name in CREDENTIALS if os.environ.get(name))]
+        if mount:
+            run += ["--volume", f"{mount}:{mount}"]
+        return [*run, self.image, *args]
+
+    def analyzer(self, *args: str, capture: bool = False,
+                 mount: Path | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(self.command(args, mount), cwd=self.clone, env=self.env, text=True,
                               stdout=subprocess.PIPE if capture else None)
 
     def run(self, name: str, depth: str, resume: bool, dry_run: bool) -> Outcome:
@@ -369,8 +415,7 @@ class Suite:
         say()
         runs.mkdir(parents=True, exist_ok=True)
         started = now()
-        proc = subprocess.Popen([self.cfg["python"], "-m", "appsec_analyzer", *args],
-                                cwd=self.clone, env=self.env)
+        proc = subprocess.Popen(self.command(args, mount=runs), cwd=self.clone, env=self.env)
         try:
             code = proc.wait()
         except KeyboardInterrupt:
@@ -382,14 +427,13 @@ class Suite:
         steps.end(code == 0, f"exit {code} after {duration(seconds)}")
         failed = Outcome(name, depth, "failed", seconds=seconds,
                          notes=[("Files", shown(outdir)),
-                                ("Continue", f"./run-suite.py --analyzer {self.branch} "
-                                             f"--resume {name} --depth {depth}")])
+                                ("Continue", f"{self.rerun} --resume {name} --depth {depth}")])
         if code != 0:
             failed.detail = f"(exit {code})"
             return failed
 
         steps.begin()
-        listing = self.analyzer("results", "--output", str(outdir), capture=True)
+        listing = self.analyzer("results", "--output", str(outdir), capture=True, mount=runs)
         try:
             results = json.loads(listing.stdout)
         except json.JSONDecodeError:
@@ -414,7 +458,7 @@ class Suite:
             "target": {"name": name, "repo": target["repo"], "branch": branch, "commit": commit},
             "depth": depth,
             "analyzer": {"branch": self.branch, "commit": self.commit,
-                         "version": self.version},
+                         "version": self.version, "image": self.image},
             "budget_usd": limit,
             "profile": self.cfg["profile"],
             "command": ["appsec-analyzer", *args],
@@ -505,6 +549,11 @@ def main() -> int:
                         help="assessment depth, repeatable (default: [defaults] depths)")
     parser.add_argument("--analyzer", choices=("dev", "main"), default="dev",
                         help="analyzer branch of the local checkout (default: dev)")
+    parser.add_argument("--container", action="store_true",
+                        help="run the analyzer in its own container image, built from the branch; "
+                             f"needs Docker and {' or '.join(CREDENTIALS)}")
+    parser.add_argument("--checkout", type=Path,
+                        help="analyzer checkout to clone (default: [analyzer] checkout in suite.toml)")
     parser.add_argument("--list", action="store_true", help="list the predefined targets")
     parser.add_argument("--dry-run", action="store_true",
                         help="run only the analyzer preflight (repository access, provider setup); no model calls")
@@ -513,6 +562,8 @@ def main() -> int:
     opts = parser.parse_args()
 
     suite = load_suite()
+    if opts.checkout:
+        suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.list:
         list_targets(suite)
         return 0
@@ -524,12 +575,17 @@ def main() -> int:
     say(paint("appsec-analyzer test suite", BOLD))
     say()
     try:
-        runner = Suite(suite, opts.analyzer)
+        runner = Suite(suite, opts.analyzer, opts.container)
     except subprocess.CalledProcessError as err:
         say(paint(f"✗ Analyzer {opts.analyzer} not ready: {shlex.join(err.cmd)} "
                   f"failed with exit {err.returncode}", RED, BOLD))
         return 2
+    except FileNotFoundError as err:
+        say(paint(f"✗ Analyzer {opts.analyzer} not ready: {err.filename} not found", RED, BOLD))
+        return 2
     field("Analyzer", f"{paint(opts.analyzer, BOLD)} · {runner.version.removeprefix('appsec-analyzer ')}")
+    if runner.image:
+        field("Container", runner.image)
     field("Targets", wrapped(", ".join(targets)))
     field("Depths", ", ".join(depths))
     field("Scans", f"{len(scans)} · up to USD {sum(budget(suite, n, d) for n, d in scans):g} in total")
@@ -547,7 +603,7 @@ def main() -> int:
         except KeyboardInterrupt:
             say()
             say(paint("Interrupted.", YELLOW, BOLD) + " Continue with: "
-                f"./run-suite.py --analyzer {opts.analyzer} --resume {name} --depth {depth}")
+                f"{runner.rerun} --resume {name} --depth {depth}")
             return 130
         except subprocess.CalledProcessError as err:
             outcome = Outcome(name, depth, "failed",

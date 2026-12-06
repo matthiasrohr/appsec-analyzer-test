@@ -9,6 +9,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - `claude` CLI mit Login für das Profil `claude`
 - Zugriff auf GitHub; der Analyzer klont die Zielrepos selbst
 - für den HTML-Report Pandoc, für gerenderte Mermaid-Diagramme Mermaid CLI und Chrome
+- für `--container` statt der drei vorigen Punkte Docker und ein Token, siehe [Im Container](#im-container)
 
 ## Aufruf
 
@@ -20,6 +21,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py '*goat' --depth all               # Muster; all = quick, standard, thorough
 ./run-suite.py --dry-run '*'                     # nur Preflight, keine Modellaufrufe
 ./run-suite.py --resume juice-shop --depth thorough
+./run-suite.py --container juice-shop             # Analyzer im eigenen Container-Image
 ```
 
 `--depth` lässt sich wiederholen. Ohne Angabe gelten die Ziele und Tiefen aus `[defaults]` in `suite.toml`, derzeit `juice-shop` mit `standard`. Die Scans laufen nacheinander. Schlägt einer fehl, geht es mit dem nächsten weiter, und das Skript endet mit Exit-Code 1.
@@ -86,3 +88,30 @@ git log --oneline -- 'results/juice-shop/*-juice-shop-standard.*'
 git diff HEAD~1 HEAD -- results/juice-shop/appsec-assessment-juice-shop-standard.md
 git diff --no-index results/juice-shop/appsec-assessment-juice-shop-quick.md results/juice-shop/appsec-assessment-juice-shop-standard.md
 ```
+
+## Im Container
+
+`--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur die Laufverzeichnisse des jeweiligen Scans, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
+
+Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` (aus `claude setup-token`) durch, wenn eine der Variablen gesetzt ist. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
+
+```sh
+./run-suite.py --container juice-shop --depth quick
+```
+
+Unterschied zum lokalen Lauf: Das Image enthält weder Mermaid CLI noch Chrome, Mermaid-Blöcke bleiben im HTML-Report deshalb als Code stehen. `run-*.json` nennt unter `analyzer.image` das verwendete Image.
+
+## GitHub Actions
+
+Der Workflow `.github/workflows/scan-suite.yml` startet die Suite auf einem GitHub-Runner mit `--container` und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → Scan suite oder mit:
+
+```sh
+gh workflow run scan-suite.yml -f targets="juice-shop dvwa" -f depth=quick
+gh run watch
+```
+
+Eingaben sind `targets` (leer: `[defaults]`), `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Den Analyzer holt der Workflow von `appsec-foundry/appsec-analyzer` auf GitHub; Commits, die nur im lokalen Checkout liegen, fehlen also.
+
+Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
+
+Grenzen: Ein Job läuft höchstens 6 Stunden, ein Scan, der dann noch läuft, geht verloren. `.work` überlebt den Job nicht, `--resume` gibt es nur lokal. Es läuft immer nur ein Workflow zur Zeit. Die Logs eines öffentlichen Repos sind öffentlich.
