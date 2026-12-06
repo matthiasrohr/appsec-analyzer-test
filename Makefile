@@ -6,6 +6,10 @@
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-check              app, setup and logins; tests no finding
+#   make juice-shop-publish            the latest complete run to results/, committed
+#
+# Runs stay in .work/runs until they are published; the summary at the end
+# names the command.
 #
 # Per application. A full test needs an app in suite.toml, ✓ in make list:
 #
@@ -47,3 +51,6 @@ list:
 
 %-check:
 	./run-suite.py --verify-only --dry-run --verifier $(VERIFIER) --depth $(DEPTH) $*
+
+%-publish:
+	./run-suite.py --publish --depth $(DEPTH) $*

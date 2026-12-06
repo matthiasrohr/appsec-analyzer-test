@@ -1,5 +1,5 @@
 #!/usr/bin/env python3.12
-"""Run full appsec-analyzer assessments of predefined targets and commit the reports.
+"""Run full appsec-analyzer assessments of predefined targets; publish and commit the reports on request.
 
   ./run-suite.py --list
   ./run-suite.py                              # [defaults] targets and depths
@@ -11,6 +11,8 @@
   ./run-suite.py --container --verify juice-shop   # then the verifier against the app in Docker
   ./run-suite.py --verify-only juice-shop     # verifier only, against the assessment in results/
   ./run-suite.py --verify-only --local-verifier juice-shop  # verifier from a venv, with the proof browser
+  ./run-suite.py --publish juice-shop         # copy the latest complete run to results/ and commit it
+  ./run-suite.py --commit juice-shop          # publish and commit each complete run right away
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
 # In each run directory: the analyzer branch that started it, so --resume picks a run of the same branch.
 BRANCH_FILE = "analyzer-branch"
+# In each run directory once --publish or --commit published it: the commit.
+PUBLISHED_FILE = "published"
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
 # output and the list of optional checks that failed. Other private working
@@ -69,6 +73,15 @@ VERIFY_WINDOW = dt.timedelta(hours=12)
 # Rows of the verifier's closing block in its console.log.
 VERIFIER_ROW = re.compile(r"^\s+(Verdicts|Run)\s*:\s*(\S.*)$")
 DOLLARS = re.compile(r"\$([0-9]+(?:\.[0-9]+)?) of \$")
+# The end of an analyzer phase in its console.log:
+# "13:15:38  6/8 Consolidation     done   ~81%   25m   ~6m  4m09s · … · ≈ USD 0.86 · …"
+PHASE_DONE = re.compile(r"^\d\d:\d\d:\d\d\s+\d+/\d+ (\S+(?: \S+)*)\s{2,}done\s+(.*)$")
+PHASE_COST = re.compile(r"≈ USD ([0-9]+(?:\.[0-9]+)?)")
+SPAN = re.compile(r"^(?:(\d+)h ?)?(?:(\d+)m)?(?:(\d+)s)?$")
+# A verified finding in a summary table of verification.md:
+# "| 🟥 **Verified** | [T-008](#t-008) · Title | 🔴 Critical | What the test showed |"
+VERIFIED_ROW = re.compile(r"^\| [^|]*\*\*Verified[^|]*\| \[([A-Z]+-\d+)\]\([^)]*\) · (.*?) \| (.*?) \|")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 # Published verifier files, renamed with the slug; its annotated copies of the
 # assessment carry the slug already. Evidence and the agent log stay in .work.
 VERIFIER_FILES = {"verification.md": "verification-{slug}.md",
@@ -233,7 +246,7 @@ def findings_text(raw: str, compact: bool = False) -> str:
 class Outcome:
     name: str
     depth: str
-    status: str  # committed, dry run, failed, skipped
+    status: str  # complete, committed, dry run, failed, skipped
     detail: str = ""
     findings: str = ""
     cost: str = ""
@@ -241,14 +254,18 @@ class Outcome:
     notes: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     kind: str = "assessment"  # or verification
     verdicts: str = ""  # the verifier's tally, e.g. '7 confirmed · 1 inconclusive'
-    run_dir: Path | None = None  # of a committed assessment: its verification goes there too
+    run_dir: Path | None = None  # of a complete run: a verification goes there too, --commit publishes it
+    summary: list[str] = dataclasses.field(default_factory=list)  # the analyzer's closing rows
+    phases: list[dict] = dataclasses.field(default_factory=list)  # name, seconds, usd
+    verified: list[dict] = dataclasses.field(default_factory=list)  # id, severity, title
+    files: list[tuple[str, str]] = dataclasses.field(default_factory=list)  # the central results
 
     @property
     def ok(self) -> bool:
-        return self.status in ("committed", "dry run")
+        return self.status in ("complete", "committed", "dry run")
 
     def status_text(self) -> str:
-        colour = {"committed": GREEN, "dry run": YELLOW}.get(self.status, RED)
+        colour = {"complete": GREEN, "committed": GREEN, "dry run": YELLOW}.get(self.status, RED)
         mark = "✓" if self.ok else "✗"
         return paint(f"{mark} {self.status} {self.detail}".rstrip(), colour)
 
@@ -441,6 +458,48 @@ def summary_value(summary: list[str], label: str) -> str:
     return next((s.split(": ", 1)[1] for s in summary if s.startswith(f"{label}: ")), "")
 
 
+def span_seconds(text: str) -> int | None:
+    """Seconds of '1h 02m', '16m01s' or '51s'; None for anything else."""
+    found = SPAN.match(text)
+    if not found or not any(found.groups()):
+        return None
+    hours, minutes, secs = (int(part or 0) for part in found.groups())
+    return hours * 3600 + minutes * 60 + secs
+
+
+def analyzer_phases(console: Path) -> list[dict]:
+    """Name, duration and cost of each phase the analyzer finished, from its console.log;
+    after a resume the last end of a phase counts."""
+    if not console.is_file():
+        return []
+    phases: dict[str, dict] = {}
+    for line in console.read_text(errors="replace").splitlines():
+        found = PHASE_DONE.match(ANSI.sub("", line).rstrip())
+        if not found:
+            continue
+        columns = found.group(2).split(" · ", 1)[0].split()
+        cost = PHASE_COST.search(found.group(2))
+        phases[found.group(1)] = {"name": found.group(1),
+                                  "seconds": span_seconds(columns[-1]) if columns else None,
+                                  "usd": float(cost.group(1)) if cost else None}
+    return list(phases.values())
+
+
+def verified_findings(report: Path) -> list[dict]:
+    """The findings verification.md lists as verified: id, severity and title."""
+    if not report.is_file():
+        return []
+    found: dict[str, dict] = {}
+    for line in report.read_text(errors="replace").splitlines():
+        row = VERIFIED_ROW.match(line)
+        if row and row.group(1) not in found:
+            # "**🟠 High → 🔴 Critical**": the rating changed after verification
+            severity = " ".join(re.sub(r"[^\w→ ]", "", row.group(3)).split())
+            found[row.group(1)] = {"id": row.group(1), "severity": severity,
+                                   "title": CONTROL.sub("", row.group(2)).strip()}
+    return list(found.values())
+
+
 def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> list[str]:
     """Replace this slug's files in dest with the slugged copies of the run."""
     dest.mkdir(parents=True, exist_ok=True)
@@ -550,6 +609,7 @@ def verifier_summary(console: Path) -> list[str]:
 
 def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
     """Replace this slug's verifier files in dest with those of the run."""
+    dest.mkdir(parents=True, exist_ok=True)
     for pattern in (f"verification-{slug}.*", f"console-verification-{slug}.log",
                     f"run-verification-{slug}.json", f"*-{slug}.annotated.*"):
         for old in dest.glob(pattern):
@@ -564,6 +624,72 @@ def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
             shutil.copyfile(src, dest / dst_name)
             written.append(dst_name)
     return written
+
+
+def manifests(run: Path, slug: str) -> tuple[Path, Path]:
+    """Where a run keeps the manifests of its assessment and its verification. Each is written
+    only when its part completed, so they mark what --publish may publish."""
+    return (run / "assessment" / f"run-{slug}.json",
+            run / "verification" / f"run-verification-{slug}.json")
+
+
+def publishable_run(name: str, depth: str) -> Path | None:
+    """The newest run of this scan with a complete assessment or verification."""
+    runs = WORK / "runs" / name / depth
+    candidates = sorted((p for p in runs.iterdir() if p.is_dir()), reverse=True) if runs.is_dir() else []
+    slug = f"{name}-{depth}"
+    return next((run for run in candidates if any(m.is_file() for m in manifests(run, slug))), None)
+
+
+def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
+    """Copy the complete parts of a run to results/<target>/ and commit only those files.
+
+    Returns the short commit, or '' when results/ held the same files already, and the
+    number of files copied. A new assessment replaces every file of its slug, so the
+    verification of an earlier assessment goes with it.
+    """
+    slug = f"{name}-{depth}"
+    dest = RESULTS / name
+    assessment, verification = manifests(run, slug)
+    subject, body, count = "", [], 0
+    if assessment.is_file():
+        manifest = json.loads(assessment.read_text())
+        count += len(publish(assessment.parent, dest, slug, manifest["deliverables"])) + 1
+        shutil.copyfile(assessment, dest / assessment.name)
+        analyzer, target = manifest["analyzer"], manifest["target"]
+        subject = (f"{name} {depth} ({analyzer['branch']} {analyzer['commit'][:8]}): "
+                   f"{summary_value(manifest['summary'], 'Findings') or 'complete'}")
+        body += [*manifest["summary"], "",
+                 f"Analyzer: {analyzer['version']} ({analyzer['commit']})",
+                 f"Target: {target['repo']} @ {target['commit'] or 'unknown commit'}",
+                 f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
+    if verification.is_file():
+        manifest = json.loads(verification.read_text())
+        count += len(publish_verification(verification.parent, dest, slug)) + 1
+        shutil.copyfile(verification, dest / verification.name)
+        verifier = manifest["verifier"]
+        verdicts = summary_value(manifest["summary"], "Verdicts")
+        if subject:
+            subject += f" · {verdicts.split(' · ')[0]}" if verdicts else ""
+        else:
+            subject = (f"{name} {depth} verification ({verifier['branch']} {verifier['commit'][:8]}): "
+                       f"{verdicts or 'complete'}")
+        body += ([""] if body else []) + [
+            *manifest["summary"], "",
+            f"Verifier: {verifier['version']} ({verifier['commit']}), {verifier['mode']}",
+            f"App: {manifest['app']['image']}",
+            f"Assessment: {manifest['assessment']}, target @ {manifest['target']['commit'] or 'unknown commit'}",
+            f"Cost limit USD {manifest['cost_limit_usd']:g}, profile {manifest['profile']}"]
+    if not subject:
+        raise ValueError(f"{shown(run)} has no complete assessment or verification")
+    files = f":(glob){dest.relative_to(ROOT)}/*-{slug}.*"
+    git("add", "--all", "--", files, cwd=ROOT)
+    sha = ""
+    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", files], cwd=ROOT).returncode:
+        git("commit", "--quiet", "-m", subject, "-m", "\n".join(body), "--", files, cwd=ROOT)
+        sha = git("rev-parse", "--short", "HEAD", cwd=ROOT)
+    (run / PUBLISHED_FILE).write_text((sha or "unchanged") + "\n")
+    return sha, count
 
 
 class Suite:
@@ -699,10 +825,8 @@ class Suite:
         on = f" · {commit[:12]} ({branch or 'default branch'})" if commit else ""
         steps.end(True, f"complete · {len(slugged)} deliverables{on}")
 
-        steps.begin("Publish")
-        dest = RESULTS / name
-        written = publish(outdir, dest, slug, deliverables)
         summary = closing_summary(outdir / "console.log")
+        phases = analyzer_phases(outdir / "console.log")
         manifest = {
             "target": {"name": name, "repo": target["repo"], "branch": branch, "commit": commit},
             "depth": depth,
@@ -717,37 +841,19 @@ class Suite:
             "duration_seconds": seconds,
             "run_id": results.get("run_id"),
             "summary": summary,
+            "phases": phases,
+            "deliverables": deliverables,
         }
-        (dest / f"run-{slug}.json").write_text(
-            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
-        rel = str(dest.relative_to(ROOT))
-        steps.end(True, f"{rel}/ · {len(written) + 1} files *-{slug}.*")
-
-        steps.begin("Commit")
-        findings = summary_value(summary, "Findings")
-        body = [*summary, "",
-                f"Analyzer: {self.version} ({self.commit})",
-                f"Target: {target['repo']} @ {commit or 'unknown commit'}",
-                f"Depth: {depth}, budget USD {limit}, profile {self.cfg['profile']}"]
-        files = f":(glob){rel}/*-{slug}.*"
-        try:
-            git("add", "--all", "--", files)
-            git("commit", "--quiet",
-                "-m", f"{name} {depth} ({self.branch} {self.commit[:8]}): {findings or 'complete'}",
-                "-m", "\n".join(body), "--", files)
-        except subprocess.CalledProcessError as err:
-            steps.end(False, f"git {err.cmd[1]} failed with exit {err.returncode}")
-            return Outcome(name, depth, "failed", "(commit)", seconds=seconds,
-                           notes=[("Results", f"{rel}/ (not committed)")])
-        sha = git("rev-parse", "--short", "HEAD")
-        steps.end(True, sha)
+        # Written last: it marks the assessment as complete for --publish.
+        manifests(run_dir, slug)[0].write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         cost = USD.search(summary_value(summary, "Cost"))
-        report = dest / f"appsec-assessment-{slug}.html"
+        report = outdir / f"appsec-assessment-{slug}.html"
         if not report.is_file():
-            report = dest / f"appsec-assessment-{slug}.md"
-        return Outcome(name, depth, "committed", sha,
-                       findings=findings, cost=f"USD {cost.group(1)}" if cost else "",
-                       seconds=seconds, notes=[("Report", shown(report))], run_dir=run_dir)
+            report = outdir / f"appsec-assessment-{slug}.md"
+        return Outcome(name, depth, "complete", findings=summary_value(summary, "Findings"),
+                       cost=f"USD {cost.group(1)}" if cost else "", seconds=seconds, run_dir=run_dir,
+                       summary=summary, phases=phases,
+                       files=[("Report", shown(report)), ("Console", shown(outdir / "console.log"))])
 
 
 class App:
@@ -879,11 +985,6 @@ class Verifier:
             self.version = docker("run", "--rm", self.image, "--version").stdout.strip()
         steps.end(True, f"{branch} · {self.version} · {self.image or shown(self.venv)} · {steps.elapsed()}")
 
-    @property
-    def mode(self) -> str:
-        """How the verifier ran, for the console, the manifest and the commit."""
-        return "local, with the proof browser" if self.local else "container, without the proof browser"
-
     def intrusive(self, name: str) -> bool:
         """Whether verify may send write requests: [verifier] intrusive, which an app can override."""
         app = self.suite["targets"][name].get("app", {})
@@ -915,8 +1016,9 @@ class Verifier:
             return Outcome(name, depth, "skipped", "(no app in suite.toml)", kind="verification")
         say()
         slug = f"{name}-{depth}"
-        dest = RESULTS / name
-        assessment = dest / f"appsec-assessment-{slug}.yaml"
+        # With --verify the run's own assessment, with --verify-only the one published in results/.
+        published = RESULTS / name / f"appsec-assessment-{slug}.yaml"
+        assessment = run_dir / "assessment" / published.name if run_dir else published
         limit = cost_limit(self.suite, name)
         if not assessment.is_file():
             steps.begin("Source")
@@ -974,7 +1076,7 @@ class Verifier:
                         "--console-log", "color", "--overwrite",
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
-            mounts = [(dest, True), (outdir, False)] + ([(source, True)] if source else [])
+            mounts = [(assessment.parent, True), (outdir, False)] + ([(source, True)] if source else [])
             steps.begin("Preflight" if dry_run else "Verification",
                         "appsec-verifier preflight (tests no finding)" if dry_run else
                         f"running {'from its venv' if self.local else 'in its container'}, "
@@ -1013,9 +1115,8 @@ class Verifier:
             return Outcome(name, depth, "failed", f"(exit {code})", seconds=seconds,
                            kind="verification", notes=[*notes, ("Files", shown(outdir))])
 
-        steps.begin("Publish")
-        written = publish_verification(outdir, dest, slug)
         summary = verifier_summary(outdir / "console.log")
+        cost = DOLLARS.search(summary_value(summary, "Run"))
         manifest = {
             "target": {"name": name, "repo": target["repo"], "commit": commit},
             "depth": depth,
@@ -1035,39 +1136,23 @@ class Verifier:
             "duration_seconds": seconds,
             "exit_code": code,
             "summary": summary,
+            "verified": verified_findings(outdir / "verification.md"),
         }
-        (dest / f"run-verification-{slug}.json").write_text(
+        # Written last: it marks the verification as complete for --publish.
+        manifests(outdir.parent, slug)[1].write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
-        rel = str(dest.relative_to(ROOT))
-        steps.end(True, f"{rel}/ · {len(written) + 1} files")
-
-        steps.begin("Commit")
-        verdicts = summary_value(summary, "Verdicts")
-        body = [*summary, "",
-                f"Verifier: {self.version} ({self.commit}), {self.mode}",
-                f"App: {app.image}",
-                f"Assessment: {shown(assessment)}, target @ {commit or 'unknown commit'}",
-                f"Cost limit USD {limit:g}, profile {self.cfg['profile']}"]
-        files = f":(glob){rel}/*-{slug}.*"
-        try:
-            git("add", "--all", "--", files)
-            git("commit", "--quiet",
-                "-m", f"{name} {depth} verification ({self.branch} {self.commit[:8]}): "
-                      f"{verdicts or 'complete'}",
-                "-m", "\n".join(body), "--", files)
-        except subprocess.CalledProcessError as err:
-            steps.end(False, f"git {err.cmd[1]} failed with exit {err.returncode}")
-            return Outcome(name, depth, "failed", "(commit)", seconds=seconds, kind="verification",
-                           notes=[*notes, ("Results", f"{rel}/ (not committed)")])
-        sha = git("rev-parse", "--short", "HEAD")
-        steps.end(True, sha)
-        cost = DOLLARS.search(summary_value(summary, "Run"))
         if code == 3:
             notes.append(("Limit", "a limit ended the run; not every finding was tested"))
-        return Outcome(name, depth, "committed", sha, verdicts=verdicts,
+        files = [("Verification", shown(outdir / "verification.md"))]
+        annotated = outdir / f"appsec-assessment-{slug}.annotated.html"
+        if annotated.is_file():
+            files.append(("Annotated", shown(annotated)))
+        return Outcome(name, depth, "complete", verdicts=summary_value(summary, "Verdicts"),
                        cost=f"USD {cost.group(1)}" if cost else "", seconds=seconds,
-                       kind="verification",
-                       notes=[*notes, ("Report", shown(dest / f"verification-{slug}.md"))])
+                       kind="verification", notes=notes, run_dir=outdir.parent,
+                       verified=manifest["verified"], files=files,
+                       phases=[{"name": "Verification", "seconds": seconds,
+                                "usd": float(cost.group(1)) if cost else None}])
 
 
 def list_targets(suite: dict) -> None:
@@ -1090,10 +1175,9 @@ def list_targets(suite: dict) -> None:
 
 
 def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier: Verifier | None,
-              dry_run: bool, resume: bool) -> list[tuple[str, str]]:
+              dry_run: bool, resume: bool, commit: bool = False) -> list[tuple[str, str]]:
     """The steps of one scan in the order they run, each with what it does."""
     app = suite["targets"][name].get("app") if verifier else None
-    dest = f"{shown(RESULTS / name)}/"
     plan = []
     if runner and dry_run:
         plan.append(("Preflight", "appsec-analyzer preflight: repository access and provider "
@@ -1104,9 +1188,7 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
                                 "answers; the analyzer's HTTPS check reads the headers it sets"))
         plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
                                 "appsec-analyzer reads the code and writes the report with its findings"),
-                 ("Check results", f"the run is complete and wrote *-{name}-{depth}.*"),
-                 ("Publish", f"copy the report to {dest}"),
-                 ("Commit", "commit the assessment")]
+                 ("Check results", f"the run is complete and wrote *-{name}-{depth}.*")]
     if app:
         plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
         if not (runner and runner.image and not dry_run):  # else it runs since the assessment
@@ -1122,10 +1204,10 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
         else:
             writes = (", with marked write requests where only a write shows it"
                       if verifier.intrusive(name) else "")
-            plan += [("Verification", "appsec-verifier sends requests to the app to confirm or "
-                                      f"refute each finding{writes}"),
-                     ("Publish", f"copy the verification and the annotated report to {dest}"),
-                     ("Commit", "commit the verification")]
+            plan.append(("Verification", "appsec-verifier sends requests to the app to confirm or "
+                                         f"refute each finding{writes}"))
+    if commit and not dry_run:
+        plan.append(("Publish", f"copy the results to {shown(RESULTS / name)}/ and commit them"))
     return plan
 
 
@@ -1151,7 +1233,7 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
               ([f"verification USD {cost_limit(suite, name):g}"] if app else [])
     if budgets and not dry_run:
         field("Budget", " · ".join(budgets))
-    field("Results", f"{shown(RESULTS / name)}/*-{name}-{depth}.*")
+    field("Results", f"{shown(WORK / 'runs' / name / depth)}/<time>/")
 
 
 def print_summary(outcomes: list[Outcome]) -> None:
@@ -1162,7 +1244,7 @@ def print_summary(outcomes: list[Outcome]) -> None:
             for o in outcomes]
     table(("Target", "Depth", "Run", "Result", "Findings", "Cost", "Time"), rows)
     totals = []
-    for status, colour in (("committed", GREEN), ("dry run", YELLOW),
+    for status, colour in (("complete", GREEN), ("committed", GREEN), ("dry run", YELLOW),
                            ("failed", RED), ("skipped", RED)):
         count = sum(o.status == status for o in outcomes)
         if count:
@@ -1183,6 +1265,86 @@ def print_summary(outcomes: list[Outcome]) -> None:
         field("Total cost", f"USD {sum(spent.values()):.2f}"
               + (f" ({split})" if len(spent) > 1 else "")
               + (paint(" · failed runs not counted", YELLOW) if uncounted else ""))
+    scans = list(dict.fromkeys((o.name, o.depth) for o in outcomes))
+    for name, depth in scans:
+        scan_details([o for o in outcomes if (o.name, o.depth) == (name, depth)])
+    unpublished = [(o.name, o.depth) for o in outcomes if o.status == "complete"]
+    if unpublished:
+        names = " ".join(dict.fromkeys(n for n, _ in unpublished))
+        depths = " ".join(f"--depth {d}" for d in dict.fromkeys(d for _, d in unpublished))
+        say()
+        field("Publish", f"./run-suite.py --publish {names} {depths}")
+        say(" " * (LABEL_WIDTH + 3) + paint("copies these runs to results/ and commits them", DIM))
+
+
+def scan_details(outcomes: list[Outcome]) -> None:
+    """One scan's results without scrolling back: verdict, verified findings, cost and time
+    of each phase, and where the central files are."""
+    assessment = next((o for o in outcomes if o.kind == "assessment"), None)
+    verification = next((o for o in outcomes if o.kind == "verification"), None)
+    if not any(o.summary or o.verdicts or o.phases or o.files or o.notes for o in outcomes):
+        return
+    say()
+    first = outcomes[0]
+    say(f"  {paint(first.name, BOLD, CYAN)} {paint('·', DIM)} {paint(first.depth, BOLD)}")
+    indent = " " * (LABEL_WIDTH + 3)
+    if assessment and assessment.summary:
+        if verdict := summary_value(assessment.summary, "Verdict"):
+            field("Verdict", verdict)
+        if assessment.findings:
+            field("Findings", findings_text(assessment.findings))
+        if mitigations := summary_value(assessment.summary, "Mitigations"):
+            field("Mitigations", mitigations)
+    if verification and verification.verdicts:
+        field("Verified", verification.verdicts)
+        rows = verification.verified
+        if rows:
+            ids = max(len(r["id"]) for r in rows)
+            levels = max(len(r["severity"]) for r in rows)
+            room = max(width() - len(indent) - ids - levels - 4, 20)
+            for r in rows:
+                title = r["title"] if len(r["title"]) <= room else r["title"][:room - 1] + "…"
+                level = paint(r["severity"].ljust(levels), SEVERITY_COLOR.get(r["severity"].split()[-1], ""))
+                say(f"{indent}{r['id'].ljust(ids)}  {level}  {title}")
+    phases = [p for o in outcomes for p in o.phases]
+    if phases:
+        names = max(len(p["name"]) for p in phases)
+        lines = []
+        for p in phases:
+            spent = duration(p["seconds"]) if p["seconds"] is not None else "?"
+            cost = f"USD {p['usd']:6.2f}" if p["usd"] is not None else ""
+            lines.append(f"{p['name'].ljust(names)}  {spent.rjust(7)}  {cost}".rstrip())
+        field("Phases", ("\n" + indent).join(lines))
+    for o in outcomes:
+        for label, value in [*o.files, *o.notes]:
+            field(label, value)
+
+
+def publish_scans(scans: list[tuple[str, str]]) -> int:
+    """--publish: the newest complete run of each scan to results/, one commit per scan."""
+    say(paint("appsec-analyzer test suite · publish", BOLD))
+    say()
+    failed = False
+    for name, depth in scans:
+        label = f"{paint(name, BOLD)} · {depth}"
+        run = publishable_run(name, depth)
+        if not run:
+            say(f"  {paint('–', DIM)} {label}  {paint('no complete run in ' + shown(WORK / 'runs' / name / depth), DIM)}")
+            continue
+        if (run / PUBLISHED_FILE).is_file():
+            say(f"  {paint('–', DIM)} {label}  {paint(f'{shown(run)} published already', DIM)}")
+            continue
+        parts = " + ".join(kind for kind, path in zip(("assessment", "verification"),
+                                                      manifests(run, f"{name}-{depth}")) if path.is_file())
+        try:
+            sha, count = publish_run(run, name, depth)
+        except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as err:
+            say(f"  {paint('✗', RED, BOLD)} {label}  {shown(run)}: {paint(str(err), RED)}")
+            failed = True
+            continue
+        say(f"  {paint('✓', GREEN, BOLD)} {label}  {shown(run)} ({parts}) → {shown(RESULTS / name)}/ · "
+            f"{count} files · " + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
+    return 1 if failed else 0
 
 
 def main() -> int:
@@ -1206,7 +1368,7 @@ def main() -> int:
     parser.add_argument("--resume", action="store_true",
                         help="continue the latest run of each selected scan")
     parser.add_argument("--verify", action="store_true",
-                        help="after each committed assessment, start the target app in Docker and "
+                        help="after each complete assessment, start the target app in Docker and "
                              "run the verifier against it; needs [targets.<name>.app] in suite.toml "
                              f"and {' or '.join(CREDENTIALS)} (or {TOKEN_FILE})")
     parser.add_argument("--verify-only", action="store_true",
@@ -1218,7 +1380,15 @@ def main() -> int:
                              "image, so its proof browser (Google Chrome) takes screenshots and HTTP "
                              "images and confirms XSS findings; the app's port is published on "
                              "127.0.0.1, so SSRF and out-of-band findings stay unconfirmed")
+    parser.add_argument("--publish", action="store_true",
+                        help="run nothing; copy the newest complete run of each selected scan from "
+                             ".work/runs to results/ and commit it")
+    parser.add_argument("--commit", action="store_true",
+                        help="publish and commit each scan right after it completed, as --publish does")
     opts = parser.parse_args()
+    if opts.publish and (opts.commit or opts.verify or opts.verify_only or opts.resume
+                         or opts.dry_run or opts.container or opts.local_verifier):
+        parser.error("--publish runs nothing; it takes only targets and --depth")
     if opts.local_verifier and not (opts.verify or opts.verify_only):
         parser.error("--local-verifier needs --verify or --verify-only")
     if opts.verify and opts.verify_only:
@@ -1237,6 +1407,8 @@ def main() -> int:
     targets = select_targets(suite, opts.targets)
     depths = select_depths(suite, opts.depth)
     scans = [(name, depth) for name in targets for depth in depths]
+    if opts.publish:
+        return publish_scans(scans)
 
     # Printed before anything starts: what the suite tests, and how.
     say(paint("appsec-analyzer test suite", BOLD))
@@ -1270,7 +1442,9 @@ def main() -> int:
         field("Mode", paint("resume the latest run of each scan", YELLOW))
     elif opts.verify_only:
         field("Mode", paint("verify only: the assessments already in results/", YELLOW))
-    field("Results", shown(RESULTS) + "/<target>/*-<target>-<depth>.*")
+    field("Results", f"{shown(WORK / 'runs')}/<target>/<depth>/<time>/; "
+          + ("copied to results/ and committed after each scan" if opts.commit and not opts.dry_run
+             else "--publish copies them to results/ and commits them"))
 
     rule("Preparation")
     # A local verifier uses this machine's claude login, as the local analyzer does.
@@ -1325,7 +1499,9 @@ def main() -> int:
         # One app for both runs: started by the first that needs it, removed after both.
         target = suite["targets"][name]
         app = App(name, target["app"], opts.local_verifier) if verifier and "app" in target else None
-        steps = Steps(scan_plan(suite, name, depth, runner, verifier, opts.dry_run, opts.resume))
+        steps = Steps(scan_plan(suite, name, depth, runner, verifier, opts.dry_run, opts.resume,
+                                opts.commit))
+        first = len(outcomes)
         scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run, opts.local_verifier)
         if steps.plan:
             say()
@@ -1339,6 +1515,16 @@ def main() -> int:
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"
                 report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir), steps)
+            # Not after a failure; a verification skipped for want of an app does not count as one.
+            complete = [o for o in outcomes[first:] if o.status == "complete"]
+            if opts.commit and complete and not any(o.status == "failed" for o in outcomes[first:]):
+                kind = "publish"
+                steps.begin("Publish")
+                sha, count = publish_run(complete[-1].run_dir, name, depth)
+                steps.end(True, f"{shown(RESULTS / name)}/ · {count} files · "
+                                + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
+                for outcome in complete:
+                    outcome.status, outcome.detail = "committed", sha
         except KeyboardInterrupt:
             say()
             if kind == "assessment":

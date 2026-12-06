@@ -69,7 +69,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           read -ra targets <<< "$TARGETS"
-          args=(--container --checkout .work/analyzer-checkout --analyzer "$ANALYZER" --depth "$DEPTH")
+          # --commit: .work does not outlive the job, so each complete scan is committed right away.
+          args=(--container --commit --checkout .work/analyzer-checkout --analyzer "$ANALYZER" --depth "$DEPTH")
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
           ./run-suite.py "${args[@]}" -- "${targets[@]}"
 

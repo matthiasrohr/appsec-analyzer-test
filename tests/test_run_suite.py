@@ -1,6 +1,6 @@
 """run-suite.py: the token file, the credential check before a verifier run, intrusive mode,
 colours in the analyzer's console log, the steps each scan shows before it starts, the run
-directories under .work/runs.
+directories under .work/runs, publishing a run to results/ and the summary after the scans.
 
   python3.12 -m unittest discover -s tests
 """
@@ -10,6 +10,8 @@ import importlib.util
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -155,21 +157,27 @@ class ConsoleColours(unittest.TestCase):
 class Plan(unittest.TestCase):
     """The steps a scan lists up front are those it runs, in that order."""
 
-    ASSESS = ["Assessment", "Check results", "Publish", "Commit"]
+    ASSESS = ["Assessment", "Check results"]
 
-    def titles(self, name="juice-shop", container=True, verify=True, assess=True, dry_run=False):
+    def titles(self, name="juice-shop", container=True, verify=True, assess=True, dry_run=False,
+               commit=False):
         runner = types.SimpleNamespace(image="img" if container else None) if assess else None
         verifier = types.SimpleNamespace(intrusive=lambda name: True) if verify else None
-        plan = suite.scan_plan(suite.load_suite(), name, "standard", runner, verifier, dry_run, False)
+        plan = suite.scan_plan(suite.load_suite(), name, "standard", runner, verifier, dry_run, False,
+                               commit)
         return [title for title, _ in plan]
 
     def test_full_test_starts_the_app_once_before_the_assessment(self):
-        self.assertEqual(self.titles(), ["App", *self.ASSESS, "Source", "Setup", "Verification",
-                                         "Publish", "Commit"])
+        self.assertEqual(self.titles(), ["App", *self.ASSESS, "Source", "Setup", "Verification"])
 
     def test_a_local_analyzer_leaves_the_app_to_the_verifier(self):
         self.assertEqual(self.titles(container=False),
-                         [*self.ASSESS, "Source", "App", "Setup", "Verification", "Publish", "Commit"])
+                         [*self.ASSESS, "Source", "App", "Setup", "Verification"])
+
+    def test_only_commit_publishes_at_the_end_of_a_scan(self):
+        self.assertEqual(self.titles(commit=True)[-2:], ["Verification", "Publish"])
+        self.assertEqual(self.titles(verify=False, commit=True), [*self.ASSESS, "Publish"])
+        self.assertNotIn("Publish", self.titles(dry_run=True, commit=True))
 
     def test_assessment_only(self):
         self.assertEqual(self.titles(verify=False), self.ASSESS)
@@ -178,8 +186,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(self.titles(name="webgoat"), self.ASSESS)
 
     def test_verify_only_and_its_dry_run(self):
-        self.assertEqual(self.titles(assess=False),
-                         ["Source", "App", "Setup", "Verification", "Publish", "Commit"])
+        self.assertEqual(self.titles(assess=False), ["Source", "App", "Setup", "Verification"])
         self.assertEqual(self.titles(assess=False, dry_run=True), ["Source", "App", "Setup", "Preflight"])
 
     def test_dry_run_of_both(self):
@@ -254,6 +261,38 @@ class Summary(unittest.TestCase):
         out = self.summary(self.outcome(cost="USD 19.37"), self.outcome("verification", status="failed"))
         self.assertRegex(out, r"Total cost\s+USD 19\.37 · failed runs not counted")
 
+    def test_each_scan_ends_with_its_results_and_the_command_to_publish_it(self):
+        assessment = suite.Outcome(
+            "juice-shop", "standard", "complete", findings="114 · Critical 4 · High 52", cost="USD 17.39",
+            seconds=1980, summary=["Verdict: critical security concerns", "Mitigations: 141 · 6 fix first (P1)"],
+            phases=[{"name": "Reconnaissance", "seconds": 67, "usd": 0.16},
+                    {"name": "Finalization", "seconds": None, "usd": None}],
+            files=[("Report", ".work/runs/juice-shop/standard/1/assessment/report.html")])
+        verification = suite.Outcome(
+            "juice-shop", "standard", "complete", kind="verification", cost="USD 13.59", seconds=1795,
+            verdicts="2 verified · 11 undecided",
+            verified=[{"id": "T-008", "severity": "Critical", "title": "SQL injection"},
+                      {"id": "T-041", "severity": "High → Critical", "title": "x" * 300}],
+            phases=[{"name": "Verification", "seconds": 1795, "usd": 13.59}],
+            files=[("Verification", ".work/runs/juice-shop/standard/1/verification/verification.md")])
+        out = self.summary(assessment, verification)
+        for expected in (r"Verdict\s+critical security concerns",
+                         r"Findings\s+114 findings \(Critical 4 · High 52\)",
+                         r"Mitigations\s+141 · 6 fix first \(P1\)",
+                         r"Verified\s+2 verified · 11 undecided\n\s+T-008  Critical\s+SQL injection\n",
+                         r"T-041  High → Critical  x+…\n",
+                         r"Phases\s+Reconnaissance   1m 07s  USD   0\.16\n\s+Finalization\s+\?\n"
+                         r"\s+Verification\s+29m 55s  USD  13\.59\n",
+                         r"Report\s+\.work/runs/juice-shop/standard/1/assessment/report\.html",
+                         r"Verification \.work/runs/juice-shop/standard/1/verification/verification\.md",
+                         r"Publish\s+\./run-suite\.py --publish juice-shop --depth standard"):
+            self.assertRegex(out, expected)
+        self.assertTrue(all(len(line) <= 100 for line in out.splitlines()))
+
+    def test_no_publish_hint_after_commit_or_failure(self):
+        out = self.summary(self.outcome(status="committed"), self.outcome(status="failed"))
+        self.assertNotIn("--publish", out)
+
     def test_no_cost_line_without_spending(self):
         out = self.summary(self.outcome(status="dry run", seconds=None),
                            self.outcome(status="failed", seconds=None))  # failed before it started
@@ -322,6 +361,238 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(volumes, [f"{run}:{run}"])
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
+
+
+CONSOLE = """\
+\x1b[90m12:51:34\x1b[0m  1/8 Reconnaissance    done   planning       1m    ~39m  1m07s · 1 repository · ≈ USD 0.16 · 107k tokens · USD 0.16 of 20.00 used at API prices
+13:04:44  5/8 Threat analysis   ·          ~41%      14m    ~21m  Survey    done · 9 components · 8m57s · ≈ USD 6.68 · USD 8.20 of 20.00 used at API prices
+13:11:28  5/8 Threat analysis   done       ~75%      21m     ~7m  16m01s · Survey 8m57s · ≈ USD 11.62 · USD 13.15 of 20.00 used at API prices
+13:15:38  6/8 Consolidation     done       ~81%      25m     ~6m  4m09s · 113 of 147 findings · ≈ USD 0.86 · USD 14.01 of 20.00 used at API prices
+13:23:35  8/8 Finalization      done       100%      33m          6m55s · report published · ≈ USD 2.44 · USD 17.39 of 20.00 used at API prices
+13:40:00  6/8 Consolidation     done       ~81%      45m     ~6m  1m02s · after the resume · ≈ USD 0.50 · USD 14.51 of 20.00 used at API prices
+"""
+
+VERIFICATION_MD = """\
+## Summary
+
+| Result | Finding | Severity | What the test showed |
+| --- | --- | --- | --- |
+| 🟥 **Verified** | [T-008](#t-008) · SQL injection in product search query — routes/search.ts:23 | 🔴 Critical | A syntax break raised an engine error. |
+| 🟥 **Verified (2 variants)** | [T-013](#t-013) · SQL injection in login query\x1b[2J — routes/login.ts:34 | 🔴 Critical | Same. |
+| 🟨 Undecided | [T-031](#t-031) · NoSQL $where injection | 🟠 High | Prerequisite not met. |
+| 🟥 **Verified** | [T-041](#t-041) · Unauthenticated memories listing | **🟠 High → 🔴 Critical** | Without a login the same answer. |
+| 🟥 **Verified** | [T-008](#t-008) · SQL injection in product search query — routes/search.ts:23 | 🔴 Critical | Listed twice. |
+"""
+
+
+class ResultsOfARun(unittest.TestCase):
+    """Phases from the analyzer's console.log, verified findings from verification.md."""
+
+    def write(self, text):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "file"
+        path.write_text(text)
+        return path
+
+    def test_each_phase_with_its_time_and_cost_the_last_end_after_a_resume(self):
+        self.assertEqual(suite.analyzer_phases(self.write(CONSOLE)), [
+            {"name": "Reconnaissance", "seconds": 67, "usd": 0.16},
+            {"name": "Threat analysis", "seconds": 961, "usd": 11.62},
+            {"name": "Consolidation", "seconds": 62, "usd": 0.5},
+            {"name": "Finalization", "seconds": 415, "usd": 2.44}])
+
+    def test_no_phases_without_a_console_log(self):
+        self.assertEqual(suite.analyzer_phases(Path("/nonexistent/console.log")), [])
+
+    def test_verified_findings_once_each_with_a_changed_rating_and_no_control_characters(self):
+        self.assertEqual(suite.verified_findings(self.write(VERIFICATION_MD)), [
+            {"id": "T-008", "severity": "Critical",
+             "title": "SQL injection in product search query — routes/search.ts:23"},
+            {"id": "T-013", "severity": "Critical",
+             "title": "SQL injection in login query[2J — routes/login.ts:34"},
+            {"id": "T-041", "severity": "High → Critical", "title": "Unauthenticated memories listing"}])
+
+    def test_spans(self):
+        for text, seconds in (("51s", 51), ("16m01s", 961), ("1h 02m", 3720), ("1m", 60),
+                              ("~7m", None), ("", None), ("planning", None)):
+            with self.subTest(text):
+                self.assertEqual(suite.span_seconds(text), seconds)
+
+
+class Publish(unittest.TestCase):
+    """--publish and --commit copy a complete run to results/ and commit only those files."""
+
+    SLUG = "juice-shop-standard"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for patch in (mock.patch.object(suite, "ROOT", self.root),
+                      mock.patch.object(suite, "RESULTS", self.root / "results"),
+                      mock.patch.object(suite, "WORK", self.root / ".work")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.git("init", "--quiet")
+        self.git("config", "user.name", "Suite Test")
+        self.git("config", "user.email", "suite-test@example.invalid")
+        (self.root / "README").write_text("x\n")
+        self.git("add", "README")
+        self.git("commit", "--quiet", "-m", "start")
+        self.results = self.root / "results" / "juice-shop"
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.root, check=True, text=True,
+                              stdout=subprocess.PIPE).stdout.strip()
+
+    def run_of(self, stamp, assessment=True, verification=False):
+        run = self.root / ".work" / "runs" / "juice-shop" / "standard" / stamp
+        if assessment:
+            outdir = run / "assessment"
+            outdir.mkdir(parents=True)
+            names = [f"appsec-assessment-{self.SLUG}.yaml", f"appsec-assessment-{self.SLUG}.html",
+                     "appsec-assessment.yaml"]
+            for name in names:
+                (outdir / name).write_text(f"{stamp} {name}\n")
+            (outdir / "console.log").write_text("log\n")
+            suite.manifests(run, self.SLUG)[0].write_text(json.dumps({
+                "target": {"repo": "https://example.invalid/juice-shop.git", "commit": "c" * 40},
+                "analyzer": {"branch": "dev", "commit": "a" * 40, "version": "appsec-analyzer 1"},
+                "budget_usd": 20, "profile": "claude", "deliverables": names,
+                "summary": ["Security assessment of juice-shop", "Findings: 114 · Critical 4 · High 52"]}))
+        if verification:
+            outdir = run / "verification"
+            outdir.mkdir(parents=True)
+            (outdir / "verification.md").write_text("report\n")
+            (outdir / "verification.yaml").write_text("data\n")
+            suite.manifests(run, self.SLUG)[1].write_text(json.dumps({
+                "target": {"commit": "c" * 40}, "assessment": "results/x.yaml",
+                "verifier": {"branch": "main", "commit": "b" * 40, "version": "v1", "mode": "local"},
+                "app": {"image": "img@sha256:0"}, "cost_limit_usd": 30, "profile": "claude",
+                "summary": ["Verdicts: 6 verified · 11 undecided"]}))
+        return run
+
+    def test_the_run_goes_to_results_in_one_commit_of_its_files_only(self):
+        run = self.run_of("20261206-100000", verification=True)
+        (self.root / "other.txt").write_text("staged work\n")
+        self.git("add", "other.txt")
+        with contextlib.redirect_stdout(io.StringIO()):
+            sha, count = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(sha, self.git("rev-parse", "--short", "HEAD"))
+        self.assertEqual(count, 7)  # 2 deliverables, console, manifest; report, data, manifest
+        self.assertEqual(self.git("log", "-1", "--format=%s"),
+                         "juice-shop standard (dev aaaaaaaa): 114 · Critical 4 · High 52 · 6 verified")
+        committed = self.git("show", "--name-only", "--format=", "HEAD").splitlines()
+        self.assertNotIn("other.txt", committed)
+        self.assertIn(f"results/juice-shop/verification-{self.SLUG}.md", committed)
+        self.assertIn(f"results/juice-shop/run-{self.SLUG}.json", committed)
+        self.assertNotIn("results/juice-shop/appsec-assessment.yaml", committed)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertEqual((run / suite.PUBLISHED_FILE).read_text(), sha + "\n")
+
+    def test_the_same_files_again_make_no_commit(self):
+        run = self.run_of("20261206-100000")
+        suite.publish_run(run, "juice-shop", "standard")
+        head = self.git("rev-parse", "HEAD")
+        self.assertEqual(suite.publish_run(run, "juice-shop", "standard")[0], "")
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+
+    def test_a_new_assessment_takes_the_verification_of_the_old_one_with_it(self):
+        suite.publish_run(self.run_of("20261206-100000", verification=True), "juice-shop", "standard")
+        suite.publish_run(self.run_of("20261206-110000"), "juice-shop", "standard")
+        self.assertFalse((self.results / f"verification-{self.SLUG}.md").exists())
+        self.assertEqual(self.git("status", "--porcelain"), "?? .work/")
+
+    def test_the_newest_complete_run_is_published(self):
+        self.assertIsNone(suite.publishable_run("juice-shop", "standard"))
+        complete = self.run_of("20261206-100000")
+        self.run_of("20261206-110000", assessment=False)  # failed: no manifest
+        (self.root / ".work/runs/juice-shop/standard/20261206-110000").mkdir(parents=True)
+        self.assertEqual(suite.publishable_run("juice-shop", "standard"), complete)
+        verified = self.run_of("20261206-120000", assessment=False, verification=True)
+        self.assertEqual(suite.publishable_run("juice-shop", "standard"), verified)
+
+    def main(self, *args):
+        shutil.copyfile(ROOT / "suite.toml", self.root / "suite.toml")
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "Verifier") as verifier, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = suite.main()
+            except SystemExit as exit:
+                code = exit.code
+        runner.assert_not_called()
+        verifier.assert_not_called()
+        return code, suite.ANSI.sub("", out.getvalue() + err.getvalue())
+
+    def test_publish_runs_nothing_and_skips_what_it_published_before(self):
+        code, out = self.main("--publish", "juice-shop", "dvwa")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"juice-shop · standard  no complete run in \.work/runs/juice-shop/standard")
+        run = self.run_of("20261206-100000")
+        code, out = self.main("--publish", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertIn("(assessment) → results/juice-shop/", out)
+        self.assertIn("committed " + self.git("rev-parse", "--short", "HEAD"), out)
+        code, out = self.main("--publish", "juice-shop")
+        self.assertIn(f"{run.relative_to(self.root)} published already", out)
+
+    def test_commit_publishes_a_complete_scan_and_nothing_after_a_failure(self):
+        shutil.copyfile(ROOT / "suite.toml", self.root / "suite.toml")
+        run = self.run_of("20261206-100000")
+        cases = (("skipped", "(no app in suite.toml)", True), ("failed", "(exit 1)", False))
+        for status, detail, publishes in cases:
+            with self.subTest(status), mock.patch.object(suite, "publish_run", return_value=("abc1234", 4)) as publish, \
+                    mock.patch.object(sys, "argv", ["run-suite.py", "--commit", "--verify", "--local-verifier",
+                                                    "webgoat"]), \
+                    mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "Verifier") as verifier, \
+                    mock.patch.object(suite, "TOKEN_FILE", self.root / "no-token"), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                runner.return_value.run.return_value = suite.Outcome("webgoat", "standard", "complete", run_dir=run)
+                verifier.return_value.run.return_value = suite.Outcome(
+                    "webgoat", "standard", status, detail, kind="verification")
+                suite.main()
+                self.assertEqual(publish.called, publishes)
+                self.assertEqual("committed abc1234" in suite.ANSI.sub("", out.getvalue()), publishes)
+
+    def test_publish_takes_only_targets_and_depths(self):
+        for option in ("--verify", "--commit", "--dry-run", "--container", "--resume"):
+            with self.subTest(option):
+                code, out = self.main("--publish", option, "juice-shop")
+                self.assertEqual(code, 2)
+                self.assertIn("--publish runs nothing", out)
+
+
+class VerifyTheRunsAssessment(unittest.TestCase):
+    """--verify tests the assessment of its own run, --verify-only the one in results/."""
+
+    def test_the_verifier_reads_and_mounts_the_assessment_of_its_run(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name) / "run"
+        model = run / "assessment" / "appsec-assessment-juice-shop-standard.yaml"
+        model.parent.mkdir(parents=True)
+        model.write_text("meta: {}\n")
+        verifier = suite.Verifier.__new__(suite.Verifier)
+        verifier.suite = suite.load_suite()
+        app = mock.Mock()
+        app.check.return_value = "stop here"
+        with mock.patch.object(suite, "scanned_commit", return_value=("", "")) as scanned, \
+                contextlib.redirect_stdout(io.StringIO()):
+            outcome = verifier.run("juice-shop", "standard", False,
+                                   suite.Steps([("Source", ""), ("App", "")]), app, run)
+        scanned.assert_called_once_with(model)
+        self.assertEqual(outcome.detail, "(compose file)")
+
+    def test_without_a_run_the_published_assessment_counts(self):
+        verifier = suite.Verifier.__new__(suite.Verifier)
+        verifier.suite = suite.load_suite()
+        with mock.patch.object(suite, "RESULTS", Path("/nonexistent")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            outcome = verifier.run("juice-shop", "standard", False, suite.Steps([("Source", "")]))
+        self.assertEqual(outcome.detail, "(no assessment)")
 
 
 class LocalVerifier(unittest.TestCase):
