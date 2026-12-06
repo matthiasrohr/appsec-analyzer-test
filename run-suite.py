@@ -5,13 +5,14 @@
   ./run-suite.py                              # [defaults] targets and depths
   ./run-suite.py juice-shop dvwa --depth quick
   ./run-suite.py '*goat' --depth all --analyzer main
-  ./run-suite.py --dry-run '*'                # prepare and preflight, no model calls
+  ./run-suite.py --dry-run '*'                # fetch and preflight, no model calls
   ./run-suite.py --resume juice-shop --depth thorough
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import fnmatch
 import json
@@ -21,6 +22,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 import tomllib
 from pathlib import Path
 
@@ -28,14 +30,157 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
 DEPTHS = ("quick", "standard", "thorough")
-# Published next to the deliverables: the console output and the list of
-# optional checks that failed. Other private working files stay in .work.
-EXTRA_FILES = ("console.log", ".run-issues.json")
+# Published next to the slugged deliverables, renamed with the slug: the console
+# output and the list of optional checks that failed. Other private working
+# files stay in .work.
+EXTRA_FILES = {"console.log": "console-{slug}.log", ".run-issues.json": "run-issues-{slug}.json"}
 SUMMARY_LABELS = ("Verdict", "Findings", "Risks", "Mitigations", "Verification",
                   "Abuse cases", "Cost")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SUMMARY_ROW = re.compile(r"\s+(\S.*?)\s{2,}(\S.*)$")
+SEVERITY = re.compile(r"(Critical|High|Medium|Low) (\d+)")
+USD = re.compile(r"USD\s*([0-9]+(?:\.[0-9]+)?)")
 
+# --- console output ----------------------------------------------------------
+
+TTY = sys.stdout.isatty()
+COLOR = not os.environ.get("NO_COLOR") and (TTY or bool(os.environ.get("FORCE_COLOR")))
+BOLD, DIM, RED, GREEN, YELLOW, CYAN = "1", "90", "31", "32", "33", "36"
+SEVERITY_COLOR = {"Critical": RED, "High": YELLOW}
+LABEL_WIDTH = 10
+
+
+def paint(text: str, *codes: str) -> str:
+    codes = tuple(c for c in codes if c)
+    if not COLOR or not codes:
+        return text
+    return f"\x1b[{';'.join(codes)}m{text}\x1b[0m"
+
+
+def say(text: str = "") -> None:
+    print(text, flush=True)
+
+
+def width() -> int:
+    return min(shutil.get_terminal_size((100, 24)).columns, 100)
+
+
+def rule(title: str) -> None:
+    bar = "━" * max(width() - len(title) - 4, 3)
+    say()
+    say(f"{paint('━━', CYAN)} {paint(title, BOLD)} {paint(bar, CYAN)}")
+
+
+def field(label: str, value: str) -> None:
+    say(f"  {paint(label.ljust(LABEL_WIDTH), DIM)} {value}")
+
+
+def wrapped(text: str) -> str:
+    indent = " " * (LABEL_WIDTH + 3)
+    return textwrap.fill(text, width() - 2, subsequent_indent=indent, initial_indent=indent,
+                         break_on_hyphens=False, break_long_words=False)[len(indent):]
+
+
+class Steps:
+    """Numbered steps of one scan: '▸' while running, then '✓' or '✗'."""
+
+    def __init__(self, titles: tuple[str, ...]) -> None:
+        self.titles = titles
+        self.index = 0
+        self.pending = False
+
+    def _line(self, mark: str, detail: str) -> str:
+        number = paint(f"{self.index}/{len(self.titles)}", DIM)
+        title = self.titles[self.index - 1].ljust(max(map(len, self.titles)))
+        return f"  {mark} {number}  {paint(title, BOLD)}  {detail}".rstrip()
+
+    def begin(self, detail: str = "", output_follows: bool = False) -> None:
+        """Start the next step; a short step's line is replaced when it ends."""
+        self.index += 1
+        line = self._line(paint("▸", CYAN, BOLD), detail)
+        if output_follows:
+            say(line)
+        elif TTY:
+            print(line, end="", flush=True)
+            self.pending = True
+
+    def end(self, ok: bool, detail: str = "") -> None:
+        mark = paint("✓", GREEN, BOLD) if ok else paint("✗", RED, BOLD)
+        prefix = "\r\x1b[K" if self.pending else ""
+        self.pending = False
+        say(prefix + self._line(mark, detail))
+
+
+def visible(text: str) -> int:
+    return len(ANSI.sub("", text))
+
+
+def pad(text: str, size: int) -> str:
+    return text + " " * (size - visible(text))
+
+
+def table(headers: tuple[str, ...], rows: list[tuple[str, ...]]) -> None:
+    sizes = [max(visible(cell) for cell in column) for column in zip(headers, *rows)]
+    say("  " + "  ".join(paint(pad(h, s), DIM) for h, s in zip(headers, sizes)).rstrip())
+    for row in rows:
+        say("  " + "  ".join(pad(c, s) for c, s in zip(row, sizes)).rstrip())
+
+
+def shown(text: Path | str) -> str:
+    """Paths below this repository, shown relative to it."""
+    return str(text).replace(f"{ROOT}/", "")
+
+
+def duration(seconds: int) -> str:
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m"
+    if minutes:
+        return f"{minutes}m {secs:02d}s"
+    return f"{secs}s"
+
+
+def findings_text(raw: str, compact: bool = False) -> str:
+    """'118 · Critical 4 · High 51' from the analyzer summary, coloured by severity."""
+    if not raw:
+        return ""
+    total = raw.split(" ", 1)[0]
+    counts = SEVERITY.findall(raw)
+    if compact:
+        parts = [paint(f"{name[0]}{n}", SEVERITY_COLOR.get(name, "")) for name, n in counts]
+        return " ".join([total, *parts])
+    parts = [paint(f"{name} {n}", SEVERITY_COLOR.get(name, "")) for name, n in counts]
+    return f"{total} findings" + (f" ({' · '.join(parts)})" if parts else "")
+
+
+@dataclasses.dataclass
+class Outcome:
+    name: str
+    depth: str
+    status: str  # committed, dry run, failed, skipped
+    detail: str = ""
+    findings: str = ""
+    cost: str = ""
+    seconds: int | None = None
+    notes: list[tuple[str, str]] = dataclasses.field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.status in ("committed", "dry run")
+
+    def status_text(self) -> str:
+        colour = {"committed": GREEN, "dry run": YELLOW}.get(self.status, RED)
+        mark = "✓" if self.ok else "✗"
+        return paint(f"{mark} {self.status} {self.detail}".rstrip(), colour)
+
+    def line(self) -> str:
+        parts = [paint(self.status_text(), BOLD), findings_text(self.findings), self.cost,
+                 duration(self.seconds) if self.seconds is not None else ""]
+        return paint(" · ", DIM).join(p for p in parts if p)
+
+
+# --- suite -------------------------------------------------------------------
 
 def git(*args: str, cwd: Path = ROOT) -> str:
     done = subprocess.run(["git", *args], cwd=cwd, check=True, text=True,
@@ -130,15 +275,25 @@ def closing_summary(console: Path) -> list[str]:
     return summary
 
 
-def publish(outdir: Path, dest: Path, deliverables: list[str]) -> None:
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    for name in [*deliverables, *EXTRA_FILES]:
-        src = outdir / name
+def summary_value(summary: list[str], label: str) -> str:
+    return next((s.split(": ", 1)[1] for s in summary if s.startswith(f"{label}: ")), "")
+
+
+def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> list[str]:
+    """Replace this slug's files in dest with the slugged copies of the run."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for old in dest.glob(f"*-{slug}.*"):
+        if old.is_file():
+            old.unlink()
+    copies = {name: name for name in deliverables if f"-{slug}." in name}
+    copies.update({src: dst.format(slug=slug) for src, dst in EXTRA_FILES.items()})
+    written = []
+    for src_name, dst_name in copies.items():
+        src = outdir / src_name
         if src.is_file() and not src.is_symlink():
-            (dest / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dest / name)
+            shutil.copyfile(src, dest / dst_name)
+            written.append(dst_name)
+    return written
 
 
 class Suite:
@@ -158,36 +313,65 @@ class Suite:
                               cwd=self.clone, env=self.env, text=True,
                               stdout=subprocess.PIPE if capture else None)
 
-    def run(self, name: str, depth: str, resume: bool, dry_run: bool) -> str:
+    def run(self, name: str, depth: str, resume: bool, dry_run: bool) -> Outcome:
         target = self.suite["targets"][name]
         limit = budget(self.suite, name, depth)
+        slug = f"{name}-{depth}"
+        field("Target", f"{paint(name, BOLD, CYAN)}  {paint(target['repo'], DIM)}")
+        field("Budget", f"USD {limit:g}")
+        field("Slug", slug)
+        say()
+        steps = Steps(("Fetch target", "Preflight") if dry_run else
+                      ("Fetch target", "Assessment", "Check results", "Publish", "Commit"))
+
         # Every depth of a target scans the same commit within one suite run.
+        steps.begin(paint("cloning or updating", DIM))
         if name not in self.sources:
-            self.sources[name] = prepare_target(name, target, update=not resume)
+            try:
+                self.sources[name] = prepare_target(name, target, update=not resume)
+            except subprocess.CalledProcessError as err:
+                steps.end(False, f"git {err.cmd[1]} failed with exit {err.returncode}")
+                return Outcome(name, depth, "failed", "(fetch)")
         source, source_commit = self.sources[name]
-        print(f"Target: {target['repo']} @ {source_commit}", flush=True)
+        branch = target.get("branch", "default branch")
+        kept = ", kept for resume" if resume else ""
+        steps.end(True, f"{source_commit[:12]} {paint(f'({branch}{kept})', DIM)}")
+
         runs = WORK / "runs" / self.branch / name / depth
         if resume:
             earlier = sorted(p for p in runs.glob("*") if p.is_dir())
             if not earlier:
-                return "no earlier run to resume"
+                steps.begin()
+                steps.end(False, "no earlier run to resume")
+                return Outcome(name, depth, "skipped", "(no earlier run)")
             outdir = earlier[-1]
         else:
             outdir = runs / now().strftime("%Y%m%d-%H%M%S")
         args = ["assess", "--repo", str(source), "--output", str(outdir),
                 "--profile", self.cfg["profile"], "--assessment-depth", depth,
                 "--budget", str(limit), "--non-interactive", "--console-log", "color",
-                *self.cfg.get("args", []), *target.get("args", [])]
+                "--slug", slug, *self.cfg.get("args", []), *target.get("args", [])]
         if resume:
             args.append("--resume")
-        print("$ appsec-analyzer " + shlex.join(args), flush=True)
+        command = paint(wrapped(shown("appsec-analyzer " + shlex.join(args))), DIM)
 
         if dry_run:
+            steps.begin("appsec-analyzer preflight (no model calls)", output_follows=True)
+            say(f"  {' ' * LABEL_WIDTH} {command}")
+            say()
             check = self.analyzer("preflight", "--repo", str(source),
                                   "--profile", self.cfg["profile"],
                                   "--assessment-depth", depth, "--budget", str(limit))
-            return "dry run" if check.returncode == 0 else f"preflight failed (exit {check.returncode})"
+            say()
+            steps.end(check.returncode == 0, f"exit {check.returncode}")
+            if check.returncode:
+                return Outcome(name, depth, "failed", f"(preflight exit {check.returncode})")
+            return Outcome(name, depth, "dry run")
 
+        verb = "resuming" if resume else "running"
+        steps.begin(f"{verb}, working files in {shown(outdir)}", output_follows=True)
+        say(f"  {' ' * LABEL_WIDTH} {command}")
+        say()
         runs.mkdir(parents=True, exist_ok=True)
         started = now()
         proc = subprocess.Popen([self.cfg["python"], "-m", "appsec_analyzer", *args],
@@ -198,20 +382,36 @@ class Suite:
             proc.wait()  # the analyzer got the interrupt too and stops on its own
             raise
         finished = now()
+        seconds = round((finished - started).total_seconds())
+        say()
+        steps.end(code == 0, f"exit {code} after {duration(seconds)}")
+        failed = Outcome(name, depth, "failed", seconds=seconds,
+                         notes=[("Files", shown(outdir)),
+                                ("Continue", f"./run-suite.py --analyzer {self.branch} "
+                                             f"--resume {name} --depth {depth}")])
+        if code != 0:
+            failed.detail = f"(exit {code})"
+            return failed
 
+        steps.begin()
         listing = self.analyzer("results", "--output", str(outdir), capture=True)
         try:
             results = json.loads(listing.stdout)
         except json.JSONDecodeError:
             results = {}
-        if code != 0 or results.get("assessment_status") != "complete":
-            print(f"Not committed. Working files: {outdir}\n"
-                  f"Continue with: ./run-suite.py --analyzer {self.branch} "
-                  f"--resume {name} --depth {depth}", flush=True)
-            return f"failed (exit {code}, status {results.get('assessment_status', 'unknown')})"
+        status = results.get("assessment_status", "unknown")
+        deliverables = list(results.get("deliverables", {}))
+        slugged = [n for n in deliverables if f"-{slug}." in n]
+        if status != "complete" or not slugged:
+            reason = f"status {status}" if status != "complete" else f"no deliverables named *-{slug}.*"
+            steps.end(False, reason)
+            failed.detail = f"({reason})"
+            return failed
+        steps.end(True, f"complete · {len(slugged)} deliverables")
 
-        dest = RESULTS / self.branch / name / depth
-        publish(outdir, dest, list(results.get("deliverables", {})))
+        steps.begin()
+        dest = RESULTS / name
+        written = publish(outdir, dest, slug, deliverables)
         summary = closing_summary(outdir / "console.log")
         manifest = {
             "target": {"name": name, "repo": target["repo"],
@@ -224,24 +424,78 @@ class Suite:
             "command": ["appsec-analyzer", *args],
             "started": started.isoformat(timespec="seconds"),
             "finished": finished.isoformat(timespec="seconds"),
-            "duration_seconds": round((finished - started).total_seconds()),
+            "duration_seconds": seconds,
             "run_id": results.get("run_id"),
             "summary": summary,
         }
-        (dest / "run.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
-
+        (dest / f"run-{slug}.json").write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         rel = str(dest.relative_to(ROOT))
-        findings = next((s.split(": ", 1)[1] for s in summary if s.startswith("Findings: ")),
-                        "complete")
+        steps.end(True, f"{rel}/ · {len(written) + 1} files *-{slug}.*")
+
+        steps.begin()
+        findings = summary_value(summary, "Findings")
         body = [*summary, "",
                 f"Analyzer: {self.version} ({self.commit})",
                 f"Target: {target['repo']} @ {source_commit}",
                 f"Depth: {depth}, budget USD {limit}, profile {self.cfg['profile']}"]
-        git("add", "--all", "--", rel)
-        git("commit", "--quiet",
-            "-m", f"{name} {depth} ({self.branch} {self.commit[:8]}): {findings}",
-            "-m", "\n".join(body), "--", rel)
-        return f"committed {git('rev-parse', '--short', 'HEAD')}"
+        files = f":(glob){rel}/*-{slug}.*"
+        try:
+            git("add", "--all", "--", files)
+            git("commit", "--quiet",
+                "-m", f"{name} {depth} ({self.branch} {self.commit[:8]}): {findings or 'complete'}",
+                "-m", "\n".join(body), "--", files)
+        except subprocess.CalledProcessError as err:
+            steps.end(False, f"git {err.cmd[1]} failed with exit {err.returncode}")
+            return Outcome(name, depth, "failed", "(commit)", seconds=seconds,
+                           notes=[("Results", f"{rel}/ (not committed)")])
+        sha = git("rev-parse", "--short", "HEAD")
+        steps.end(True, sha)
+        cost = USD.search(summary_value(summary, "Cost"))
+        report = dest / f"appsec-assessment-{slug}.html"
+        if not report.is_file():
+            report = dest / f"appsec-assessment-{slug}.md"
+        return Outcome(name, depth, "committed", sha,
+                       findings=findings, cost=f"USD {cost.group(1)}" if cost else "",
+                       seconds=seconds, notes=[("Report", shown(report))])
+
+
+def list_targets(suite: dict) -> None:
+    defaults = suite["defaults"]["targets"]
+    rows = []
+    for name, target in suite["targets"].items():
+        mark = paint("●", GREEN) if name in defaults else " "
+        limits = " / ".join(f"{budget(suite, name, d):g}" for d in DEPTHS)
+        rows.append((mark, paint(name, BOLD) if name in defaults else name,
+                     target.get("branch", "default"), limits, target["about"]))
+    say(paint("Predefined targets", BOLD))
+    say()
+    table(("", "Target", "Branch", "Budget USD", "Application"), rows)
+    say()
+    say(paint(f"  ● default target · default depth: {', '.join(suite['defaults']['depths'])}"
+              f" · budget per depth: {' / '.join(DEPTHS)}", DIM))
+
+
+def print_summary(outcomes: list[Outcome]) -> None:
+    rule("Summary")
+    rows = [(o.name, o.depth, o.status_text(), findings_text(o.findings, compact=True),
+             o.cost, duration(o.seconds) if o.seconds is not None else "")
+            for o in outcomes]
+    table(("Target", "Depth", "Result", "Findings", "Cost", "Time"), rows)
+    totals = []
+    for status, colour in (("committed", GREEN), ("dry run", YELLOW),
+                           ("failed", RED), ("skipped", RED)):
+        count = sum(o.status == status for o in outcomes)
+        if count:
+            totals.append(paint(f"{count} {status}", colour))
+    spent = [float(USD.search(o.cost).group(1)) for o in outcomes if o.cost]
+    if spent:
+        totals.append(f"USD {sum(spent):.2f}")
+    seconds = sum(o.seconds or 0 for o in outcomes)
+    if seconds:
+        totals.append(duration(seconds))
+    say()
+    say("  " + paint(" · ", DIM).join(totals))
 
 
 def main() -> int:
@@ -256,43 +510,59 @@ def main() -> int:
                         help="analyzer branch of the local checkout (default: dev)")
     parser.add_argument("--list", action="store_true", help="list the predefined targets")
     parser.add_argument("--dry-run", action="store_true",
-                        help="prepare sources and run the analyzer preflight; no model calls")
+                        help="fetch sources and run the analyzer preflight; no model calls")
     parser.add_argument("--resume", action="store_true",
                         help="continue the latest run of each selected scan")
     opts = parser.parse_args()
 
     suite = load_suite()
     if opts.list:
-        defaults = suite["defaults"]["targets"]
-        for name, target in suite["targets"].items():
-            mark = "*" if name in defaults else " "
-            limits = "/".join(f"{budget(suite, name, d):g}" for d in DEPTHS)
-            branch = target.get("branch", "default")
-            print(f"{mark} {name:<14} {branch:<8} USD {limits:<9} {target['about']}")
-        print(f"\n* default target; default depth: {', '.join(suite['defaults']['depths'])}; "
-              f"branch: default = the repository's default branch; "
-              f"budgets quick/standard/thorough")
+        list_targets(suite)
         return 0
 
-    scans = [(name, depth) for name in select_targets(suite, opts.targets)
-             for depth in select_depths(suite, opts.depth)]
-    runner = Suite(suite, opts.analyzer)
-    print(f"Analyzer: {runner.version} from {runner.clone}", flush=True)
-    outcomes = []
-    for name, depth in scans:
-        print(f"\n=== {name} {depth} (analyzer {opts.analyzer}) ===", flush=True)
-        try:
-            outcomes.append((name, depth, runner.run(name, depth, opts.resume, opts.dry_run)))
-        except KeyboardInterrupt:
-            print(f"\nInterrupted. Continue with: ./run-suite.py --analyzer {opts.analyzer} "
-                  f"--resume {name} --depth {depth}", file=sys.stderr)
-            return 130
+    targets = select_targets(suite, opts.targets)
+    depths = select_depths(suite, opts.depth)
+    scans = [(name, depth) for name in targets for depth in depths]
 
-    print("\n=== Summary ===")
-    for name, depth, outcome in outcomes:
-        print(f"{name:<14} {depth:<9} {outcome}")
-    ok = all(o == "dry run" or o.startswith("committed") for _, _, o in outcomes)
-    return 0 if ok else 1
+    say(paint("appsec-analyzer test suite", BOLD))
+    say()
+    try:
+        runner = Suite(suite, opts.analyzer)
+    except subprocess.CalledProcessError as err:
+        say(paint(f"✗ Analyzer {opts.analyzer} not ready: {shlex.join(err.cmd)} "
+                  f"failed with exit {err.returncode}", RED, BOLD))
+        return 2
+    field("Analyzer", f"{paint(opts.analyzer, BOLD)} · {runner.version.removeprefix('appsec-analyzer ')}")
+    field("Targets", wrapped(", ".join(targets)))
+    field("Depths", ", ".join(depths))
+    field("Scans", f"{len(scans)} · up to USD {sum(budget(suite, n, d) for n, d in scans):g} in total")
+    if opts.dry_run:
+        field("Mode", paint("dry run: fetch and preflight, no model calls", YELLOW))
+    elif opts.resume:
+        field("Mode", paint("resume the latest run of each scan", YELLOW))
+    field("Results", shown(RESULTS) + "/<target>/*-<target>-<depth>.*")
+
+    outcomes = []
+    for index, (name, depth) in enumerate(scans, 1):
+        rule(f"[{index}/{len(scans)}] {name} · {depth}")
+        try:
+            outcome = runner.run(name, depth, opts.resume, opts.dry_run)
+        except KeyboardInterrupt:
+            say()
+            say(paint("Interrupted.", YELLOW, BOLD) + " Continue with: "
+                f"./run-suite.py --analyzer {opts.analyzer} --resume {name} --depth {depth}")
+            return 130
+        except subprocess.CalledProcessError as err:
+            outcome = Outcome(name, depth, "failed",
+                              f"({shlex.join(err.cmd[:2])} exit {err.returncode})")
+        say()
+        say("  " + outcome.line())
+        for label, value in outcome.notes:
+            field(label, value)
+        outcomes.append(outcome)
+
+    print_summary(outcomes)
+    return 0 if all(o.ok for o in outcomes) else 1
 
 
 if __name__ == "__main__":

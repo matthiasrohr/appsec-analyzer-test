@@ -30,35 +30,61 @@ Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop,
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
-Jeder Aufruf bekommt `--non-interactive`, `--console-log color` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--pentest-tasks`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht. Anzeigen mit `less -R`.
+Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--pentest-tasks`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht. Anzeigen mit `less -R`.
+
+## Konsolenausgabe
+
+Der Kopf nennt Analyzer-Branch und -Version, Ziele, Tiefen, Anzahl der Scans und das Gesamtbudget. Jeder Scan bekommt einen eigenen Abschnitt mit nummerierten Schritten; `▸` heißt läuft, `✓` erledigt, `✗` fehlgeschlagen:
+
+```
+━━ [1/1] juice-shop · standard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Target     juice-shop  https://github.com/juice-shop/juice-shop.git
+  Budget     USD 20
+  Slug       juice-shop-standard
+
+  ✓ 1/5  Fetch target   bbcf26970885 (default branch)
+  ▸ 2/5  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
+  … Ausgabe des Analyzers …
+  ✓ 2/5  Assessment     exit 0 after 41m 12s
+  ✓ 3/5  Check results  complete · 9 deliverables
+  ✓ 4/5  Publish        results/juice-shop/ · 12 files *-juice-shop-standard.*
+  ✓ 5/5  Commit         4b571fb
+
+  ✓ committed 4b571fb · 118 findings (Critical 4 · High 51 · Medium 63) · USD 18.40 · 41m 12s
+```
+
+Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer zusammen. Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.
 
 ## Ablauf je Scan
 
 1. `.work/analyzer/<branch>` ist ein Klon des lokalen Checkouts. Vor jedem Suite-Lauf holt das Skript den Stand des lokalen Branches `dev` (Default) bzw. `main`. Uncommittete Änderungen im Checkout gehen nicht ein, und von GitHub wird nichts nachgeladen; dafür im Checkout selbst `git pull` ausführen. Weil der Klon getrennt ist, kann man im Checkout weiterarbeiten, während die Suite läuft.
 2. `.work/sources/<ziel>` wird auf den neuesten Commit gesetzt und mit `git clean` bereinigt.
 3. `assess` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen.
-4. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript `results/<branch>/<ziel>/<tiefe>/` und committet nur dieses Verzeichnis. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
+4. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
 
 Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`. `--resume` setzt im letzten Verzeichnis fort und holt das Ziel dabei nicht neu, damit der Lauf auf demselben Commit bleibt.
 
 ## Ablage
 
+Je Ziel gibt es ein Verzeichnis; die Tiefen liegen darin nebeneinander, unterschieden durch den Slug `<ziel>-<tiefe>`:
+
 ```
-results/<branch>/<ziel>/<tiefe>/
-  appsec-assessment.md / .yaml / .html      Report und Daten
-  appsec-assessment.figure*.svg            Diagramme
-  appsec-assessment.sarif.json, pentest-tasks.yaml
-  console.log                              Konsolenausgabe in Farbe
-  .run-issues.json                         optionale Prüfungen ohne Ergebnis
-  run.json                                 Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
+results/juice-shop/
+  appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
+  appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
+  appsec-assessment-juice-shop-standard.sarif.json
+  pentest-tasks-juice-shop-standard.yaml
+  console-juice-shop-standard.log                           Konsolenausgabe in Farbe
+  run-issues-juice-shop-standard.json                       optionale Prüfungen ohne Ergebnis
+  run-juice-shop-standard.json                              Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
 ```
 
-Was genau im Verzeichnis landet, bestimmt die Liste der Deliverables aus `appsec-analyzer results`. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
+Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Ob ein Lauf mit `dev` oder `main` entstand, steht in `run-*.json` und im Betreff des Commits. Beide Varianten schreiben in dieselben Dateien, der jeweils letzte Lauf liegt also im Arbeitsverzeichnis, frühere stehen in der Git-Historie. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
 
 Ein Juice-Shop-Lauf legt etwa 3 bis 4 MB ab. Vergleiche:
 
 ```sh
-git log --oneline -- results/dev/juice-shop/standard
-git diff HEAD~1 HEAD -- results/dev/juice-shop/standard/appsec-assessment.md
-git diff --no-index results/main/juice-shop/standard/appsec-assessment.md results/dev/juice-shop/standard/appsec-assessment.md
+git log --oneline -- 'results/juice-shop/*-juice-shop-standard.*'
+git diff HEAD~1 HEAD -- results/juice-shop/appsec-assessment-juice-shop-standard.md
+git diff --no-index results/juice-shop/appsec-assessment-juice-shop-quick.md results/juice-shop/appsec-assessment-juice-shop-standard.md
 ```
