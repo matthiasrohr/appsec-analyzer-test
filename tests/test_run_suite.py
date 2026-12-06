@@ -1,5 +1,6 @@
 """run-suite.py: the token file, the credential check before a verifier run, intrusive mode,
-colours in the analyzer's console log, the steps each scan shows before it starts.
+colours in the analyzer's console log, the steps each scan shows before it starts, the run
+directories under .work/runs.
 
   python3.12 -m unittest discover -s tests
 """
@@ -256,6 +257,70 @@ class Summary(unittest.TestCase):
         out = self.summary(self.outcome(status="dry run", seconds=None),
                            self.outcome(status="failed", seconds=None))  # failed before it started
         self.assertNotIn("Total cost", out)
+
+
+
+class RunDirs(unittest.TestCase):
+    """Assessment and verification of a run share its directory under .work/runs/<target>/<depth>/."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(suite, "WORK", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.runs = Path(tmp.name) / "runs" / "juice-shop" / "standard"
+
+    def run_of(self, stamp, branch=None):
+        run = self.runs / stamp
+        run.mkdir(parents=True)
+        if branch:
+            (run / suite.BRANCH_FILE).write_text(branch + "\n")
+        return run
+
+    def test_resume_takes_the_latest_run_of_the_same_analyzer_branch(self):
+        dev = self.run_of("20261206-100000", "dev")
+        main = self.run_of("20261206-110000", "main")
+        self.run_of("20261206-120000")  # --verify-only: no assessment to resume
+        self.assertEqual(suite.latest_run("juice-shop", "standard", "dev"), dev)
+        self.assertEqual(suite.latest_run("juice-shop", "standard", "main"), main)
+
+    def test_no_run_to_resume(self):
+        self.run_of("20261206-100000", "main")
+        self.assertIsNone(suite.latest_run("juice-shop", "standard", "dev"))
+        self.assertIsNone(suite.latest_run("dvwa", "quick", "dev"))
+
+    def test_the_verification_goes_next_to_the_assessment(self):
+        run = self.run_of("20261206-100000", "dev")
+        self.assertEqual(suite.verification_dir(run, "juice-shop", "standard"), run / "verification")
+
+    def test_verify_only_and_a_second_verification_get_a_run_of_their_own(self):
+        run = self.run_of("20261206-100000", "dev")
+        (run / "verification").mkdir()
+        for given in (None, run):
+            with self.subTest(given=given):
+                outdir = suite.verification_dir(given, "juice-shop", "standard")
+                self.assertEqual(outdir.name, "verification")
+                self.assertEqual(outdir.parent.parent, self.runs)
+                self.assertNotEqual(outdir.parent, run)
+
+    def test_the_analyzer_container_sees_only_its_run(self):
+        earlier = self.run_of("20261206-100000", "dev")
+        runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
+        runner.suite = suite.load_suite()
+        runner.cfg, runner.branch, runner.image, runner.user = runner.suite["analyzer"], "dev", "img", "1000:0"
+        runner.clone, runner.env, runner.rerun = Path("/clone"), {}, "./run-suite.py"
+        with mock.patch.object(suite.subprocess, "Popen") as popen, \
+                contextlib.redirect_stdout(io.StringIO()):
+            popen.return_value.wait.return_value = 1
+            outcome = runner.run("juice-shop", "standard", False, False, suite.Steps([("Assessment", "")]))
+        self.assertEqual(outcome.status, "failed")
+        [run] = [p for p in self.runs.iterdir() if p != earlier]
+        command = popen.call_args.args[0]
+        volumes = [command[i + 1] for i, part in enumerate(command) if part == "--volume"]
+        self.assertEqual(volumes, [f"{run}:{run}"])
+        self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
+        self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
 
 
 if __name__ == "__main__":

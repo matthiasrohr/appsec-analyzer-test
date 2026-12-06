@@ -39,6 +39,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
+# In each run directory: the analyzer branch that started it, so --resume picks a run of the same branch.
+BRANCH_FILE = "analyzer-branch"
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
 # output and the list of optional checks that failed. Other private working
@@ -238,6 +240,7 @@ class Outcome:
     notes: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     kind: str = "assessment"  # or verification
     verdicts: str = ""  # the verifier's tally, e.g. '7 confirmed · 1 inconclusive'
+    run_dir: Path | None = None  # of a committed assessment: its verification goes there too
 
     @property
     def ok(self) -> bool:
@@ -316,6 +319,25 @@ def isolate_work_dir() -> None:
     if not (WORK / ".git").exists():
         WORK.mkdir(exist_ok=True)
         git("init", "--quiet", str(WORK))
+
+
+def new_run_dir(name: str, depth: str) -> Path:
+    """A new directory for one run of a scan: assessment/ and verification/ side by side."""
+    return WORK / "runs" / name / depth / now().strftime("%Y%m%d-%H%M%S")
+
+
+def latest_run(name: str, depth: str, branch: str) -> Path | None:
+    """The newest run of this scan whose assessment the analyzer branch started, for --resume."""
+    marks = sorted((WORK / "runs" / name / depth).glob(f"*/{BRANCH_FILE}"), reverse=True)
+    return next((mark.parent for mark in marks if mark.read_text().strip() == branch), None)
+
+
+def verification_dir(run: Path | None, name: str, depth: str) -> Path:
+    """verification/ next to the run's assessment; in a run of its own for --verify-only
+    or when the run was verified before."""
+    if not run or (run / "verification").exists():
+        run = new_run_dir(name, depth)
+    return run / "verification"
 
 
 def prepare_clone(kind: str, cfg: dict, branch: str) -> Path:
@@ -549,7 +571,7 @@ class Suite:
         if not self.image:
             return [self.cfg["python"], "-m", "appsec_analyzer", *args]
         # The rights from the analyzer's docs/container.md. The container sees only
-        # the run directories of one scan, under the same path, so paths in args hold.
+        # the directory of its run, under the same path, so paths in args hold.
         run = ["docker", "run", "--rm", "--user", self.user, "--cap-drop", "ALL",
                "--security-opt", "no-new-privileges", "--env", "FORCE_COLOR=1",
                *(f"--env={name}" for name in CREDENTIALS if os.environ.get(name))]
@@ -572,16 +594,12 @@ class Suite:
         limit = budget(self.suite, name, depth)
         slug = f"{name}-{depth}"
 
-        runs = WORK / "runs" / self.branch / name / depth
-        if resume:
-            earlier = sorted(p for p in runs.glob("*") if p.is_dir())
-            if not earlier:
-                steps.begin("Assessment")
-                steps.end(False, "no earlier run to resume")
-                return Outcome(name, depth, "skipped", "(no earlier run)")
-            outdir = earlier[-1]
-        else:
-            outdir = runs / now().strftime("%Y%m%d-%H%M%S")
+        run_dir = latest_run(name, depth, self.branch) if resume else new_run_dir(name, depth)
+        if not run_dir:
+            steps.begin("Assessment")
+            steps.end(False, "no earlier run to resume")
+            return Outcome(name, depth, "skipped", "(no earlier run)")
+        outdir = run_dir / "assessment"
         # The analyzer clones the latest commit of the default branch itself.
         args = ["assess", "--repo", target["repo"], "--output", str(outdir),
                 "--profile", self.cfg["profile"], "--assessment-depth", depth,
@@ -618,9 +636,10 @@ class Suite:
         steps.begin("Assessment", f"{verb}, working files in {shown(outdir)}", output_follows=True)
         say(f"  {' ' * LABEL_WIDTH} {command}")
         say()
-        runs.mkdir(parents=True, exist_ok=True)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / BRANCH_FILE).write_text(self.branch + "\n")
         started = now()
-        proc = subprocess.Popen(self.command(args, mount=runs, network=app.network if app else None),
+        proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None),
                                 cwd=self.clone, env=self.env)
         try:
             code = proc.wait()
@@ -639,7 +658,7 @@ class Suite:
             return failed
 
         steps.begin("Check results")
-        listing = self.analyzer("results", "--output", str(outdir), capture=True, mount=runs)
+        listing = self.analyzer("results", "--output", str(outdir), capture=True, mount=run_dir)
         try:
             results = json.loads(listing.stdout)
         except json.JSONDecodeError:
@@ -704,7 +723,7 @@ class Suite:
             report = dest / f"appsec-assessment-{slug}.md"
         return Outcome(name, depth, "committed", sha,
                        findings=findings, cost=f"USD {cost.group(1)}" if cost else "",
-                       seconds=seconds, notes=[("Report", shown(report))])
+                       seconds=seconds, notes=[("Report", shown(report))], run_dir=run_dir)
 
 
 class App:
@@ -828,7 +847,7 @@ class Verifier:
         return [*run, self.image, *args]
 
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
-            app: App | None = None) -> Outcome:
+            app: App | None = None, run_dir: Path | None = None) -> Outcome:
         target = self.suite["targets"][name]
         cfg = target.get("app")
         if not cfg:
@@ -854,7 +873,7 @@ class Verifier:
             steps.begin("App")
             steps.end(False, problem)
             return Outcome(name, depth, "failed", "(compose file)", kind="verification")
-        outdir = WORK / "verify" / self.branch / name / depth / now().strftime("%Y%m%d-%H%M%S")
+        outdir = verification_dir(run_dir, name, depth)
         notes = []
         started = now()
         try:
@@ -1232,11 +1251,13 @@ def main() -> int:
             steps.show()
             say()
         try:
+            run_dir = None
             if runner:
                 report(runner.run(name, depth, opts.resume, opts.dry_run, steps, verifier, app), steps)
+                run_dir = outcomes[-1].run_dir
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"
-                report(verifier.run(name, depth, opts.dry_run, steps, app), steps)
+                report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir), steps)
         except KeyboardInterrupt:
             say()
             if kind == "assessment":
@@ -1244,7 +1265,7 @@ def main() -> int:
                     f"{runner.rerun} --resume {name} --depth {depth}")
             else:
                 say(paint("Interrupted.", YELLOW, BOLD) + " The app container is removed; "
-                    "the verifier's files stay in .work/verify/.")
+                    f"the verifier's files stay in {shown(WORK / 'runs' / name / depth)}/.")
             return 130
         except subprocess.CalledProcessError as err:
             if steps.running:

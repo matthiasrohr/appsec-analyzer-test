@@ -72,7 +72,7 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
   10  Commit         commit the verification
 
   ✓  1/10  App            bkimminich/juice-shop:v20.5.0 · answered 200 · the analyzer reaches it at http://app:3000 · 25s
-  ▸  2/10  Assessment     running, working files in .work/runs/dev/juice-shop/standard/…
+  ▸  2/10  Assessment     running, working files in .work/runs/juice-shop/standard/…/assessment
   … Ausgabe des Analyzers …
   ✓  2/10  Assessment     exit 0 after 40m 12s
   ✓  3/10  Check results  complete · 9 deliverables · bbcf26970885 (master)
@@ -83,7 +83,7 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
 
   ✓  6/10  Source         .work/sources/juice-shop/bbcf26970885… @ bbcf26970885
   ✓  7/10  Setup          marker /juice-shop/verifier-marker.txt
-  ▸  8/10  Verification   running in its container, working files in .work/verify/main/juice-shop/…
+  ▸  8/10  Verification   running in its container, working files in .work/runs/juice-shop/standard/…/verification
   … Ausgabe des Verifiers …
 ```
 
@@ -92,10 +92,10 @@ Am Ende fasst eine Tabelle alle Scans mit Ergebnis, Befunden, Kosten und Dauer z
 ## Ablauf je Scan
 
 1. `.work/analyzer/<branch>` ist ein Klon des lokalen Checkouts. Vor jedem Suite-Lauf holt das Skript den Stand des lokalen Branches `dev` (Default) bzw. `main`. Uncommittete Änderungen im Checkout gehen nicht ein, und von GitHub wird nichts nachgeladen; dafür im Checkout selbst `git pull` ausführen. Weil der Klon getrennt ist, kann man im Checkout weiterarbeiten, während die Suite läuft.
-2. `assess --repo <url>` schreibt in ein neues Verzeichnis `.work/runs/<branch>/<ziel>/<tiefe>/<zeitstempel>`. Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen. `.work` ist ein eigenes Git-Repo, damit die `.gitignore`-Einträge, die der Analyzer für jedes Output-Verzeichnis anlegt, dort landen und nicht in diesem Repo.
+2. `assess --repo <url>` schreibt nach `assessment/` in einem neuen Laufverzeichnis `.work/runs/<ziel>/<tiefe>/<zeitstempel>/`, siehe [Ablage](#ablage). Ein neuer Lauf übernimmt so keine Modellantworten aus früheren Läufen. `.work` ist ein eigenes Git-Repo, damit die `.gitignore`-Einträge, die der Analyzer für jedes Output-Verzeichnis anlegt, dort landen und nicht in diesem Repo.
 3. Meldet `appsec-analyzer results` das Assessment als vollständig, ersetzt das Skript in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie. Die Commit-Nachricht enthält Befunde, Urteil und Kosten aus der Abschlusszusammenfassung sowie die Commits von Analyzer und Ziel.
 
-Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`, und `--resume` setzt im letzten Verzeichnis fort. Der Analyzer klont dabei neu; hat sich der Default-Branch inzwischen geändert, beginnt er von vorn und wiederholt alle Modellschritte.
+Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) werden nicht committet. Ihr Arbeitsverzeichnis bleibt in `.work`, und `--resume` setzt den letzten Lauf fort, den derselbe Analyzer-Branch begonnen hat. Der Analyzer klont dabei neu; hat sich der Default-Branch inzwischen geändert, beginnt er von vorn und wiederholt alle Modellschritte.
 
 ## Ablage
 
@@ -113,6 +113,17 @@ results/juice-shop/
 
 Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Ob ein Lauf mit `dev` oder `main` entstand, steht in `run-*.json` und im Betreff des Commits. Beide Varianten schreiben in dieselben Dateien, der jeweils letzte Lauf liegt also im Arbeitsverzeichnis, frühere stehen in der Git-Historie. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
 
+Dort bekommt jeder Lauf ein eigenes Verzeichnis, in dem Assessment und Verifikation nebeneinander liegen:
+
+```
+.work/runs/juice-shop/standard/20261206-125000/
+  analyzer-branch    Branch des Analyzers, nach dem --resume den Lauf auswählt
+  assessment/        Ausgabe des Analyzers
+  verification/      Ausgabe des Verifiers mit scope.yaml, evidence/ und agent-log.jsonl
+```
+
+`--verify-only` legt einen eigenen Lauf an, der nur `verification/` enthält, ebenso eine Verifikation nach `--resume`, wenn der Lauf schon eine hat. Die Klone von Analyzer und Verifier (`.work/analyzer/<branch>`, `.work/verifier/<branch>`) und der Quellcode für den Verifier (`.work/sources/<ziel>/<commit>`) gehören zu keinem Lauf und liegen direkt unter `.work/`.
+
 Ein Juice-Shop-Lauf legt etwa 3 bis 4 MB ab. Vergleiche:
 
 ```sh
@@ -123,7 +134,7 @@ git diff --no-index results/juice-shop/appsec-assessment-juice-shop-quick.md res
 
 ## Im Container
 
-`--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur die Laufverzeichnisse des jeweiligen Scans, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
+`--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur das Verzeichnis seines Laufs, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
 
 Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` durch, wenn eine der Variablen gesetzt ist. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
 
@@ -172,11 +183,11 @@ Ablauf je Ziel:
 1. Den gescannten Commit liest die Suite aus `meta.git` des Assessments und holt den Quellcode dieses Commits nach `.work/sources/<ziel>/<commit>`. Der Verifier bekommt ihn schreibgeschützt mit `--source`.
 2. Läuft die App nicht schon seit dem Assessment, startet `docker compose up --wait` `apps/<ziel>/compose.yaml` unter dem Projektnamen `appsec-suite-<ziel>`. `apps/probe.py` wartet im Netzwerk der App, bis der Pfad `ready` antwortet, und schickt die Anfragen aus `setup`, bei DVWA etwa das Anlegen der Datenbank.
 3. Ist `marker` gesetzt, legt die Suite per `docker cp` eine Datei mit Zufallstoken an diesen Pfad im App-Container. Damit kann der Verifier Path-Traversal nachweisen.
-4. Den Scope schreibt die Suite für jeden Lauf neu nach `.work/verify/…/scope.yaml`, nur für den Besitzer lesbar: `base_url` der App, ein Zeitfenster von 12 Stunden, `environment: local` und gegebenenfalls die Marker-Datei.
+4. Den Scope schreibt die Suite für jeden Lauf neu nach `verification/scope.yaml` im Laufverzeichnis, nur für den Besitzer lesbar: `base_url` der App, ein Zeitfenster von 12 Stunden, `environment: local` und gegebenenfalls die Marker-Datei.
 5. Der Verifier-Container läuft mit `--network container:<app>` im Netzwerk-Namespace der App, ohne Capabilities und mit `no-new-privileges`. Er erreicht die App über `127.0.0.1:<port>`, und die App erreicht seinen Callback-Listener für SSRF-Beweise, der nur auf Loopback lauscht.
 6. Nach der Verifikation entfernt `docker compose down --volumes` die App, ebenso nach einem Fehler, nach Ctrl-C oder wenn das Assessment scheitert.
 
-Endet der Verifier mit Exit-Code 0 (alle ausgewählten Befunde getestet) oder 3 (ein Limit hat den Lauf beendet), veröffentlicht und committet die Suite die Verifikation, bei `--verify` als zweiten Commit nach dem Assessment. Bei 3 weist die Ausgabe darauf hin, dass nicht alle Befunde getestet wurden. Bei jedem anderen Exit-Code wird nichts veröffentlicht, die Dateien bleiben in `.work/verify/`.
+Endet der Verifier mit Exit-Code 0 (alle ausgewählten Befunde getestet) oder 3 (ein Limit hat den Lauf beendet), veröffentlicht und committet die Suite die Verifikation, bei `--verify` als zweiten Commit nach dem Assessment. Bei 3 weist die Ausgabe darauf hin, dass nicht alle Befunde getestet wurden. Bei jedem anderen Exit-Code wird nichts veröffentlicht, die Dateien bleiben in `verification/` des Laufs.
 
 Schreibanfragen: Mit `[verifier] intrusive = true`, so in `suite.toml` voreingestellt, bekommt `verify` die Option `--allow-intrusive`. Dann darf der Verifier für Befunde, die sich nur mit einer Schreibanfrage zeigen lassen, etwa Stored XSS, markierte POST-, PUT- und PATCH-Anfragen schicken, nie DELETE. Was er dabei anlegt, verschwindet mit dem App-Container nach dem Lauf. Eine App schaltet das mit `intrusive = false` in `[targets.<ziel>.app]` ab; fehlt der Eintrag oder steht dort etwas anderes als `true`, bleibt es aus. `-check` führt diese Befunde trotzdem unter „Not testable“, weil `appsec-verifier preflight` die Option nicht kennt.
 
@@ -193,7 +204,7 @@ console-verification-juice-shop-standard.log                 Konsolenausgabe in 
 run-verification-juice-shop-standard.json                    Verifier-Commit, App-Image, Konten, Befehl, Zeiten
 ```
 
-`evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `.work/verify/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
+`evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
 
 Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann, deshalb lassen sich XSS-Befunde so nicht bestätigen. Der GitHub-Workflow verifiziert noch nicht.
 
