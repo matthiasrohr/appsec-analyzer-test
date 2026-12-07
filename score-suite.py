@@ -43,9 +43,27 @@ def paint(text: str, *codes: str) -> str:
     return f"\x1b[{';'.join(codes)}m{text}\x1b[0m" if COLOR and codes else text
 
 
+# The tool's rating labels; a score is colored by the rating it carries.
+RATING_COLORS = {"Very good": GREEN, "Good": GREEN, "OK": YELLOW, "Needs improvement": YELLOW,
+                 "Bad": RED, "Very bad": RED}
+SCOPE_REASONS = {"excluded or unsupported", "test or example"}
+
+
+def rated(text: str, rating: str | None, width: int = 0) -> str:
+    """Text right-aligned to width, in the color of the rating; dim without one."""
+    padded = text.rjust(width)
+    return paint(padded, RATING_COLORS[rating]) if rating in RATING_COLORS else paint(padded, DIM)
+
+
 def rule(title: str) -> None:
     print(f"\n{paint('━━', CYAN)} {paint(title, BOLD)} {paint('━' * max(94 - len(title), 3), CYAN)}",
           flush=True)
+
+
+def fail(message: str):
+    """Stop on a usage or configuration error: status 2, unlike missed expectations (1)."""
+    print(message, file=sys.stderr)
+    sys.exit(2)
 
 
 def git(*args: str, cwd: Path = ROOT) -> str:
@@ -63,7 +81,7 @@ def load() -> tuple[dict, dict]:
         config = tomllib.load(fh)
     unknown = sorted(set(config.get("targets", {})) - set(targets))
     if unknown:
-        sys.exit(f"score.toml: not in suite.toml: {', '.join(unknown)}")
+        fail(f"score.toml: not in suite.toml: {', '.join(unknown)}")
     return targets, config
 
 
@@ -72,7 +90,7 @@ def select(targets: dict, patterns: list[str]) -> list[str]:
         return list(targets)
     unmatched = [p for p in patterns if not fnmatch.filter(targets, p)]
     if unmatched:
-        sys.exit(f"no target matches {', '.join(unmatched)}")
+        fail(f"no target matches {', '.join(unmatched)}")
     return [n for n in targets if any(fnmatch.fnmatchcase(n, p) for p in patterns)]
 
 
@@ -165,7 +183,12 @@ def digest(result: dict, name: str, target: dict, commit: str, version: str) -> 
         "tool": version,
         "verdict": result.get("verdict"),
         "overall": {"score": overall_score(result),
-                    "rating": result.get("overall", {}).get("rating")},
+                    "rating": result.get("overall", {}).get("rating"),
+                    "partial": bool(result.get("overall", {}).get("partial")),
+                    "reason": result.get("overall", {}).get("reason")},
+        "files_checked": result.get("coverage", {}).get("files_checked"),
+        "unread": sum(1 for row in result.get("exclusions", [])
+                      if row.get("reason") not in SCOPE_REASONS),
         "areas": {s["id"]: {"score": s.get("score"), "rating": s.get("rating"),
                             "applicable": s.get("applicable"), "reason": s.get("reason")}
                   for s in result.get("subscores", [])},
@@ -255,13 +278,38 @@ def cell(value) -> str:
     return "–" if value is None else str(value)
 
 
+def area_cell(s: dict | None, width: int = 7) -> str:
+    """An area's score in its rating color; n/a where it does not apply."""
+    if s and s.get("applicable") is False and s.get("score") is None:
+        return paint("n/a".rjust(width), DIM)
+    return rated(cell(s and s.get("score")), s and s.get("rating"), width)
+
+
+def status(d: dict, width: int = 72) -> str:
+    """What decides the score: rating, deciding area and finding, and how sure it is."""
+    o = d["overall"]
+    if o["score"] is None:
+        return paint("Not assessed", DIM)
+    notes = []
+    if o.get("partial"):
+        notes.append("indicative")
+    if d.get("unread"):
+        notes.append(f"{d['unread']} file{'s' if d['unread'] != 1 else ''} unread")
+    reason = (o.get("reason") or "").split(" (")[0].rstrip(".")
+    text = f"{o['rating']} · {reason}"
+    if len(text) > width:
+        text = text[:width - 1] + "…"
+    tail = paint(f" ({', '.join(notes)})", DIM) if notes else ""
+    return rated(text, o["rating"]) + tail
+
+
 # --- publish -----------------------------------------------------------------
 
 def publish(names: list[str]) -> int:
     """The latest run's results for the selected targets to results/score, in one commit."""
     runs = sorted((WORK / "runs").glob("*/summary.json"))
     if not runs:
-        sys.exit("no run to publish under .work/score/runs")
+        fail("no run to publish under .work/score/runs")
     run = runs[-1].parent
     summary = json.loads(runs[-1].read_text())
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -272,7 +320,7 @@ def publish(names: list[str]) -> int:
             shutil.copyfile(digest_file, RESULTS / f"{name}.json")
             written.append(RESULTS / f"{name}.json")
     if not written:
-        sys.exit(f"the run {run.name} has none of the selected targets")
+        fail(f"the run {run.name} has none of the selected targets")
     git("add", "--", *map(str, written), cwd=ROOT)
     if not git("diff", "--cached", "--name-only", "--", *map(str, written), cwd=ROOT):
         print("results/score already has these results.")
@@ -310,8 +358,8 @@ def main() -> int:
     expectations = config.get("targets", {})
     unpinned = [n for n in names if not SHA.match(expectations.get(n, {}).get("commit", ""))]
     if unpinned:
-        sys.exit(f"score.toml: no pinned commit for {', '.join(unpinned)}; run ./score-suite.py --pin "
-                 + " ".join(unpinned))
+        fail(f"score.toml: no pinned commit for {', '.join(unpinned)}; run ./score-suite.py --pin "
+             + " ".join(unpinned))
 
     checkout = tool_source(opts.tools_checkout or config["tool"]["checkout"])
     rule("Security score")
@@ -339,9 +387,9 @@ def main() -> int:
         rows.append({"name": name, "d": d, "problems": problems,
                      "changes": changes(d, name) if d else "", "seconds": seconds})
         mark = paint("✓", GREEN) if not problems else paint("✗", RED)
-        score = cell(d["overall"]["score"]) if d else "–"
-        print(f"  {mark} {name:<28} {score:>3}  {d['verdict'] if d else 'no result':<11}"
-              f" {paint(f'{seconds:.0f}s', DIM)}", flush=True)
+        score = rated(cell(d["overall"]["score"]), d["overall"]["rating"], 3) if d else "  –"
+        print(f"  {mark} {name:<28} {score}  {paint(f'{seconds:>3.0f}s', DIM)}  "
+              f"{status(d) if d else paint(problems[0], RED)}", flush=True)
 
     rule("Targets")
     header = f"  {'':2}{'Target':<28}{'Kind':<5}{'Score':>6}" + "".join(f"{a:>7}" for a in AREAS.values())
@@ -351,9 +399,9 @@ def main() -> int:
         kind = "vuln" if targets[r["name"]].get("vulnerable", True) else "ref"
         mark = paint("✓", GREEN) if not r["problems"] else paint("✗", RED)
         if d:
-            areas = "".join(f"{('n/a' if d['areas'].get(a, {}).get('applicable') is False and d['areas'][a]['score'] is None else cell(d['areas'].get(a, {}).get('score'))):>7}"
-                            for a in AREAS)
-            print(f"  {mark} {r['name']:<28}{kind:<5}{cell(d['overall']['score']):>6}{areas}   {r['changes']}")
+            areas = "".join(area_cell(d["areas"].get(a)) for a in AREAS)
+            total = rated(cell(d["overall"]["score"]), d["overall"]["rating"], 6)
+            print(f"  {mark} {r['name']:<28}{kind:<5}{total}{areas}   {r['changes']}")
         else:
             print(f"  {mark} {r['name']:<28}{kind:<5}{'–':>6}")
     failed = [r for r in rows if r["problems"]]
@@ -377,4 +425,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:  # a crash must not look like missed expectations (status 1)
+        import traceback
+        traceback.print_exc()
+        sys.exit(2)

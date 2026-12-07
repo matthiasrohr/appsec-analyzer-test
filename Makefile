@@ -123,8 +123,12 @@ compat:
 compat-all:
 	$(COMPAT_RUN) $(COMPAT_ALL)
 
+# score-suite.py exits 1 when targets miss their expectations, which its summary
+# already reports; only a failure of the suite itself (exit 2 or more) fails make.
+SCORE_OK = || [ $$? -le 1 ]
+
 score-all:
-	./score-suite.py --tools $(TOOLS) $(ARGS)
+	@./score-suite.py --tools $(TOOLS) $(ARGS) $(SCORE_OK)
 
 score-publish:
 	./score-suite.py --publish
@@ -133,7 +137,7 @@ score-pin:
 	./score-suite.py --pin $(PIN)
 
 %-score:
-	./score-suite.py --tools $(TOOLS) $(ARGS) $*
+	@./score-suite.py --tools $(TOOLS) $(ARGS) $* $(SCORE_OK)
 
 %-full-test:
 	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*

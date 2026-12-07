@@ -1,8 +1,8 @@
 # Security score on a GitHub runner: security-score from appsec-tools against each app at the
 # commit score.toml pins. One line per app; no model calls, no secrets. The run directory
 # stays as an artifact; with publish the results go to results/score in one commit.
-#   gh workflow run score-run.yml                        all apps (make score-all)
-#   gh workflow run score-run.yml -f app=juice-shop      one app (make juice-shop-score)
+#   gh workflow run score-run.yml                        all apps (./score-suite.py)
+#   gh workflow run score-run.yml -f app=juice-shop      one app (./score-suite.py juice-shop)
 #   gh workflow run score-run.yml -f tools=dev -f publish=true
 name: Security score
 
@@ -103,13 +103,12 @@ jobs:
           APP: ${{ inputs.app }}
           TOOLS: ${{ inputs.tools }}
         run: |
+          # The suite directly, not make: its exit status 1 for missed expectations fails the job.
           set -o pipefail
-          args="--tools-checkout .work/tools-checkout"
-          if [ "$APP" = all ]; then
-            make score-all TOOLS="$TOOLS" ARGS="$args"
-          else
-            make "$APP-score" TOOLS="$TOOLS" ARGS="$args"
-          fi | tee "$RUNNER_TEMP/score.log"
+          targets=()
+          if [ "$APP" != all ]; then targets=("$APP"); fi
+          ./score-suite.py --tools "$TOOLS" --tools-checkout .work/tools-checkout "${targets[@]}" \
+            | tee "$RUNNER_TEMP/score.log"
 
       # The table and the reasons on the run's summary page.
       - name: Summary
