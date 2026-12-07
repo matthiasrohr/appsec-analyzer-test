@@ -90,16 +90,19 @@ class Display(unittest.TestCase):
                              {"file": "a.test.js", "reason": "test or example"}]
         with mock.patch.object(score, "COLOR", False):
             self.assertEqual(score.headline(digest(res)), " 12/100 (Bad)".ljust(27))
-            self.assertEqual(score.status(digest(res)),
-                             "Data   SQL built from request data in a long sentence that is not cut"
-                             "  (indicative, 1 file unread)")
+            self.assertEqual(score.status(digest(res), width=40), [
+                "      Data & processing: SQL built from",
+                "        request data in a long sentence",
+                "        that is not cut",
+                "      indicative, 1 file unread",
+            ])
 
     def test_only_the_score_and_rating_carry_the_color(self):
         res = result(data=12)
         res["overall"]["reason"] = "Data & processing: SQL built from request data."
         with mock.patch.object(score, "COLOR", True):
             self.assertTrue(score.headline(digest(res)).startswith("\x1b[31m 12/100 (Bad)"))
-            self.assertNotIn("\x1b[31m", score.status(digest(res)))
+            self.assertNotIn("\x1b[31m", "".join(score.status(digest(res))))
 
 
 class Expectations(unittest.TestCase):
