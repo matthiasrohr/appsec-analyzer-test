@@ -156,6 +156,24 @@ Mit `--compact` steht oben ein knapper Kopf: was geprüft wird, Tiefe und Budget
 
 Am Ende bleibt die Summenzeile mit den Zählern, den Gesamtkosten und der Gesamtdauer stehen. Der Exit-Code ist 0, wenn alle Scans ihr Ziel erreicht haben, sonst 1. Ctrl-C erreicht auch den Analyzer, der seine fertigen Schritte behält und anhält. Die laufende Zeile endet dann mit `⏸ interrupted`, darunter stehen der Befehl zum Fortsetzen und die Summe der bisherigen Scans. Weitere Ziele starten nicht, der Exit-Code ist 130. Ohne Terminal, etwa in CI oder hinter `| tee`, gibt es keinen Spinner. Stattdessen kommt beim Start jeder App und bei jeder neuen Phase eine eigene Zeile mit `▸`, Kosten und Dauer, am Ende der App ihre Ergebniszeile.
 
+## Security Score
+
+`score-suite.py` lässt `security-score` aus [appsec-tools](https://github.com/appsec-foundry/appsec-tools) gegen dieselben Ziele aus `suite.toml` laufen. Das Tool arbeitet deterministisch, ohne Modellaufrufe; ein Lauf über alle Ziele dauert wenige Minuten und kostet nichts.
+
+```sh
+make score-all                       # alle Ziele
+make juice-shop-score                # ein Ziel
+make score-all TOOLS=dev             # ein anderer Branch von appsec-tools
+make score-publish                   # den letzten Lauf nach results/score und committen
+make score-pin                        # alle Ziele auf ihren neuesten Commit; PIN="dvwa" für eines
+```
+
+Anders als die Assessments scannt die Suite jedes Ziel bei dem Commit, den `score.toml` festlegt. Eine geänderte Zahl kommt dann vom Tool und nicht vom Zielrepo. `make score-pin` zieht die Commits nach. Das Tool läuft wie der Analyzer aus dem committeten Stand eines Branches des lokalen Checkouts (`[tool] checkout` in `score.toml`), nie aus ungespeicherten Änderungen.
+
+Ein Ziel besteht nur mit einem echten Score: eine Gesamtzahl und eine Zahl für jeden der sechs Bereiche, kein Not assessed und keine abgebrochene Verarbeitung (Verdict `incomplete`). Not applicable gilt nur für Bereiche, die `score.toml` beim Ziel unter `not_applicable` nennt, derzeit KI bei Apps ohne KI-SDK, Modellaufruf oder MCP-Server. Dazu kann `score.toml` je Ziel Spannen für die Gesamtzahl und einzelne Bereiche sowie Regel-IDs festlegen, die unter den Findings sein müssen. Über alle Ziele muss der Median der absichtlich verwundbaren Apps unter dem der Referenz-Apps liegen.
+
+Die Ausgabe zeigt eine Tabelle mit Gesamtzahl und Bereichen je Ziel und, sobald `results/score` einen Stand hat, die Änderungen dagegen: Zahlen vorher→nachher, neue (`+REGEL`) und weggefallene Regeln (`-REGEL`). Darunter steht für jedes Ziel ohne echten Score eine Zeile mit dem Grund. Der Exit-Code ist 0, wenn alle Ziele bestehen, sonst 1. Die volle JSON-Ausgabe des Tools liegt unter `.work/score/runs/<zeit>/`. `results/score/<ziel>.json` übernimmt davon nur Zahlen, Bewertungen und Fundstellen, ohne lokale Pfade.
+
 ## Ablauf je Scan
 
 1. `.work/analyzer/<branch>` ist ein Klon des lokalen Checkouts. Vor jedem Suite-Lauf holt das Skript den Stand des lokalen Branches `dev` (Default) bzw. `main`. Uncommittete Änderungen im Checkout gehen nicht ein, und von GitHub wird nichts nachgeladen; dafür im Checkout selbst `git pull` ausführen. Weil der Klon getrennt ist, kann man im Checkout weiterarbeiten, während die Suite läuft.
@@ -326,6 +344,16 @@ gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f depth=
 ```
 
 Eingaben sind `app` (`all` oder ein Ziel aus `suite.toml`), `pause_after` (Default `controls`), `depth` (Default `quick`) und `analyzer` (`dev` oder `main`). Den Analyzer holt er wie der andere Workflow von `appsec-foundry/appsec-analyzer`. Er committet und pusht nichts und hat deshalb nur Leserechte. Die Zeilen aus dem Block `Apps` stehen auf der Übersichtsseite des Laufs, die Laufverzeichnisse mit `console.log`, `analyzer-output.log` und `progress.jsonl` liegen als Artifact bereit. Der Job schlägt fehl, wenn eine App die Phase nicht erreicht. Im Log zeigen Zeilen mit `▸` den Start jeder App und jede neue Phase; die Übersichtsseite lässt sie weg und zeigt nur die Ergebnisse. Auch dieser Workflow braucht jedes neue Ziel in seiner Liste `options`; ein Test prüft das, ebenso die Phasen.
+
+Den [Security Score](#security-score) startet `.github/workflows/score-run.yml`:
+
+```sh
+gh workflow run score-run.yml                         # alle Apps, make score-all
+gh workflow run score-run.yml -f app=juice-shop       # eine App, make juice-shop-score
+gh workflow run score-run.yml -f tools=dev -f publish=true
+```
+
+Eingaben sind `app`, `tools` (Branch von `appsec-foundry/appsec-tools`, Default `main`) und `publish`. Der Job, der scannt, hat nur Leserechte und braucht keine Secrets. Tabelle und Gründe stehen auf der Übersichtsseite, die Laufverzeichnisse als Artifact `score-runs-<run-id>`. Mit `publish` übernimmt ein zweiter Job mit Schreibrecht die Ergebnisse aus diesem Artifact nach `results/score` und pusht den Commit, auch wenn Ziele durchgefallen sind. Neue Ziele müssen auch hier in die Liste `options`; ein Test prüft das.
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
 

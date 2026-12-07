@@ -1,0 +1,166 @@
+# Security score on a GitHub runner: security-score from appsec-tools against each app at the
+# commit score.toml pins. One line per app; no model calls, no secrets. The run directory
+# stays as an artifact; with publish the results go to results/score in one commit.
+#   gh workflow run score-run.yml                        all apps (make score-all)
+#   gh workflow run score-run.yml -f app=juice-shop      one app (make juice-shop-score)
+#   gh workflow run score-run.yml -f tools=dev -f publish=true
+name: Security score
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "all, or one app from suite.toml"
+        type: choice
+        default: all
+        options:
+          - all
+          - juice-shop
+          - dvwa
+          - webgoat
+          - vulnerableapp
+          - nodegoat
+          - crapi
+          - vampi
+          - dvga
+          - pygoat
+          - railsgoat
+          - govwa
+          - oopssec-store
+          - aspgoat
+          - dvla
+          - finbot
+          - dvmcp
+          - terragoat
+          - wrongsecrets
+          - androgoat
+          - insecure-spring-app
+          - insecure-large-spring-app
+          - insecure-python-app
+          - insecure-ai-app
+          - dvsa
+          - vulnerable-mcp-lab
+          - dvrestaurant
+          - kubernetes-goat
+          - dvwp
+          - spring-petclinic
+          - jhipster-sample-app
+          - eshop
+          - lobsters
+          - miniflux
+          - linkding
+          - umami
+          - saleor
+          - ory-kratos
+          - github-mcp-server
+          - online-boutique
+          - wagtail
+          - strapi
+          - ghost
+          - wordpress
+          - bookstack
+      tools:
+        description: "appsec-tools branch on GitHub"
+        type: string
+        default: main
+      publish:
+        description: "Commit the results to results/score"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One score run at a time, so result commits never race each other.
+concurrency:
+  group: score-run
+  cancel-in-progress: false
+
+jobs:
+  score:
+    name: Security score
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FORCE_COLOR: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out appsec-tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-tools
+          ref: ${{ inputs.tools }}
+          path: .work/tools-checkout
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Inputs reach the shell only as environment variables, never as expanded text.
+      - name: Run the security score
+        env:
+          APP: ${{ inputs.app }}
+          TOOLS: ${{ inputs.tools }}
+        run: |
+          set -o pipefail
+          args="--tools-checkout .work/tools-checkout"
+          if [ "$APP" = all ]; then
+            make score-all TOOLS="$TOOLS" ARGS="$args"
+          else
+            make "$APP-score" TOOLS="$TOOLS" ARGS="$args"
+          fi | tee "$RUNNER_TEMP/score.log"
+
+      # The table and the reasons on the run's summary page.
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/score.log" ] || exit 0
+          {
+            echo '```'
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/score.log" | sed -n '/━━ Targets/,$p'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Each app's full security-score JSON, its digest and the summary of the run.
+      - name: Keep the run directory
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: score-runs-${{ github.run_id }}
+          path: .work/score/runs
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # Only this job can push, and it runs no code from appsec-tools or the apps: it takes
+  # the digests the score job wrote and commits them.
+  publish:
+    name: Publish
+    needs: score
+    if: ${{ !cancelled() && inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write  # push the result commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the run directory
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: score-runs-${{ github.run_id }}
+          path: .work/score/runs
+
+      - name: Commit and push the results
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$APP" = all ]; then ./score-suite.py --publish; else ./score-suite.py --publish "$APP"; fi
+          if [ -z "$(git log --oneline "origin/$GITHUB_REF_NAME..HEAD")" ]; then
+            echo "No result commit to push."
+            exit 0
+          fi
+          git pull --rebase --quiet origin "$GITHUB_REF_NAME"
+          git push --quiet origin "HEAD:$GITHUB_REF_NAME"

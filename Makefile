@@ -62,6 +62,16 @@
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.
 #
+# Security score: security-score from appsec-tools against every target at the
+# commit score.toml pins; no model calls, no cost. A target passes with a real
+# score only: an overall number and one for every area, no Not assessed.
+#
+#   make score-all                     every target
+#   make juice-shop-score              one target
+#   make score-all TOOLS=some-branch   another appsec-tools branch
+#   make score-publish                 the latest run to results/score, committed
+#   make score-pin                     every target to its latest commit; PIN="dvwa" for one
+#
 # Compatibility run: the chosen targets up to the end of the phase controls,
 # one line each; details only for a scan that did not get there.
 #
@@ -98,7 +108,11 @@ COMPAT_ALL = \
 	wordpress bookstack
 COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) --budget $(COMPAT_BUDGET) $(ARGS)
 
-.PHONY: list compat compat-all
+# appsec-tools branch for the security score.
+TOOLS ?= main
+PIN ?=
+
+.PHONY: list compat compat-all score-all score-publish score-pin
 list:
 	./run-suite.py --list
 
@@ -108,6 +122,18 @@ compat:
 
 compat-all:
 	$(COMPAT_RUN) $(COMPAT_ALL)
+
+score-all:
+	./score-suite.py --tools $(TOOLS) $(ARGS)
+
+score-publish:
+	./score-suite.py --publish
+
+score-pin:
+	./score-suite.py --pin $(PIN)
+
+%-score:
+	./score-suite.py --tools $(TOOLS) $(ARGS) $*
 
 %-full-test:
 	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*

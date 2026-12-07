@@ -1,0 +1,380 @@
+#!/usr/bin/env python3.12
+"""Run security-score from appsec-tools against the targets of suite.toml and check the results.
+
+Each target is scanned at the commit score.toml pins for it, so a change in a result comes from
+the tool, not from the target. A target passes when security-score gives it a real score: the
+verdict scored, an overall number, and a number for every area. An area may be Not applicable
+only where score.toml says so for the target; Not assessed always fails. Optional expectations
+in score.toml (score ranges, rules that must be found) add to that. Over all targets, the
+intentionally vulnerable apps must score lower than the reference apps (median).
+
+Runs stay under .work/score/runs; --publish takes the latest one to results/score and commits
+it, and the next run shows its changes against that.
+"""
+
+import argparse
+import datetime as dt
+import fnmatch
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+WORK = ROOT / ".work" / "score"
+RESULTS = ROOT / "results" / "score"
+CONFIG = ROOT / "score.toml"
+AREAS = {"architecture": "Arch", "identity": "Ident", "data": "Data",
+         "dependencies": "Deps", "deployment": "Deploy", "ai": "AI"}
+SCAN_TIMEOUT = 900
+SHA = re.compile(r"^[0-9a-f]{40}$")
+
+COLOR = not os.environ.get("NO_COLOR") and (sys.stdout.isatty() or bool(os.environ.get("FORCE_COLOR")))
+RED, GREEN, YELLOW, CYAN, DIM, BOLD = "31", "32", "33", "36", "2", "1"
+
+
+def paint(text: str, *codes: str) -> str:
+    return f"\x1b[{';'.join(codes)}m{text}\x1b[0m" if COLOR and codes else text
+
+
+def rule(title: str) -> None:
+    print(f"\n{paint('━━', CYAN)} {paint(title, BOLD)} {paint('━' * max(94 - len(title), 3), CYAN)}",
+          flush=True)
+
+
+def git(*args: str, cwd: Path = ROOT) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.strip()
+
+
+# --- configuration -----------------------------------------------------------
+
+def load() -> tuple[dict, dict]:
+    """The targets of suite.toml and score.toml; every target needs a pinned commit."""
+    with open(ROOT / "suite.toml", "rb") as fh:
+        targets = tomllib.load(fh)["targets"]
+    with open(CONFIG, "rb") as fh:
+        config = tomllib.load(fh)
+    unknown = sorted(set(config.get("targets", {})) - set(targets))
+    if unknown:
+        sys.exit(f"score.toml: not in suite.toml: {', '.join(unknown)}")
+    return targets, config
+
+
+def select(targets: dict, patterns: list[str]) -> list[str]:
+    if not patterns:
+        return list(targets)
+    unmatched = [p for p in patterns if not fnmatch.filter(targets, p)]
+    if unmatched:
+        sys.exit(f"no target matches {', '.join(unmatched)}")
+    return [n for n in targets if any(fnmatch.fnmatchcase(n, p) for p in patterns)]
+
+
+def pin(names: list[str], targets: dict) -> int:
+    """Write the latest commit of each target's default branch into score.toml."""
+    text = CONFIG.read_text()
+    for name in names:
+        head = git("ls-remote", targets[name]["repo"], "HEAD").split()[0]
+        header = f"[targets.{name}]"
+        if header in text:
+            start = text.index(header)
+            end = text.find("\n[", start + len(header))
+            end = len(text) if end < 0 else end
+            section = re.sub(r'(?m)^commit = "[0-9a-f]*"$', f'commit = "{head}"', text[start:end])
+            if 'commit = "' not in section:
+                section = section.replace(header, f'{header}\ncommit = "{head}"', 1)
+            text = text[:start] + section + text[end:]
+        else:
+            text = text.rstrip("\n") + f'\n\n{header}\ncommit = "{head}"\n'
+        print(f"  {name:<28} {head[:12]}", flush=True)
+    CONFIG.write_text(text)
+    return 0
+
+
+# --- scanning ----------------------------------------------------------------
+
+def prepare_tool(checkout: Path, branch: str) -> tuple[Path, str]:
+    """A clone of the committed state of the appsec-tools branch, never its working tree."""
+    clone = WORK / "tools" / branch
+    if not (clone / ".git").exists():
+        clone.parent.mkdir(parents=True, exist_ok=True)
+        git("clone", "--quiet", "--no-checkout", str(checkout), str(clone))
+    git("remote", "set-url", "origin", str(checkout), cwd=clone)
+    git("fetch", "--quiet", "--prune", "origin", cwd=clone)
+    git("checkout", "--quiet", "--force", "-B", branch, f"origin/{branch}", cwd=clone)
+    git("clean", "-ffdxq", cwd=clone)
+    script = clone / "security-score" / "scripts" / "score.py"
+    version = subprocess.run([sys.executable, "-B", str(script), "--version"], text=True,
+                             check=True, stdout=subprocess.PIPE).stdout.strip()
+    return script, version
+
+
+def fetch_source(name: str, repo: str, commit: str) -> Path:
+    """The target at its pinned commit, shallow; fetched again only when the pin changes."""
+    src = WORK / "src" / name
+    if (src / ".git").exists() and git("rev-parse", "HEAD", cwd=src) == commit:
+        return src
+    shutil.rmtree(src, ignore_errors=True)
+    src.mkdir(parents=True)
+    git("init", "--quiet", cwd=src)
+    git("fetch", "--quiet", "--depth", "1", repo, commit, cwd=src)
+    git("checkout", "--quiet", "FETCH_HEAD", cwd=src)
+    return src
+
+
+def scan(script: Path, src: Path, out: Path) -> tuple[dict | None, int, str]:
+    """security-score --json on the source: its result, exit status and error text."""
+    try:
+        done = subprocess.run([sys.executable, "-B", str(script), str(src), "--json"], text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=SCAN_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None, -1, f"no result after {SCAN_TIMEOUT}s"
+    out.write_text(done.stdout)
+    try:
+        return json.loads(done.stdout), done.returncode, ""
+    except json.JSONDecodeError:
+        tail = (done.stderr.strip().splitlines() or ["no output"])[-1]
+        return None, done.returncode, f"exit {done.returncode}: {tail}"
+
+
+def overall_score(result: dict) -> int | None:
+    """The number security-score prints: the lowest area score, none when overall is Not assessed."""
+    values = [s["score"] for s in result.get("subscores", []) if s.get("score") is not None]
+    rated = result.get("overall", {}).get("rating") not in (None, "Not assessed")
+    return min(values) if values and rated else None
+
+
+def digest(result: dict, name: str, target: dict, commit: str, version: str) -> dict:
+    """What results/score keeps of a result: scores and finding locations, no local paths."""
+    return {
+        "target": name,
+        "repo": target["repo"],
+        "commit": commit,
+        "tool": version,
+        "verdict": result.get("verdict"),
+        "overall": {"score": overall_score(result),
+                    "rating": result.get("overall", {}).get("rating")},
+        "areas": {s["id"]: {"score": s.get("score"), "rating": s.get("rating"),
+                            "applicable": s.get("applicable"), "reason": s.get("reason")}
+                  for s in result.get("subscores", [])},
+        "source_errors": len(result.get("source_errors", [])),
+        "findings": sorted(({"rule": f.get("rule"), "severity": f.get("severity"),
+                             "file": f.get("file"), "line": f.get("line")}
+                            for f in result.get("findings", [])),
+                           key=lambda f: (f["rule"] or "", f["file"] or "", f["line"] or 0)),
+    }
+
+
+# --- checks ------------------------------------------------------------------
+
+def in_range(value, bounds: dict) -> bool:
+    return value is not None and bounds.get("min", 0) <= value <= bounds.get("max", 100)
+
+
+def check(d: dict, expect: dict) -> list[str]:
+    """Why the result is no real score or misses an expectation; empty when it passes."""
+    problems = []
+    if d["verdict"] == "incomplete":
+        errors = f", {d['source_errors']} unparsed files" if d["source_errors"] else ""
+        problems.append(f"processing incomplete{errors}")
+    if d["overall"]["score"] is None:
+        problems.append("overall Not assessed")
+    allowed = set(expect.get("not_applicable", []))
+    unassessed, unexpected = [], []
+    for area, s in d["areas"].items():
+        label = AREAS.get(area, area)
+        if s["score"] is not None:
+            if area in allowed:
+                problems.append(f"{label} expected Not applicable, got {s['score']}")
+        elif s["applicable"] is False:
+            if area not in allowed:
+                unexpected.append(label)
+        else:
+            unassessed.append(label)
+    if unassessed:
+        problems.append(f"Not assessed: {', '.join(unassessed)}")
+    if unexpected:
+        problems.append(f"Not applicable: {', '.join(unexpected)}")
+    if "overall" in expect and d["overall"]["score"] is not None \
+            and not in_range(d["overall"]["score"], expect["overall"]):
+        problems.append(f"overall {d['overall']['score']} outside {expect['overall']}")
+    for area, bounds in expect.get("areas", {}).items():
+        score = d["areas"].get(area, {}).get("score")
+        if score is not None and not in_range(score, bounds):
+            problems.append(f"{AREAS.get(area, area)} {score} outside {bounds}")
+    found = {f["rule"] for f in d["findings"]}
+    missing = [r for r in expect.get("rules", []) if r not in found]
+    if missing:
+        problems.append(f"rules not found: {', '.join(missing)}")
+    return problems
+
+
+def separation(rows: list[dict], targets: dict) -> tuple[bool | None, str]:
+    """Intentionally vulnerable apps must score lower than reference apps, by median."""
+    vuln = [r["d"]["overall"]["score"] for r in rows if r["d"] and r["d"]["overall"]["score"] is not None
+            and targets[r["name"]].get("vulnerable", True)]
+    ref = [r["d"]["overall"]["score"] for r in rows if r["d"] and r["d"]["overall"]["score"] is not None
+           and not targets[r["name"]].get("vulnerable", True)]
+    if not vuln or not ref:
+        return None, "not checked: needs scored vulnerable and reference apps"
+    mv, mr = statistics.median(vuln), statistics.median(ref)
+    above = sum(v >= mr for v in vuln)
+    text = (f"median vulnerable {mv:g} ({len(vuln)} apps) · reference {mr:g} ({len(ref)} apps) · "
+            f"{above} of {len(vuln)} vulnerable at or above the reference median")
+    return mv < mr, text
+
+
+def changes(d: dict, name: str) -> str:
+    """Score and finding changes against the published result."""
+    old_file = RESULTS / f"{name}.json"
+    if not old_file.is_file():
+        return "new"
+    old = json.loads(old_file.read_text())
+    parts = []
+    a, b = old["overall"]["score"], d["overall"]["score"]
+    if a != b:
+        parts.append(f"{a if a is not None else '–'}→{b if b is not None else '–'}")
+    for area, s in d["areas"].items():
+        before = old["areas"].get(area, {}).get("score")
+        if before != s["score"]:
+            parts.append(f"{AREAS.get(area, area)} {before if before is not None else '–'}"
+                         f"→{s['score'] if s['score'] is not None else '–'}")
+    rules_old = {f["rule"] for f in old["findings"]}
+    rules_new = {f["rule"] for f in d["findings"]}
+    parts += [f"+{r}" for r in sorted(rules_new - rules_old)]
+    parts += [f"-{r}" for r in sorted(rules_old - rules_new)]
+    return ", ".join(parts) or "same"
+
+
+def cell(value) -> str:
+    return "–" if value is None else str(value)
+
+
+# --- publish -----------------------------------------------------------------
+
+def publish(names: list[str]) -> int:
+    """The latest run's results for the selected targets to results/score, in one commit."""
+    runs = sorted((WORK / "runs").glob("*/summary.json"))
+    if not runs:
+        sys.exit("no run to publish under .work/score/runs")
+    run = runs[-1].parent
+    summary = json.loads(runs[-1].read_text())
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name in names:
+        digest_file = run / f"{name}.digest.json"
+        if digest_file.is_file():
+            shutil.copyfile(digest_file, RESULTS / f"{name}.json")
+            written.append(RESULTS / f"{name}.json")
+    if not written:
+        sys.exit(f"the run {run.name} has none of the selected targets")
+    git("add", "--", *map(str, written), cwd=ROOT)
+    if not git("diff", "--cached", "--name-only", "--", *map(str, written), cwd=ROOT):
+        print("results/score already has these results.")
+        return 0
+    message = (f"security-score {summary['tool']}: {summary['passed']} of {summary['scanned']} "
+               f"targets with a real score")
+    git("commit", "--quiet", "-m", message, "--", *map(str, written), cwd=ROOT)
+    print(f"Committed {len(written)} results: {message}")
+    return 0
+
+
+# --- main --------------------------------------------------------------------
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("targets", nargs="*", metavar="TARGET",
+                        help="targets or patterns from suite.toml; all when none")
+    parser.add_argument("--tools", default="main", metavar="BRANCH",
+                        help="appsec-tools branch whose committed state runs (default main)")
+    parser.add_argument("--tools-checkout", type=Path, metavar="PATH",
+                        help="appsec-tools checkout instead of the one in score.toml")
+    parser.add_argument("--pin", action="store_true",
+                        help="pin the latest commit of each selected target in score.toml; scans nothing")
+    parser.add_argument("--publish", action="store_true",
+                        help="commit the latest run's results to results/score; scans nothing")
+    opts = parser.parse_args()
+    targets, config = load()
+    names = select(targets, opts.targets)
+    if opts.pin:
+        return pin(names, targets)
+    if opts.publish:
+        return publish(names)
+    expectations = config.get("targets", {})
+    unpinned = [n for n in names if not SHA.match(expectations.get(n, {}).get("commit", ""))]
+    if unpinned:
+        sys.exit(f"score.toml: no pinned commit for {', '.join(unpinned)}; run ./score-suite.py --pin "
+                 + " ".join(unpinned))
+
+    checkout = (opts.tools_checkout or Path(config["tool"]["checkout"])).expanduser().resolve()
+    rule("Security score")
+    script, version = prepare_tool(checkout, opts.tools)
+    print(f"  {paint('Tool'.ljust(10), DIM)} {version} · appsec-tools {opts.tools}")
+    print(f"  {paint('Targets'.ljust(10), DIM)} {len(names)}, each at its commit in score.toml")
+    run = WORK / "runs" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    run.mkdir(parents=True)
+    print(f"  {paint('Results'.ljust(10), DIM)} {run.relative_to(ROOT)}/\n", flush=True)
+
+    rows = []
+    for name in names:
+        expect = expectations[name]
+        started = time.monotonic()
+        try:
+            src = fetch_source(name, targets[name]["repo"], expect["commit"])
+            result, code, error = scan(script, src, run / f"{name}.json")
+        except subprocess.CalledProcessError as exc:
+            result, code, error = None, None, f"fetch failed: {(exc.stderr or '').strip()[-200:]}"
+        seconds = time.monotonic() - started
+        d = digest(result, name, targets[name], expect["commit"], version) if result else None
+        if d:
+            (run / f"{name}.digest.json").write_text(json.dumps(d, indent=1) + "\n")
+        problems = check(d, expect) if d else [error]
+        rows.append({"name": name, "d": d, "problems": problems,
+                     "changes": changes(d, name) if d else "", "seconds": seconds})
+        mark = paint("✓", GREEN) if not problems else paint("✗", RED)
+        score = cell(d["overall"]["score"]) if d else "–"
+        print(f"  {mark} {name:<28} {score:>3}  {d['verdict'] if d else 'no result':<11}"
+              f" {paint(f'{seconds:.0f}s', DIM)}", flush=True)
+
+    rule("Targets")
+    header = f"  {'':2}{'Target':<28}{'Kind':<5}{'Score':>6}" + "".join(f"{a:>7}" for a in AREAS.values())
+    print(paint(header + "   Change", DIM))
+    for r in rows:
+        d = r["d"]
+        kind = "vuln" if targets[r["name"]].get("vulnerable", True) else "ref"
+        mark = paint("✓", GREEN) if not r["problems"] else paint("✗", RED)
+        if d:
+            areas = "".join(f"{('n/a' if d['areas'].get(a, {}).get('applicable') is False and d['areas'][a]['score'] is None else cell(d['areas'].get(a, {}).get('score'))):>7}"
+                            for a in AREAS)
+            print(f"  {mark} {r['name']:<28}{kind:<5}{cell(d['overall']['score']):>6}{areas}   {r['changes']}")
+        else:
+            print(f"  {mark} {r['name']:<28}{kind:<5}{'–':>6}")
+    failed = [r for r in rows if r["problems"]]
+    if failed:
+        rule("No real score or missed expectation")
+        for r in failed:
+            print(f"  {r['name']:<28}{' · '.join(r['problems'])}")
+    ok, text = separation(rows, targets)
+    rule("Vulnerable against reference apps")
+    print(f"  {paint('–', DIM) if ok is None else paint('✓', GREEN) if ok else paint('✗', RED)} {text}")
+
+    passed = len(rows) - len(failed)
+    summary = {"tool": version, "branch": opts.tools, "scanned": len(rows), "passed": passed,
+               "separation": {"ok": ok, "text": text},
+               "targets": {r["name"]: {"problems": r["problems"], "changes": r["changes"]} for r in rows}}
+    (run / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    rule("Summary")
+    print(f"  {passed} of {len(rows)} targets with a real score and their expectations met")
+    print(f"  Publish: ./score-suite.py --publish" + (f" {' '.join(opts.targets)}" if opts.targets else ""))
+    return 0 if not failed and ok is not False else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
