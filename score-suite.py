@@ -274,6 +274,22 @@ def changes(d: dict, name: str) -> str:
     return ", ".join(parts) or "same"
 
 
+def shown_change(change: str) -> str:
+    """The Change column holds only real differences: nothing for new or same."""
+    return "" if change in ("new", "same") else change
+
+
+def change_summary(rows: list[dict]) -> str:
+    """How the run compares with the published results, in one line."""
+    compared = [r for r in rows if r["changes"] and r["changes"] != "new"]
+    if not compared:
+        return "No published results to compare with yet"
+    changed = sum(r["changes"] != "same" for r in compared)
+    new = sum(r["changes"] == "new" for r in rows)
+    text = f"{changed} of {len(compared)} targets changed since the published results"
+    return text + (f", {new} not published yet" if new else "")
+
+
 def cell(value) -> str:
     return "–" if value is None else str(value)
 
@@ -415,8 +431,10 @@ def main() -> int:
         print(prefix + (status(d, room) if d else paint(problems[0], RED)), flush=True)
 
     rule("Targets")
+    # Without published results there is nothing to compare: no Change column at all.
+    compare = any(r["changes"] and r["changes"] != "new" for r in rows)
     header = f"  {'':2}{'Target':<28}{'Kind':<5}{'Score':>6}" + "".join(f"{a:>7}" for a in AREAS.values())
-    print(paint(header + "   Change", DIM))
+    print(paint(header + ("   Change" if compare else ""), DIM))
     for r in rows:
         d = r["d"]
         kind = "vuln" if targets[r["name"]].get("vulnerable", True) else "ref"
@@ -424,7 +442,8 @@ def main() -> int:
         if d:
             areas = "".join(area_cell(d["areas"].get(a)) for a in AREAS)
             total = rated(cell(d["overall"]["score"]), d["overall"]["rating"], 6)
-            print(f"  {mark} {r['name']:<28}{kind:<5}{total}{areas}   {r['changes']}")
+            change = f"   {shown_change(r['changes'])}" if compare else ""
+            print(f"  {mark} {r['name']:<28}{kind:<5}{total}{areas}{change}".rstrip())
         else:
             print(f"  {mark} {r['name']:<28}{kind:<5}{'–':>6}")
     failed = [r for r in rows if r["problems"]]
@@ -443,6 +462,7 @@ def main() -> int:
     (run / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     rule("Summary")
     print(f"  {passed} of {len(rows)} targets with a real score and their expectations met")
+    print(f"  {change_summary(rows)}")
     print(f"  Publish: ./score-suite.py --publish" + (f" {' '.join(opts.targets)}" if opts.targets else ""))
     return 0 if not failed and ok is not False else 1
 

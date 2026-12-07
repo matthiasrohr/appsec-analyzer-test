@@ -105,6 +105,19 @@ class Display(unittest.TestCase):
             self.assertNotIn("\x1b[31m", score.status(digest(res), 100))
 
 
+class ChangeColumn(unittest.TestCase):
+    def test_only_real_differences_are_shown(self):
+        self.assertEqual(score.shown_change("new"), "")
+        self.assertEqual(score.shown_change("same"), "")
+        self.assertEqual(score.shown_change("48→52, +JS-SQL"), "48→52, +JS-SQL")
+
+    def test_summary_counts_changes_against_the_published_results(self):
+        rows = [{"changes": c} for c in ("same", "48→52", "new", "")]
+        self.assertEqual(score.change_summary(rows),
+                         "1 of 2 targets changed since the published results, 1 not published yet")
+        self.assertIn("No published results", score.change_summary([{"changes": "new"}, {"changes": ""}]))
+
+
 class Expectations(unittest.TestCase):
     def test_ranges_of_overall_and_areas(self):
         d = digest(result(data=20))
