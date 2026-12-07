@@ -40,6 +40,8 @@ Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop,
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
+Wie lange ein Scan laufen darf, steht unter `[minutes]` je Tiefe (60, 180 und 360 Minuten); ein Ziel kann einzelne Tiefen mit `minutes = { standard = 300 }` überschreiben. Läuft ein Scan danach noch, bekommt der Analyzer einen Interrupt wie bei Strg-C und behält seine fertigen Schritte; endet er nicht binnen 90 Sekunden, beendet die Suite ihn hart, einen Container über `docker kill` mit seinem Namen. Der Scan zählt dann als `timed out` und hält den restlichen Lauf nicht auf. Endet der Analyzer durch ein Signal, nennt die Suite es beim Exit-Code, etwa `exit 139 · SIGSEGV, no stop message`: Das ist ein Absturz oder ein Abbruch von außen, keine Fehlermeldung des Analyzers.
+
 Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs` und `--sarif`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
 
 ## Konsolenausgabe

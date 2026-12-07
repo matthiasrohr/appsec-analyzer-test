@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -374,6 +375,8 @@ class RunDirs(unittest.TestCase):
         command = popen.call_args.args[0]
         volumes = [command[i + 1] for i, part in enumerate(command) if part == "--volume"]
         self.assertEqual(volumes, [f"{run}:{run}"])
+        # Named, so the watchdog can stop the container and not just the docker client.
+        self.assertRegex(command[command.index("--name") + 1], r"^appsec-suite-[0-9a-f]{8}$")
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
 
@@ -792,6 +795,17 @@ class PauseAfter(unittest.TestCase):
                 self.assertEqual((outcome.status, outcome.ok), ("failed", False))
                 self.assertEqual(outcome.detail, f"(exit {code})")
 
+    def test_a_crash_names_its_signal_and_that_the_analyzer_left_no_stop_message(self):
+        outcome, _ = self.run_with(139, "12:00:00  1/7 Reconnaissance\n")
+        self.assertEqual((outcome.status, outcome.detail), ("failed", "(exit 139 · SIGSEGV, no stop message)"))
+
+    def test_a_scan_past_its_minutes_is_stopped_and_shows_as_timed_out(self):
+        with mock.patch.object(suite, "watch", return_value=(130, True)) as watched:
+            outcome, _ = self.run_with(130, "12:00:00  1/7 Reconnaissance\n")
+        self.assertEqual((outcome.status, outcome.ok), ("timed out", False))
+        self.assertEqual(outcome.detail, "(still running after 60 minutes; stopped)")
+        self.assertEqual(watched.call_args.args[1], 60 * 60)  # [minutes] quick in suite.toml
+
     def test_the_phase_name_when_the_console_does_not_tell_it(self):
         outcome, _ = self.run_with(4, "")
         self.assertEqual((outcome.status, outcome.detail), ("paused", "after controls"))
@@ -834,6 +848,64 @@ class Budget(unittest.TestCase):
             suite.main()
 
 
+class ExitText(unittest.TestCase):
+    def test_an_end_by_signal_is_named_whichever_way_it_is_reported(self):
+        self.assertEqual(suite.exit_text(1), "exit 1")
+        self.assertEqual(suite.exit_text(128), "exit 128")
+        self.assertEqual(suite.exit_text(139), "exit 139 · SIGSEGV, no stop message")
+        self.assertEqual(suite.exit_text(137), "exit 137 · SIGKILL, no stop message")
+        self.assertEqual(suite.exit_text(-11), "exit -11 · SIGSEGV, no stop message")
+        self.assertEqual(suite.exit_text(255), "exit 255 · signal 127, no stop message")
+
+
+class ScanMinutes(unittest.TestCase):
+    def test_a_target_overrides_single_depths_of_suite_toml(self):
+        loaded = suite.load_suite()
+        self.assertEqual(suite.scan_minutes(loaded, "juice-shop", "standard"), loaded["minutes"]["standard"])
+        loaded["targets"]["juice-shop"]["minutes"] = {"standard": 5}
+        self.assertEqual(suite.scan_minutes(loaded, "juice-shop", "standard"), 5)
+        self.assertEqual(suite.scan_minutes(loaded, "juice-shop", "quick"), loaded["minutes"]["quick"])
+        del loaded["minutes"]
+        self.assertEqual(suite.scan_minutes(loaded, "dvwa", "thorough"), suite.SCAN_MINUTES["thorough"])
+
+
+class Watch(unittest.TestCase):
+    """The watchdog with real child processes: it interrupts a hanging scan and kills one that ignores it."""
+
+    def child(self, code):
+        return subprocess.Popen([sys.executable, "-c", code])
+
+    def test_a_scan_that_ends_in_time_keeps_its_code(self):
+        ticks = []
+        self.assertEqual(suite.watch(self.child("raise SystemExit(3)"), 30, tick=lambda: ticks.append(1)),
+                         (3, False))
+
+    def test_a_hanging_scan_gets_an_interrupt_and_ends_on_its_own(self):
+        code = ("import signal, sys, time\n"
+                "signal.signal(signal.SIGINT, lambda *a: sys.exit(130))\n"
+                "time.sleep(60)")
+        proc = self.child(code)
+        time.sleep(0.5)  # the handler is in place
+        started = time.monotonic()
+        self.assertEqual(suite.watch(proc, 0.2), (130, True))
+        self.assertLess(time.monotonic() - started, 10)
+
+    def test_a_scan_that_ignores_the_interrupt_is_killed_after_the_grace(self):
+        code = "import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\ntime.sleep(60)"
+        proc = self.child(code)
+        time.sleep(0.5)
+        with mock.patch.object(suite, "STOP_GRACE", 0.5):
+            self.assertEqual(suite.watch(proc, 0.2), (-9, True))
+
+    def test_a_container_is_signalled_through_docker_by_its_name(self):
+        proc = mock.Mock()
+        proc.wait.side_effect = [subprocess.TimeoutExpired("x", 1), 130]
+        with mock.patch.object(suite.subprocess, "run") as run:
+            self.assertEqual(suite.watch(proc, 0, "appsec-suite-1"), (130, True))
+        self.assertEqual(run.call_args.args[0], ["docker", "kill", "--signal", "INT", "appsec-suite-1"])
+        proc.send_signal.assert_not_called()
+
+
 class CompatAll(unittest.TestCase):
     def test_make_compat_all_names_every_target_of_suite_toml(self):
         done = subprocess.run(["make", "-n", "compat-all"], cwd=ROOT, text=True, check=True,
@@ -846,7 +918,6 @@ class KnownFailures(unittest.TestCase):
     def test_each_known_failure_in_suite_toml_names_what_to_match_and_why(self):
         targets = suite.load_suite()["targets"]
         known = {name: t["known_failure"] for name, t in targets.items() if "known_failure" in t}
-        self.assertTrue(known)
         for name, entry in known.items():
             with self.subTest(target=name):
                 self.assertEqual(set(entry), {"match", "why"})
@@ -854,7 +925,10 @@ class KnownFailures(unittest.TestCase):
 
     def test_compact_gets_the_known_failures_of_the_selected_targets(self):
         argv = ["run-suite.py", "--compact", "--pause-after", "controls", "juice-shop", "wagtail"]
+        loaded = suite.load_suite()
+        loaded["targets"]["wagtail"]["known_failure"] = {"match": "context limit", "why": "packet size"}
         with mock.patch.object(sys, "argv", argv), mock.patch.object(suite, "Suite") as runner, \
+                mock.patch.object(suite, "load_suite", return_value=loaded), \
                 mock.patch.object(suite, "run_compact", return_value=0) as run, \
                 contextlib.redirect_stdout(io.StringIO()):
             runner.return_value.rerun = "./run-suite.py"

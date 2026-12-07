@@ -28,6 +28,7 @@ import re
 import secrets
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -90,6 +91,12 @@ SPAN = re.compile(r"^(?:(\d+)h ?)?(?:(\d+)m)?(?:(\d+)s)?$")
 PAUSE_PHASES = ("reconnaissance", "architecture", "trust-boundaries", "controls",
                 "threat-analysis", "consolidation", "abuse-cases")
 PAUSED_EXIT = 4
+# Minutes a scan may run when suite.toml sets none for its depth. A scan that is still
+# running then is stopped: an analyzer can hang without a word, as strapi and ghost did
+# for 17 minutes until a crash in the compatibility run of December 2026.
+SCAN_MINUTES = {"quick": 60, "standard": 180, "thorough": 360}
+# Seconds a stopped scan gets to end after the interrupt, before it is killed.
+STOP_GRACE = 90
 PAUSED = re.compile(r"Assessment paused as requested after phase (\d+)/(\d+) (\S.*?)\s*$", re.M)
 # What a stopped run spent, from its stop message: "Used  USD 0.21 of 20.00 used at API prices".
 USED = re.compile(r"^\s+Used\s+USD ([0-9]+(?:\.[0-9]+)?) of ", re.M)
@@ -344,6 +351,24 @@ def budget(suite: dict, name: str, depth: str) -> float:
     if "budget_override" in suite:  # --budget
         return suite["budget_override"]
     return suite["targets"][name].get("budget", {}).get(depth, suite["budget"][depth])
+
+
+def scan_minutes(suite: dict, name: str, depth: str) -> float:
+    """Minutes the scan may run before it is stopped: the target's minutes, else [minutes] in suite.toml."""
+    default = suite.get("minutes", {}).get(depth, SCAN_MINUTES[depth])
+    return suite["targets"][name].get("minutes", {}).get(depth, default)
+
+
+def exit_text(code: int) -> str:
+    """The exit code, with the signal that ended the process: Docker and shells report it as
+    128 + its number, Popen as the negative number. Such an end is a crash or a kill, so the
+    analyzer wrote no stop message."""
+    number = -code if code < 0 else code - 128 if code > 128 else 0
+    try:
+        name = signal.Signals(number).name if number else ""
+    except ValueError:
+        name = f"signal {number}"
+    return f"exit {code}" + (f" · {name}, no stop message" if name else "")
 
 
 def cost_limit(suite: dict, name: str) -> float:
@@ -776,8 +801,9 @@ class Suite:
                                                  self.image, steps.elapsed()))))
 
     def command(self, args: list[str] | tuple[str, ...], mount: Path | None = None,
-                network: str | None = None) -> list[str]:
-        """The analyzer command, run from the clone or in its container image."""
+                network: str | None = None, container_name: str | None = None) -> list[str]:
+        """The analyzer command, run from the clone or in its container image; a named
+        container can be stopped from outside."""
         if not self.image:
             return [self.cfg["python"], "-m", "appsec_analyzer", *args]
         # The rights from the analyzer's docs/container.md. The container sees only
@@ -789,6 +815,8 @@ class Suite:
             run += ["--volume", f"{mount}:{mount}"]
         if network:
             run += ["--network", network]
+        if container_name:
+            run += ["--name", container_name]
         return [*run, self.image, *args]
 
     def analyzer(self, *args: str, capture: bool = False,
@@ -859,17 +887,16 @@ class Suite:
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / BRANCH_FILE).write_text(self.branch + "\n")
         started = now()
+        minutes = scan_minutes(self.suite, name, depth)
+        container = f"appsec-suite-{secrets.token_hex(4)}" if self.image else None
         with open(output, "w") if output else contextlib.nullcontext() as out:
-            proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None),
+            proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None,
+                                                 container_name=container),
                                     cwd=self.clone, env=self.env, stdout=out,
                                     stderr=subprocess.STDOUT if out else None)
             try:
-                while True:
-                    try:
-                        code = proc.wait(timeout=0.1 if tick else None)
-                        break
-                    except subprocess.TimeoutExpired:
-                        tick(run_dir / PROGRESS_FILE)
+                code, timed_out = watch(proc, minutes * 60, container,
+                                        (lambda: tick(run_dir / PROGRESS_FILE)) if tick else None)
             except KeyboardInterrupt:
                 proc.wait()  # the analyzer got the interrupt too and stops on its own
                 raise
@@ -877,9 +904,11 @@ class Suite:
         seconds = round((finished - started).total_seconds())
         if not output:
             say()
-        paused = code == PAUSED_EXIT and bool(pause_after)
-        steps.end(code == 0 or paused, f"exit {code} after {duration(seconds)}"
-                                       + (" · paused as --pause-after asked" if paused else ""))
+        paused = code == PAUSED_EXIT and bool(pause_after) and not timed_out
+        steps.end(code == 0 and not timed_out or paused,
+                  (f"stopped after {duration(seconds)}, its limit is {minutes:g} minutes" if timed_out
+                   else f"{exit_text(code)} after {duration(seconds)}")
+                  + (" · paused as --pause-after asked" if paused else ""))
         failed = Outcome(name, depth, "failed", seconds=seconds, run_dir=run_dir,
                          cost=spent_text(outdir / "console.log"),
                          notes=[("Files", shown(outdir)),
@@ -890,8 +919,12 @@ class Suite:
             failed.detail = f"after phase {stop[0]}/{stop[1]} {stop[2]}" if stop else f"after {pause_after}"
             failed.phases = analyzer_phases(outdir / "console.log")
             return failed
+        if timed_out:
+            failed.status = "timed out"
+            failed.detail = f"(still running after {minutes:g} minutes; stopped)"
+            return failed
         if code != 0:
-            failed.detail = f"(exit {code})"
+            failed.detail = f"({exit_text(code)})"
             return failed
 
         steps.begin("Check results")
@@ -941,6 +974,39 @@ class Suite:
                        cost=f"USD {cost.group(1)}" if cost else "", seconds=seconds, run_dir=run_dir,
                        summary=summary, phases=phases,
                        files=[("Report", shown(report)), ("Console", shown(outdir / "console.log"))])
+
+
+def watch(proc: subprocess.Popen, limit: float, container: str | None = None,
+          tick=None) -> tuple[int, bool]:
+    """Wait for the scan; (exit code, whether it ran past limit seconds and was stopped).
+
+    tick runs about ten times a second while the scan works. Past the limit the scan gets an
+    interrupt, as from Ctrl-C, so it ends on its own and keeps its finished steps; after
+    STOP_GRACE seconds it is killed. A container gets both through Docker by its name."""
+    deadline = time.monotonic() + limit
+    while True:
+        try:
+            return proc.wait(timeout=min(0.1 if tick else 5, max(deadline - time.monotonic(), 0.01))), False
+        except subprocess.TimeoutExpired:
+            if tick:
+                tick()
+            if time.monotonic() >= deadline:
+                break
+    signal_scan(proc, container, "INT")
+    try:
+        return proc.wait(timeout=STOP_GRACE), True
+    except subprocess.TimeoutExpired:
+        signal_scan(proc, container, "KILL")
+        return proc.wait(), True
+
+
+def signal_scan(proc: subprocess.Popen, container: str | None, name: str) -> None:
+    if container:
+        subprocess.run(["docker", "kill", "--signal", name, container],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if name == "KILL" or not container:
+        with contextlib.suppress(ProcessLookupError):
+            proc.send_signal(getattr(signal, "SIG" + name))
 
 
 class App:
@@ -1200,10 +1266,10 @@ class Verifier:
 
         # Exit 3: a limit ended the run; the report holds what was tested until then.
         ok = code in (0, 3) and (outdir / "verification.yaml").is_file()
-        steps.end(ok, f"exit {code} after {duration(seconds)}"
+        steps.end(ok, f"{exit_text(code)} after {duration(seconds)}"
                       + (" · limit reached" if code == 3 else ""))
         if not ok:
-            return Outcome(name, depth, "failed", f"(exit {code})", seconds=seconds,
+            return Outcome(name, depth, "failed", f"({exit_text(code)})", seconds=seconds,
                            kind="verification", notes=[*notes, ("Files", shown(outdir))])
 
         summary = verifier_summary(outdir / "console.log")
@@ -1338,7 +1404,7 @@ def print_summary(outcomes: list[Outcome]) -> None:
     table(("Target", "Depth", "Run", "Result", "Findings", "Cost", "Time"), rows)
     totals = []
     for status, colour in (("complete", GREEN), ("committed", GREEN), ("dry run", YELLOW),
-                           ("failed", RED), ("skipped", RED)):
+                           ("failed", RED), ("timed out", RED), ("skipped", RED)):
         count = sum(o.status == status for o in outcomes)
         if count:
             totals.append(paint(f"{count} {status}", colour))
@@ -1352,7 +1418,7 @@ def print_summary(outcomes: list[Outcome]) -> None:
         if o.cost:
             spent[o.kind] = spent.get(o.kind, 0) + float(USD.search(o.cost).group(1))
     # A run that failed after it started has spent money but reports no cost.
-    uncounted = any(o.status == "failed" and o.seconds and not o.cost for o in outcomes)
+    uncounted = any(o.status in ("failed", "timed out") and o.seconds and not o.cost for o in outcomes)
     if spent or uncounted:
         split = " + ".join(f"{kind} {usd:.2f}" for kind, usd in spent.items())
         field("Total cost", f"USD {sum(spent.values()):.2f}"
@@ -1602,6 +1668,7 @@ class Compact:
         for count, label, colour in (
                 (passed, "passed", GREEN),
                 (sum(o.status == "failed" or o.status == "skipped" for o in self.outcomes), "failed", RED),
+                (sum(o.status == "timed out" for o in self.outcomes), "timed out", RED),
                 (known := sum(o.status == KNOWN for o in self.outcomes),
                  "known failure" + "s" * (known != 1), YELLOW),
                 (sum(o.status == "interrupted" for o in self.outcomes), "interrupted", YELLOW),
@@ -2000,7 +2067,7 @@ def main() -> int:
                 report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir), steps)
             # Not after a failure; a verification skipped for want of an app does not count as one.
             complete = [o for o in outcomes[first:] if o.status == "complete"]
-            if opts.commit and complete and not any(o.status == "failed" for o in outcomes[first:]):
+            if opts.commit and complete and not any(o.status in ("failed", "timed out") for o in outcomes[first:]):
                 kind = "publish"
                 steps.begin("Publish")
                 sha, count = publish_run(complete[-1].run_dir, name, depth)
