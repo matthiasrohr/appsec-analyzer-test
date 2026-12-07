@@ -100,6 +100,11 @@ SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 # "| 🟥 **Verified** | [T-008](#t-008) · Title | 🔴 Critical | What the test showed |"
 VERIFIED_ROW = re.compile(r"^\| [^|]*\*\*Verified[^|]*\| \[([A-Z]+-\d+)\]\([^)]*\) · (.*?) \| (.*?) \|")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# --compact: a failed scan's details start at the analyzer's last stop headline.
+STOP_MARKS = ("✗ ", "⏸ ")
+STOP_LINES = 40
+# The status of a compact scan that failed as known_failure in suite.toml expects.
+KNOWN = "known failure"
 # Published verifier files, renamed with the slug; its annotated copies of the
 # assessment carry the slug already. Evidence and the agent log stay in .work.
 VERIFIER_FILES = {"verification.md": "verification-{slug}.md",
@@ -264,7 +269,7 @@ def findings_text(raw: str, compact: bool = False) -> str:
 class Outcome:
     name: str
     depth: str
-    status: str  # complete, committed, dry run, failed, skipped
+    status: str  # complete, committed, dry run, paused, failed, known failure, skipped, interrupted
     detail: str = ""
     findings: str = ""
     cost: str = ""
@@ -1555,9 +1560,12 @@ class Compact:
     shows above the list. Details only below a scan that did not get where it should. On no
     terminal only the finished lines and the totals."""
 
-    def __init__(self, scans: list[tuple[str, str]], about: dict[str, str] | None = None) -> None:
+    def __init__(self, scans: list[tuple[str, str]], about: dict[str, str] | None = None,
+                 known: dict[str, dict] | None = None) -> None:
         self.scans = scans
         self.about = about or {}
+        self.known = known or {}  # known_failure of a target in suite.toml: match, why
+        self.gone: list[str] = []  # targets with a known failure that passed
         self.begun = False  # the rule and the column names stay once the first scan starts
         self.prep: CompactSteps | None = None  # the running preparation step
         self.lock = threading.Lock()  # the preparation's spinner draws from its own thread
@@ -1594,6 +1602,8 @@ class Compact:
         for count, label, colour in (
                 (passed, "passed", GREEN),
                 (sum(o.status == "failed" or o.status == "skipped" for o in self.outcomes), "failed", RED),
+                (known := sum(o.status == KNOWN for o in self.outcomes),
+                 "known failure" + "s" * (known != 1), YELLOW),
                 (sum(o.status == "interrupted" for o in self.outcomes), "interrupted", YELLOW),
                 (len(self.scans) - len(self.outcomes), "not run" if final else "to go", "")):
             if count:
@@ -1688,9 +1698,13 @@ class Compact:
         else:
             phase = live_state(outcome.run_dir / PROGRESS_FILE)[0] if outcome.run_dir else ""
             text = paint(f"{outcome.status}{' in ' + phase if phase else ''} {outcome.detail}".rstrip(),
-                         YELLOW if outcome.status == "interrupted" else RED)
+                         YELLOW if outcome.status in ("interrupted", KNOWN) else RED)
             if outcome.status == "interrupted":
                 mark = paint("⏸", YELLOW, BOLD)
+            elif outcome.status == KNOWN:
+                mark = paint("!", YELLOW, BOLD)
+        if outcome.ok and outcome.name in self.known:
+            self.gone.append(outcome.name)
         self.clear()
         self.state = ("", "", "")
         self.outcomes.append(outcome)
@@ -1699,15 +1713,20 @@ class Compact:
             self.details(outcome, output)
 
     def details(self, outcome: Outcome, output: Path | None) -> None:
-        """The end of the analyzer's output, which holds its stop message, then where to look on.
-        Long lines wrap; nothing of the message is cut."""
+        """The analyzer's stop message, from its headline (✗ or ⏸) to the end of the output, then
+        where to look on; without a headline the last eight lines. Long lines wrap; a message is
+        cut only after STOP_LINES lines, and the line that says so names the output file."""
         indent = " " * 6
         try:
-            tail = [ANSI.sub("", line).rstrip() for line in
-                    output.read_text(encoding="utf-8", errors="replace").splitlines()] if output else []
+            lines = [ANSI.sub("", line).rstrip() for line in
+                     output.read_text(encoding="utf-8", errors="replace").splitlines()] if output else []
         except OSError:
-            tail = []
-        tail = [CONTROL.sub("", line) for line in tail if line.strip()][-8:]
+            lines = []
+        lines = [CONTROL.sub("", line) for line in lines if line.strip()]
+        heads = [i for i, line in enumerate(lines) if line.lstrip().startswith(STOP_MARKS)]
+        tail = lines[heads[-1]:] if heads else lines[-8:]
+        if len(tail) > STOP_LINES:
+            tail = [*tail[:STOP_LINES], f"… {len(tail) - STOP_LINES} more lines in Output"]
         for line in tail:
             lead = indent + " " * (len(line) - len(line.lstrip()))
             print(paint(textwrap.fill(line.strip(), max(width() - 2, 40), initial_indent=lead,
@@ -1722,6 +1741,10 @@ class Compact:
         self.clear()
         print()
         print(self.totals(final=True), flush=True)
+        if self.gone:
+            print(paint(f"  Passed despite a known failure: {', '.join(self.gone)}; remove its "
+                        "known_failure from suite.toml once the analyzer fix is confirmed", YELLOW),
+                  flush=True)
 
 
 def run_compact(scans: list[tuple[str, str]], runner: Suite, opts: argparse.Namespace,
@@ -1744,9 +1767,24 @@ def run_compact(scans: list[tuple[str, str]], runner: Suite, opts: argparse.Name
             return 130
         except subprocess.CalledProcessError as err:
             outcome = Outcome(name, depth, "failed", f"({shlex.join(err.cmd[:2])} exit {err.returncode})")
-        view.end(outcome, outcome.run_dir / OUTPUT_FILE if outcome.run_dir else None)
+        output = outcome.run_dir / OUTPUT_FILE if outcome.run_dir else None
+        known = view.known.get(name)
+        if known and outcome.status == "failed" and shows_known_failure(known, output):
+            outcome.status = KNOWN
+            outcome.notes.insert(0, ("Known", known["why"]))
+        view.end(outcome, output)
     view.finish()
-    return 0 if all(o.ok for o in view.outcomes) else 1
+    return 0 if all(o.ok or o.status == KNOWN for o in view.outcomes) else 1
+
+
+def shows_known_failure(known: dict, output: Path | None) -> bool:
+    """Whether the analyzer's output holds the message of a known failure; the analyzer wraps
+    long lines, so line breaks and runs of spaces do not count."""
+    try:
+        text = output.read_text(encoding="utf-8", errors="replace") if output else ""
+    except OSError:
+        return False
+    return " ".join(known["match"].split()) in " ".join(ANSI.sub("", text).split())
 
 
 def main() -> int:
@@ -1836,7 +1874,9 @@ def main() -> int:
     # Printed before anything starts: what the suite tests, and how.
     view = None
     if opts.compact:
-        view = Compact(scans, {name: suite["targets"][name]["about"] for name, _ in scans})
+        view = Compact(scans, {name: suite["targets"][name]["about"] for name, _ in scans},
+                       {name: suite["targets"][name]["known_failure"] for name, _ in scans
+                        if "known_failure" in suite["targets"][name]})
         compact_header(suite, scans, depths, opts)
         view.draw()
     else:

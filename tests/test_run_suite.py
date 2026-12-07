@@ -842,6 +842,27 @@ class CompatAll(unittest.TestCase):
         self.assertEqual(named, list(suite.load_suite()["targets"]))
 
 
+class KnownFailures(unittest.TestCase):
+    def test_each_known_failure_in_suite_toml_names_what_to_match_and_why(self):
+        targets = suite.load_suite()["targets"]
+        known = {name: t["known_failure"] for name, t in targets.items() if "known_failure" in t}
+        self.assertTrue(known)
+        for name, entry in known.items():
+            with self.subTest(target=name):
+                self.assertEqual(set(entry), {"match", "why"})
+                self.assertTrue(all(isinstance(v, str) and v.strip() for v in entry.values()))
+
+    def test_compact_gets_the_known_failures_of_the_selected_targets(self):
+        argv = ["run-suite.py", "--compact", "--pause-after", "controls", "juice-shop", "wagtail"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(suite, "Suite") as runner, \
+                mock.patch.object(suite, "run_compact", return_value=0) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            runner.return_value.rerun = "./run-suite.py"
+            suite.main()
+        view = run.call_args.args[3]
+        self.assertEqual(list(view.known), ["wagtail"])
+
+
 class CompatWorkflow(unittest.TestCase):
     def test_the_workflow_offers_every_target_of_suite_toml(self):
         text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
@@ -901,8 +922,88 @@ class CompactView(unittest.TestCase):
         out = self.lines([failed], output)
         self.assertRegex(out, r"✗ \[1/1\] webgoat  failed in 2/8 Architecture \(exit 1\)")
         self.assertIn("      ✗ Assessment failed\n        Reason   ValueError: x\n", out)
-        self.assertEqual(out.count("noise"), 6)  # the last eight lines only
+        self.assertNotIn("noise", out)  # from the stop headline on
         self.assertRegex(out, r"Continue\s+\./run-suite\.py --resume webgoat --depth quick")
+
+    def test_a_stop_message_of_many_lines_keeps_its_headline_and_reason(self):
+        output = self.run / suite.OUTPUT_FILE
+        stop = ["✗ Assessment stopped", "  Reason       Result rejected after 3 attempt(s)",
+                *[f"  Attempts     {n}: violation" for n in range(1, 13)],
+                "  Diagnostics  events.jsonl"]
+        output.write_text("12:00:00  1/7 Reconnaissance  start\n" + "\n".join(stop) + "\n")
+        out = self.lines([suite.Outcome("spring-petclinic", "quick", "failed", "(exit 1)", seconds=26)],
+                         output)
+        details = out.split("26s\n", 1)[1]
+        self.assertTrue(details.startswith("      ✗ Assessment stopped\n        Reason "))
+        self.assertIn("Attempts     12: violation", details)
+        self.assertIn("Diagnostics  events.jsonl", details)
+        self.assertNotIn("Reconnaissance  start", details)
+
+    def test_without_a_stop_headline_the_last_eight_lines(self):
+        output = self.run / suite.OUTPUT_FILE
+        output.write_text("".join(f"line {n}\n" for n in range(20)))
+        out = self.lines([suite.Outcome("dvwa", "quick", "failed", "(exit 2)", seconds=1)], output)
+        self.assertEqual(out.count("line "), 8)
+        self.assertIn("line 19", out)
+
+    def test_a_stop_message_beyond_its_limit_is_cut_and_says_where_the_rest_is(self):
+        output = self.run / suite.OUTPUT_FILE
+        extra = suite.STOP_LINES + 5
+        output.write_text("✗ Assessment stopped\n" + "".join(f"  row {n}\n" for n in range(extra)))
+        out = self.lines([suite.Outcome("dvwa", "quick", "failed", "(exit 1)", seconds=1)], output)
+        self.assertEqual(out.count("row "), suite.STOP_LINES - 1)
+        self.assertIn("… 6 more lines in Output", out)
+        self.assertRegex(out, r"Output\s+\S+")
+
+    def compact_run(self, outcomes, known):
+        """run_compact over outcomes, each failed one with its analyzer output."""
+        runner = mock.Mock(branch="dev", rerun="./run-suite.py --compact")
+        runner.run.side_effect = outcomes
+        view = suite.Compact([(o.name, o.depth) for o in outcomes], known=known)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(suite, "TTY", False):
+            code = suite.run_compact([(o.name, o.depth) for o in outcomes], runner,
+                                     types.SimpleNamespace(resume=False, pause_after="controls"), view)
+        return code, suite.ANSI.sub("", out.getvalue())
+
+    def failed(self, name, console):
+        run = self.run / name
+        run.mkdir()
+        (run / suite.OUTPUT_FILE).write_text(console)
+        return suite.Outcome(name, "quick", "failed", "(exit 1)", seconds=30, run_dir=run)
+
+    def test_a_known_failure_shows_why_and_does_not_fail_the_run(self):
+        known = {"wagtail": {"match": "Assessment packet exceeds its context limit",
+                             "why": "the packet lists every file"}}
+        # The analyzer wraps the message across lines.
+        wagtail = self.failed("wagtail", "\x1b[31m✗ Assessment stopped\x1b[0m\n  Reason   job-1: "
+                                         "Assessment packet exceeds\n           its context limit\n")
+        passed = suite.Outcome("juice-shop", "quick", "paused", "after phase 4/7 Controls", seconds=60)
+        code, out = self.compact_run([passed, wagtail], known)
+        self.assertEqual(code, 0)
+        self.assertEqual(wagtail.status, suite.KNOWN)
+        self.assertRegex(out, r"! \[2/2\] wagtail\s+known failure \(exit 1\)")
+        self.assertRegex(out, r"Known\s+the packet lists every file")
+        self.assertIn("✗ Assessment stopped", out)
+        self.assertRegex(out, r"1 passed · 1 known failure · ")
+        self.assertNotIn("Passed despite", out)
+
+    def test_another_failure_of_a_target_with_a_known_one_still_fails_the_run(self):
+        known = {"strapi": {"match": "Model input still contained a known or detected secret value",
+                            "why": "masking leaves part of an identifier"}}
+        strapi = self.failed("strapi", "✗ Assessment stopped\n  Reason   ValueError: x\n")
+        code, out = self.compact_run([strapi], known)
+        self.assertEqual((code, strapi.status), (1, "failed"))
+        self.assertRegex(out, r"✗ \[1/1\] strapi\s+failed \(exit 1\)")
+        self.assertNotIn("Known", out)
+
+    def test_a_target_that_passes_despite_a_known_failure_is_named_at_the_end(self):
+        known = {"saleor": {"match": "Assessment packet exceeds its context limit", "why": "x"}}
+        saleor = suite.Outcome("saleor", "quick", "paused", "after phase 4/7 Controls", seconds=60)
+        code, out = self.compact_run([saleor], known)
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"1 passed · .*\n  Passed despite a known failure: saleor; remove its "
+                              r"known_failure from suite.toml")
 
     def test_a_long_error_message_wraps_and_keeps_every_word(self):
         output = self.run / suite.OUTPUT_FILE
