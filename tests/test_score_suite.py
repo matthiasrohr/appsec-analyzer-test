@@ -84,14 +84,22 @@ class Display(unittest.TestCase):
 
     def test_status_names_the_deciding_area_and_how_sure_the_score_is(self):
         res = result(data=12)
-        res["overall"].update(reason="Data & processing: SQL built from request data (3 of 6 areas rated).",
-                              partial=True)
+        res["overall"].update(reason="Data & processing: SQL built from request data in a long "
+                                     "sentence that is not cut (3 of 6 areas rated).", partial=True)
         res["exclusions"] = [{"file": "a.js", "reason": "source file limit"},
                              {"file": "a.test.js", "reason": "test or example"}]
         with mock.patch.object(score, "COLOR", False):
+            self.assertEqual(score.headline(digest(res)), " 12/100 (Bad)".ljust(27))
             self.assertEqual(score.status(digest(res)),
-                             "Bad · Data & processing: SQL built from request data "
-                             "(indicative, 1 file unread)")
+                             "Data   SQL built from request data in a long sentence that is not cut"
+                             "  (indicative, 1 file unread)")
+
+    def test_only_the_score_and_rating_carry_the_color(self):
+        res = result(data=12)
+        res["overall"]["reason"] = "Data & processing: SQL built from request data."
+        with mock.patch.object(score, "COLOR", True):
+            self.assertTrue(score.headline(digest(res)).startswith("\x1b[31m 12/100 (Bad)"))
+            self.assertNotIn("\x1b[31m", score.status(digest(res)))
 
 
 class Expectations(unittest.TestCase):

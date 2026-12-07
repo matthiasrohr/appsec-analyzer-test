@@ -278,6 +278,10 @@ def cell(value) -> str:
     return "–" if value is None else str(value)
 
 
+AREA_TITLES = {"Architecture": "Arch", "Identity": "Ident", "Data": "Data",
+               "Dependencies": "Deps", "Deployment": "Deploy", "AI": "AI"}
+
+
 def area_cell(s: dict | None, width: int = 7) -> str:
     """An area's score in its rating color; n/a where it does not apply."""
     if s and s.get("applicable") is False and s.get("score") is None:
@@ -285,22 +289,29 @@ def area_cell(s: dict | None, width: int = 7) -> str:
     return rated(cell(s and s.get("score")), s and s.get("rating"), width)
 
 
-def status(d: dict, width: int = 72) -> str:
-    """What decides the score: rating, deciding area and finding, and how sure it is."""
+def headline(d: dict) -> str:
+    """The overall score as the CLI shows it, e.g. 12/100 (Very bad), in its rating color."""
     o = d["overall"]
     if o["score"] is None:
-        return paint("Not assessed", DIM)
+        return paint("Not assessed".ljust(27), DIM)
+    return rated(f"{o['score']:>3}/100 ({o['rating']})".ljust(27), o["rating"])
+
+
+def status(d: dict) -> str:
+    """Deciding area and finding in full, then how sure the number is; never colored by rating."""
+    o = d["overall"]
+    if o["score"] is None:
+        return ""
+    title, _, finding = (o.get("reason") or "").partition(": ")
+    area = AREA_TITLES.get(title.split(" ")[0], "") if finding else ""
+    finding = (finding or title).split(" (")[0].rstrip(".")
     notes = []
     if o.get("partial"):
         notes.append("indicative")
     if d.get("unread"):
         notes.append(f"{d['unread']} file{'s' if d['unread'] != 1 else ''} unread")
-    reason = (o.get("reason") or "").split(" (")[0].rstrip(".")
-    text = f"{o['rating']} · {reason}"
-    if len(text) > width:
-        text = text[:width - 1] + "…"
-    tail = paint(f" ({', '.join(notes)})", DIM) if notes else ""
-    return rated(text, o["rating"]) + tail
+    return (f"{paint(area.ljust(6), DIM)} {finding}"
+            + (paint(f"  ({', '.join(notes)})", DIM) if notes else ""))
 
 
 # --- publish -----------------------------------------------------------------
@@ -387,9 +398,10 @@ def main() -> int:
         rows.append({"name": name, "d": d, "problems": problems,
                      "changes": changes(d, name) if d else "", "seconds": seconds})
         mark = paint("✓", GREEN) if not problems else paint("✗", RED)
-        score = rated(cell(d["overall"]["score"]), d["overall"]["rating"], 3) if d else "  –"
-        print(f"  {mark} {name:<28} {score}  {paint(f'{seconds:>3.0f}s', DIM)}  "
-              f"{status(d) if d else paint(problems[0], RED)}", flush=True)
+        line = (f"{headline(d)} {paint(f'{seconds:>3.0f}s', DIM)}  {status(d)}" if d
+                else f"{paint('no result'.ljust(27), DIM)} {paint(f'{seconds:>3.0f}s', DIM)}  "
+                     f"{paint(problems[0], RED)}")
+        print(f"  {mark} {name:<26} {line}".rstrip(), flush=True)
 
     rule("Targets")
     header = f"  {'':2}{'Target':<28}{'Kind':<5}{'Score':>6}" + "".join(f"{a:>7}" for a in AREAS.values())
