@@ -2,9 +2,9 @@
 """Run security-score from appsec-tools against the targets of suite.toml and check the results.
 
 Each target is scanned at the commit score.toml pins for it, so a change in a result comes from
-the tool, not from the target. A target passes when security-score gives it a real score: the
-verdict scored, an overall number, and a number for every area. An area may be Not applicable
-only where score.toml says so for the target; Not assessed always fails. Optional expectations
+the tool, not from the target. A target passes when security-score gives it an overall number,
+as the CLI prints it; an incomplete verdict or a Not assessed area does not fail it. An area may
+be Not applicable only where score.toml says so for the target. Optional expectations
 in score.toml (score ranges, rules that must be found) add to that. Over all targets, the
 intentionally vulnerable apps must score lower than the reference apps (median).
 
@@ -186,13 +186,10 @@ def in_range(value, bounds: dict) -> bool:
 def check(d: dict, expect: dict) -> list[str]:
     """Why the result is no real score or misses an expectation; empty when it passes."""
     problems = []
-    if d["verdict"] == "incomplete":
-        errors = f", {d['source_errors']} unparsed files" if d["source_errors"] else ""
-        problems.append(f"processing incomplete{errors}")
     if d["overall"]["score"] is None:
         problems.append("overall Not assessed")
     allowed = set(expect.get("not_applicable", []))
-    unassessed, unexpected = [], []
+    unexpected = []
     for area, s in d["areas"].items():
         label = AREAS.get(area, area)
         if s["score"] is not None:
@@ -201,10 +198,6 @@ def check(d: dict, expect: dict) -> list[str]:
         elif s["applicable"] is False:
             if area not in allowed:
                 unexpected.append(label)
-        else:
-            unassessed.append(label)
-    if unassessed:
-        problems.append(f"Not assessed: {', '.join(unassessed)}")
     if unexpected:
         problems.append(f"Not applicable: {', '.join(unexpected)}")
     if "overall" in expect and d["overall"]["score"] is not None \

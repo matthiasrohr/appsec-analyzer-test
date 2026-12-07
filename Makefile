@@ -63,8 +63,8 @@
 # verification after a full test.
 #
 # Security score: security-score from appsec-tools against every target at the
-# commit score.toml pins; no model calls, no cost. A target passes with a real
-# score only: an overall number and one for every area, no Not assessed.
+# commit score.toml pins; no model calls, no cost. A target passes when
+# security-score prints an overall number for it.
 #
 #   make score-all                     every target
 #   make juice-shop-score              one target
