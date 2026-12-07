@@ -22,7 +22,6 @@ import shutil
 import statistics
 import subprocess
 import sys
-import textwrap
 import time
 import tomllib
 from pathlib import Path
@@ -298,23 +297,32 @@ def headline(d: dict) -> str:
     return rated(f"{o['score']:>3}/100 ({o['rating']})".ljust(27), o["rating"])
 
 
-def status(d: dict, width: int = 88) -> list[str]:
-    """Lines under a target: the deciding area and finding in full, wrapped and indented,
-    then how sure the number is, dim; never colored by rating."""
+def status(d: dict, width: int) -> str:
+    """Deciding area and finding, then how sure the number is, within width characters.
+
+    The finding is cut only where the terminal has no room; it is never colored by rating.
+    """
     o = d["overall"]
     if o["score"] is None:
-        return []
-    reason = (o.get("reason") or "").split(" (")[0].rstrip(".")
+        return ""
+    title, _, finding = (o.get("reason") or "").partition(": ")
+    area = AREA_TITLES.get(title.split(" ")[0], "") if finding else ""
+    finding = (finding or title).split(" (")[0].rstrip(".")
     notes = []
     if o.get("partial"):
         notes.append("indicative")
     if d.get("unread"):
-        notes.append(f"{d['unread']} file{'s' if d['unread'] != 1 else ''} unread")
-    indent = " " * 6
-    lines = textwrap.wrap(reason, width, initial_indent=indent, subsequent_indent=indent + "  ")
-    if notes:
-        lines.append(paint(indent + ", ".join(notes), DIM))
-    return lines
+        notes.append(f"{d['unread']} unread")
+    tail = f"  {' · '.join(notes)}" if notes else ""
+    room = max(width - 7 - len(tail), 20)
+    if len(finding) > room:
+        finding = finding[:room - 1] + "…"
+    return f"{paint(area.ljust(6), DIM)} {finding}{paint(tail, DIM)}"
+
+
+def terminal_width() -> int:
+    """Columns of the terminal; a wide default when the output goes to a file or log."""
+    return shutil.get_terminal_size((160, 24)).columns
 
 
 # --- publish -----------------------------------------------------------------
@@ -402,9 +410,9 @@ def main() -> int:
                      "changes": changes(d, name) if d else "", "seconds": seconds})
         mark = paint("✓", GREEN) if not problems else paint("✗", RED)
         head = headline(d) if d else paint("no result".ljust(27), DIM)
-        print(f"  {mark} {name:<26} {head} {paint(f'{seconds:>3.0f}s', DIM)}", flush=True)
-        for line in status(d) if d else [paint(f"      {problems[0]}", RED)]:
-            print(line, flush=True)
+        prefix = f"  {mark} {name:<26} {head} {paint(f'{seconds:>3.0f}s', DIM)}  "
+        room = terminal_width() - (4 + 26 + 1 + 27 + 1 + 4 + 2)
+        print(prefix + (status(d, room) if d else paint(problems[0], RED)), flush=True)
 
     rule("Targets")
     header = f"  {'':2}{'Target':<28}{'Kind':<5}{'Score':>6}" + "".join(f"{a:>7}" for a in AREAS.values())
