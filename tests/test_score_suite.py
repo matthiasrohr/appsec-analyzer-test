@@ -112,6 +112,17 @@ class Separation(unittest.TestCase):
         self.assertIsNone(ok)
 
 
+class ToolSource(unittest.TestCase):
+    def test_a_url_stays_and_a_local_path_becomes_absolute(self):
+        url = "https://github.com/appsec-foundry/appsec-tools.git"
+        self.assertEqual(score.tool_source(url), url)
+        self.assertTrue(Path(score.tool_source("relative/tools")).is_absolute())
+
+    def test_score_toml_takes_the_tool_from_github(self):
+        self.assertEqual(score.load()[1]["tool"]["checkout"],
+                         "https://github.com/appsec-foundry/appsec-tools.git")
+
+
 class Pin(unittest.TestCase):
     def test_pin_replaces_the_commit_and_adds_a_missing_target(self):
         with tempfile.TemporaryDirectory() as tmp:

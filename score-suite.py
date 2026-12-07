@@ -99,13 +99,19 @@ def pin(names: list[str], targets: dict) -> int:
 
 # --- scanning ----------------------------------------------------------------
 
-def prepare_tool(checkout: Path, branch: str) -> tuple[Path, str]:
+def tool_source(value: str | Path) -> str:
+    """A repository URL as it is; a local checkout as an absolute path."""
+    value = str(value)
+    return value if "://" in value else str(Path(value).expanduser().resolve())
+
+
+def prepare_tool(checkout: str, branch: str) -> tuple[Path, str]:
     """A clone of the committed state of the appsec-tools branch, never its working tree."""
     clone = WORK / "tools" / branch
     if not (clone / ".git").exists():
         clone.parent.mkdir(parents=True, exist_ok=True)
-        git("clone", "--quiet", "--no-checkout", str(checkout), str(clone))
-    git("remote", "set-url", "origin", str(checkout), cwd=clone)
+        git("clone", "--quiet", "--no-checkout", checkout, str(clone))
+    git("remote", "set-url", "origin", checkout, cwd=clone)
     git("fetch", "--quiet", "--prune", "origin", cwd=clone)
     git("checkout", "--quiet", "--force", "-B", branch, f"origin/{branch}", cwd=clone)
     git("clean", "-ffdxq", cwd=clone)
@@ -295,7 +301,8 @@ def main() -> int:
     parser.add_argument("--tools", default="main", metavar="BRANCH",
                         help="appsec-tools branch whose committed state runs (default main)")
     parser.add_argument("--tools-checkout", type=Path, metavar="PATH",
-                        help="appsec-tools checkout instead of the one in score.toml")
+                        help="local appsec-tools checkout or repository URL instead of the one in "
+                             "score.toml, e.g. for commits not pushed yet")
     parser.add_argument("--pin", action="store_true",
                         help="pin the latest commit of each selected target in score.toml; scans nothing")
     parser.add_argument("--publish", action="store_true",
@@ -313,10 +320,10 @@ def main() -> int:
         sys.exit(f"score.toml: no pinned commit for {', '.join(unpinned)}; run ./score-suite.py --pin "
                  + " ".join(unpinned))
 
-    checkout = (opts.tools_checkout or Path(config["tool"]["checkout"])).expanduser().resolve()
+    checkout = tool_source(opts.tools_checkout or config["tool"]["checkout"])
     rule("Security score")
     script, version = prepare_tool(checkout, opts.tools)
-    print(f"  {paint('Tool'.ljust(10), DIM)} {version} · appsec-tools {opts.tools}")
+    print(f"  {paint('Tool'.ljust(10), DIM)} {version} · {opts.tools} of {checkout}")
     print(f"  {paint('Targets'.ljust(10), DIM)} {len(names)}, each at its commit in score.toml")
     run = WORK / "runs" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     run.mkdir(parents=True)
