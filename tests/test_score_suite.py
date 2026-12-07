@@ -49,29 +49,49 @@ class RealScore(unittest.TestCase):
         self.assertEqual(digest(result(data=12))["overall"]["score"], 12)
         self.assertIsNone(digest(result(overall="Not assessed"))["overall"]["score"])
 
-    def test_incomplete_processing_fails_even_with_numbers(self):
-        self.assertEqual(score.check(digest(result(verdict="incomplete")), {}),
-                         ["processing incomplete"])
+    def test_incomplete_processing_with_an_overall_number_passes(self):
+        self.assertEqual(score.check(digest(result(verdict="incomplete")), {}), [])
 
     def test_limited_coverage_with_every_number_passes(self):
         self.assertEqual(score.check(digest(result(verdict="limited")), {}), [])
 
-    def test_not_assessed_areas_and_overall_fail(self):
+    def test_a_not_assessed_overall_fails_and_not_assessed_areas_do_not(self):
         problems = score.check(digest(result(overall="Not assessed", deployment=None, ai=None)), {})
-        self.assertEqual(problems, ["overall Not assessed", "Not assessed: Deploy, AI"])
+        self.assertEqual(problems, ["overall Not assessed"])
+        self.assertEqual(score.check(digest(result(deployment=None)), {}), [])
 
     def test_not_applicable_only_where_score_toml_allows_it(self):
         res = result(ai=area("ai", None, applicable=False))
         self.assertEqual(score.check(digest(res), {}), ["Not applicable: AI"])
         self.assertEqual(score.check(digest(res), {"not_applicable": ["ai"]}), [])
 
-    def test_not_assessed_stays_a_failure_where_not_applicable_is_allowed(self):
-        problems = score.check(digest(result(ai=None)), {"not_applicable": ["ai"]})
-        self.assertEqual(problems, ["Not assessed: AI"])
+    def test_not_assessed_passes_where_not_applicable_is_allowed(self):
+        # Unread or unsupported sources can leave an optional area open instead of absent.
+        self.assertEqual(score.check(digest(result(ai=None)), {"not_applicable": ["ai"]}), [])
 
     def test_a_score_where_not_applicable_was_expected_fails(self):
         problems = score.check(digest(result()), {"not_applicable": ["ai"]})
         self.assertEqual(problems, ["AI expected Not applicable, got 50"])
+
+
+class Display(unittest.TestCase):
+    def test_scores_are_colored_by_their_rating(self):
+        with mock.patch.object(score, "COLOR", True):
+            self.assertEqual(score.rated("12", "Very bad", 3), "\x1b[31m 12\x1b[0m")
+            self.assertEqual(score.rated("65", "OK", 3), "\x1b[33m 65\x1b[0m")
+            self.assertEqual(score.rated("90", "Good", 3), "\x1b[32m 90\x1b[0m")
+            self.assertEqual(score.rated("–", None, 3), "\x1b[2m  –\x1b[0m")
+
+    def test_status_names_the_deciding_area_and_how_sure_the_score_is(self):
+        res = result(data=12)
+        res["overall"].update(reason="Data & processing: SQL built from request data (3 of 6 areas rated).",
+                              partial=True)
+        res["exclusions"] = [{"file": "a.js", "reason": "source file limit"},
+                             {"file": "a.test.js", "reason": "test or example"}]
+        with mock.patch.object(score, "COLOR", False):
+            self.assertEqual(score.status(digest(res)),
+                             "Bad · Data & processing: SQL built from request data "
+                             "(indicative, 1 file unread)")
 
 
 class Expectations(unittest.TestCase):
@@ -190,8 +210,16 @@ class Coverage(unittest.TestCase):
         def dry(target):
             return subprocess.run(["make", "-n", target], cwd=ROOT, text=True, check=True,
                                   stdout=subprocess.PIPE).stdout.split()
-        self.assertEqual(dry("score-all"), ["./score-suite.py", "--tools", "main"])
-        self.assertEqual(dry("dvwa-score"), ["./score-suite.py", "--tools", "main", "dvwa"])
+        # Exit 1 (missed expectations, already in the summary) does not fail make.
+        ok = ["||", "[", "$?", "-le", "1", "]"]
+        self.assertEqual(dry("score-all"), ["./score-suite.py", "--tools", "main", *ok])
+        self.assertEqual(dry("dvwa-score"), ["./score-suite.py", "--tools", "main", "dvwa", *ok])
+
+    def test_make_passes_missed_expectations_and_fails_on_a_crash(self):
+        for code, fails in ((0, False), (1, False), (2, True)):
+            with self.subTest(code=code):
+                done = subprocess.run(["sh", "-c", f"(exit {code}) || [ $? -le 1 ]"])
+                self.assertEqual(done.returncode != 0, fails)
 
 
 if __name__ == "__main__":
