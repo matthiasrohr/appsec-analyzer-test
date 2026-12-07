@@ -34,6 +34,11 @@
 #   make insecure-large-spring-app-assess  Java, Spring Boot, 50 services
 #   make insecure-python-app-assess        Python, FastAPI, Django
 #   make insecure-ai-app-assess            Python, FastAPI, LangGraph agent
+#   make dvsa-assess                   OWASP DVSA: serverless on AWS
+#   make vulnerable-mcp-lab-assess     Vulnerable MCP Servers Lab
+#   make dvrestaurant-assess           Damn Vulnerable RESTaurant: FastAPI
+#   make kubernetes-goat-assess        Kubernetes Goat
+#   make dvwp-assess                   Damn Vulnerable WordPress
 #
 # Reference targets, not intentionally vulnerable:
 #
@@ -46,6 +51,13 @@
 #   make umami-assess                 Next.js, Prisma
 #   make saleor-assess                Python, Django, GraphQL API
 #   make ory-kratos-assess            Go, REST API, identity
+#   make github-mcp-server-assess     Go, MCP server
+#   make online-boutique-assess       gRPC microservices, Kubernetes
+#   make wagtail-assess               Python, Django CMS
+#   make strapi-assess                TypeScript, headless CMS
+#   make ghost-assess                 TypeScript, Node.js CMS
+#   make wordpress-assess             PHP, CMS
+#   make bookstack-assess             PHP, Laravel
 #
 # The summary at the end shows the total cost, split into assessment and
 # verification after a full test.
@@ -80,8 +92,10 @@ COMPAT_ALL = \
 	railsgoat govwa oopssec-store aspgoat dvla finbot dvmcp terragoat \
 	wrongsecrets androgoat \
 	insecure-spring-app insecure-large-spring-app insecure-python-app insecure-ai-app \
+	dvsa vulnerable-mcp-lab dvrestaurant kubernetes-goat dvwp \
 	spring-petclinic jhipster-sample-app eshop lobsters miniflux linkding umami \
-	saleor ory-kratos
+	saleor ory-kratos github-mcp-server online-boutique wagtail strapi ghost \
+	wordpress bookstack
 COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) --budget $(COMPAT_BUDGET) $(ARGS)
 
 .PHONY: list compat compat-all
