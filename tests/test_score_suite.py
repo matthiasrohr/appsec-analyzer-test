@@ -82,20 +82,43 @@ class Display(unittest.TestCase):
             self.assertEqual(score.rated("90", "Good", 3), "\x1b[32m 90\x1b[0m")
             self.assertEqual(score.rated("–", None, 3), "\x1b[2m  –\x1b[0m")
 
-    def test_status_names_the_deciding_area_and_how_sure_the_score_is(self):
+    def test_status_counts_the_deciding_area_by_severity_and_how_sure_the_score_is(self):
         res = result(data=12)
-        res["overall"].update(reason="Data & processing: SQL built from request data in a long "
-                                     "sentence that is not cut (3 of 6 areas rated).", partial=True)
+        res["subscores"][2]["breakdown"] = [
+            {"severity": "medium", "title": "Weak hash"},
+            {"severity": "high", "title": "SQL built from request data", "review": True},
+            {"severity": "high", "title": "SQL built from request data", "review": True}]
+        res["overall"].update(partial=True)
         res["exclusions"] = [{"file": "a.js", "reason": "source file limit"},
                              {"file": "a.test.js", "reason": "test or example"}]
         with mock.patch.object(score, "COLOR", False):
             self.assertEqual(score.headline(digest(res)), " 12/100 (Bad)".ljust(27))
             self.assertEqual(score.status(digest(res), 200),
-                             "Data   SQL built from request data in a long sentence that is not cut"
+                             "Data   2 high unconfirmed · 1 medium  e.g. SQL built from request data"
                              "  indicative · 1 unread")
-            # Only a terminal without room cuts the finding; the notes stay.
+            # Only a terminal without room cuts the text; the notes stay.
             self.assertEqual(score.status(digest(res), 60),
-                             "Data   SQL built from request data i…  indicative · 1 unread")
+                             "Data   2 high unconfirmed · 1 medium…  indicative · 1 unread")
+
+    def test_status_gives_an_example_only_for_a_high_or_critical_finding(self):
+        res = result(dependencies=12)
+        res["subscores"][3]["breakdown"] = [{"severity": "medium", "title": "Mutable action"}] * 7
+        with mock.patch.object(score, "COLOR", False):
+            self.assertEqual(score.status(digest(res), 200), "Deps   7 medium")
+
+    def test_the_example_is_the_most_severe_finding_confirmed_before_a_hint(self):
+        self.assertEqual(score.weakness_summary([
+            {"severity": "high", "title": "Hint", "review": True},
+            {"severity": "high", "title": "Confirmed", "review": False},
+            {"severity": "critical", "title": "Critical hint", "review": True}]),
+            ("1 critical unconfirmed · 1 high · 1 high unconfirmed", "Critical hint"))
+
+    def test_status_without_findings_shows_the_area_reason(self):
+        res = result(data=12)
+        res["subscores"][2]["reason"] = "Recognized controls found; the evidence is incomplete."
+        with mock.patch.object(score, "COLOR", False):
+            self.assertEqual(score.status(digest(res), 200),
+                             "Data   Recognized controls found; the evidence is incomplete")
 
     def test_only_the_score_and_rating_carry_the_color(self):
         res = result(data=12)

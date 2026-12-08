@@ -190,7 +190,10 @@ def digest(result: dict, name: str, target: dict, commit: str, version: str) -> 
         "unread": sum(1 for row in result.get("exclusions", [])
                       if row.get("reason") not in SCOPE_REASONS),
         "areas": {s["id"]: {"score": s.get("score"), "rating": s.get("rating"),
-                            "applicable": s.get("applicable"), "reason": s.get("reason")}
+                            "applicable": s.get("applicable"), "reason": s.get("reason"),
+                            "weaknesses": [{"severity": w.get("severity"), "title": w.get("title"),
+                                            "review": bool(w.get("review"))}
+                                           for w in s.get("breakdown", [])]}
                   for s in result.get("subscores", [])},
         "source_errors": len(result.get("source_errors", [])),
         "findings": sorted(({"rule": f.get("rule"), "severity": f.get("severity"),
@@ -294,8 +297,25 @@ def cell(value) -> str:
     return "–" if value is None else str(value)
 
 
-AREA_TITLES = {"Architecture": "Arch", "Identity": "Ident", "Data": "Data",
-               "Dependencies": "Deps", "Deployment": "Deploy", "AI": "AI"}
+SEVERITIES = ("critical", "high", "medium", "low")
+
+
+def weakness_summary(weaknesses: list[dict]) -> tuple[str, str]:
+    """Count per severity, unconfirmed review hints apart, and an example when one is high or worse.
+
+    e.g. ("2 high unconfirmed · 1 medium", "SQL execution receives a constructed expression").
+    """
+    counts = []
+    for severity in SEVERITIES:
+        for review in (False, True):
+            n = sum(1 for w in weaknesses if w["severity"] == severity and w["review"] == review)
+            if n:
+                counts.append(f"{n} {severity}" + (" unconfirmed" if review else ""))
+    serious = [w for w in weaknesses if w["severity"] in SEVERITIES[:2]]
+    # The most severe one, a confirmed one before a review hint.
+    example = min(serious, key=lambda w: (SEVERITIES.index(w["severity"]), w["review"]),
+                  default={}).get("title") or ""
+    return " · ".join(counts), example
 
 
 def area_cell(s: dict | None, width: int = 7) -> str:
@@ -314,16 +334,21 @@ def headline(d: dict) -> str:
 
 
 def status(d: dict, width: int) -> str:
-    """Deciding area and finding, then how sure the number is, within width characters.
+    """Deciding area, its findings by severity with an example when one is high or worse,
+    then how sure the number is, within width characters.
 
-    The finding is cut only where the terminal has no room; it is never colored by rating.
+    The text is cut only where the terminal has no room; it is never colored by rating.
     """
     o = d["overall"]
     if o["score"] is None:
         return ""
-    title, _, finding = (o.get("reason") or "").partition(": ")
-    area = AREA_TITLES.get(title.split(" ")[0], "") if finding else ""
-    finding = (finding or title).split(" (")[0].rstrip(".")
+    # The lowest rated area decides, the first one on a tie, as security-score picks it.
+    rated_areas = [(a, s) for a, s in d["areas"].items() if s.get("score") is not None]
+    area, s = min(rated_areas, key=lambda p: p[1]["score"])
+    counts, example = weakness_summary(s.get("weaknesses", []))
+    finding = (f"{counts}  e.g. {example}" if example else counts) \
+        or (s.get("reason") or "").split(" (")[0].rstrip(".")
+    area = AREAS.get(area, "")
     notes = []
     if o.get("partial"):
         notes.append("indicative")
