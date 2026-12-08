@@ -67,6 +67,7 @@
 # security-score prints an overall number for it.
 #
 #   make score-all                     every target
+#   make score-ref                     only the reference apps (vulnerable = false)
 #   make juice-shop-score              one target
 #   make score-all TOOLS=some-branch   another appsec-tools branch
 #   make score-publish                 the latest run to results/score, committed
@@ -112,7 +113,7 @@ COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) -
 TOOLS ?= main
 PIN ?=
 
-.PHONY: list compat compat-all score-all score-publish score-pin
+.PHONY: list compat compat-all score-all score-ref score-publish score-pin
 list:
 	./run-suite.py --list
 
@@ -129,6 +130,9 @@ SCORE_OK = || [ $$? -le 1 ]
 
 score-all:
 	@./score-suite.py --tools $(TOOLS) $(ARGS) $(SCORE_OK)
+
+score-ref:
+	@./score-suite.py --tools $(TOOLS) --kind ref $(ARGS) $(SCORE_OK)
 
 score-publish:
 	./score-suite.py --publish

@@ -386,9 +386,13 @@ def main() -> int:
                         help="pin the latest commit of each selected target in score.toml; scans nothing")
     parser.add_argument("--publish", action="store_true",
                         help="commit the latest run's results to results/score; scans nothing")
+    parser.add_argument("--kind", choices=("vuln", "ref"),
+                        help="only intentionally vulnerable (vuln) or reference (ref) apps")
     opts = parser.parse_args()
     targets, config = load()
     names = select(targets, opts.targets)
+    if opts.kind:
+        names = [n for n in names if targets[n].get("vulnerable", True) == (opts.kind == "vuln")]
     if opts.pin:
         return pin(names, targets)
     if opts.publish:
@@ -426,8 +430,9 @@ def main() -> int:
                      "changes": changes(d, name) if d else "", "seconds": seconds})
         mark = paint("✓", GREEN) if not problems else paint("✗", RED)
         head = headline(d) if d else paint("no result".ljust(27), DIM)
-        prefix = f"  {mark} {name:<26} {head} {paint(f'{seconds:>3.0f}s', DIM)}  "
-        room = terminal_width() - (4 + 26 + 1 + 27 + 1 + 4 + 2)
+        kind = "vuln" if targets[name].get("vulnerable", True) else "ref"
+        prefix = f"  {mark} {name:<26} {kind:<5}{head} {paint(f'{seconds:>3.0f}s', DIM)}  "
+        room = terminal_width() - (4 + 26 + 1 + 5 + 27 + 1 + 4 + 2)
         print(prefix + (status(d, room) if d else paint(problems[0], RED)), flush=True)
 
     rule("Targets")
