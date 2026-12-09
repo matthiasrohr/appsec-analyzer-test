@@ -627,6 +627,100 @@ class VerifyTheRunsAssessment(unittest.TestCase):
             self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "")
 
 
+class ReviewContext(unittest.TestCase):
+    """After a verification: appsec-verifier export and the review context of the analyzer's workflow runner."""
+
+    ASSESSMENT = "threats:\n- id: T-001\n  title: one\n- id: T-002\n  title: two\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.outdir = Path(tmp.name) / "verification"
+        self.outdir.mkdir()
+        self.assessment = Path(tmp.name) / "appsec-assessment-juice-shop-standard.yaml"
+        self.assessment.write_text(self.ASSESSMENT)
+        self.digest = suite.hashlib.sha256(self.ASSESSMENT.encode()).hexdigest()
+        self.verifier = suite.Verifier.__new__(suite.Verifier)
+        self.verifier.local, self.verifier.venv = False, None
+        self.verifier.user, self.verifier.image = "1000:1000", "appsec-verifier-suite:abc"
+
+    def export(self, rows, **meta):
+        document = {"meta": {"schema_version": 1, "source_assessment_sha256": self.digest,
+                             "target": {"base_url": "http://user@app:3000/path?q=1", "environment": "local",
+                                        "build_match": "match"}, **meta},
+                    "annotations": rows}
+        return json.dumps(document) if not isinstance(rows, str) else rows
+
+    def run_export(self, text, returncode=0):
+        def fake(command, **kwargs):
+            if text is not None:
+                (self.outdir / suite.EXPORT_FILE).write_text(text)
+            return subprocess.CompletedProcess(command, returncode, "", "export failed")
+
+        with mock.patch.object(suite.subprocess, "run", side_effect=fake) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            result = self.verifier.review_context(self.outdir, self.assessment)
+        return result, run.call_args.args[0]
+
+    def test_the_verdicts_become_review_context_of_the_assessment(self):
+        rows = [{"finding_id": "T-1", "verdict": "confirmed"},
+                {"finding_id": "T-002", "verdict": "not-reproducible", "retained": True}]
+        result, command = self.run_export(self.export(rows))
+        self.assertEqual(result, "")
+        evidence = json.loads((self.outdir / suite.EVIDENCE_FILE).read_text())
+        self.assertEqual(evidence["assessment_sha256"], self.digest)
+        # Only the origin of the tested URL, no user name, path or query.
+        self.assertEqual(evidence["target"], {"build_match": "match", "environment": "local",
+                                              "origin": "http://app:3000"})
+        self.assertEqual(evidence["annotations"], [
+            {"finding_id": "T-001", "verdict": "confirmed", "tested_build_match": "match", "retained": False},
+            # A retained verdict comes from an older run and does not take this run's build match.
+            {"finding_id": "T-002", "verdict": "not-reproducible", "tested_build_match": "unknown",
+             "retained": True}])
+        # Export contacts nothing: no network, the image's rights as for verify.
+        self.assertEqual(command[command.index("--network") + 1], "none")
+        self.assertIn("no-new-privileges", command)
+        self.assertEqual(command[-5:], ["export", "--verification", "verification.yaml",
+                                        "--output", suite.EXPORT_FILE])
+
+    def test_an_export_that_does_not_fit_leaves_no_review_context(self):
+        ok = {"finding_id": "T-001", "verdict": "confirmed"}
+        cases = {
+            "checksum": self.export([ok], source_assessment_sha256="0" * 64),
+            "outside the assessment": self.export([{"finding_id": "T-099", "verdict": "confirmed"}]),
+            "unsupported verdict": self.export([{"finding_id": "T-001", "verdict": "pwned"}]),
+            "invalid finding ID": self.export([{"finding_id": "../T-001", "verdict": "confirmed"}]),
+            "build metadata": self.export([{**ok, "retained": "yes"}]),
+            "duplicate JSON key": '{"meta": {}, "meta": {}}',
+            "at most": self.export([ok], schema_version=2),
+            "4 MiB": " " * (suite.EXPORT_LIMIT + 1),
+            "no review context": "{not json",
+        }
+        for reason, text in cases.items():
+            with self.subTest(reason):
+                result, _ = self.run_export(text)
+                self.assertIn(reason, result)
+                self.assertFalse((self.outdir / suite.EVIDENCE_FILE).exists())
+
+    def test_a_failed_export_is_named_and_the_verification_still_counts(self):
+        result, _ = self.run_export(None, returncode=2)
+        self.assertIn("appsec-verifier export failed", result)
+        self.assertFalse((self.outdir / suite.EVIDENCE_FILE).exists())
+
+    def test_the_local_verifier_exports_from_its_venv(self):
+        self.verifier.local, self.verifier.venv = True, Path("/venv")
+        _, command = self.run_export(self.export([]))
+        self.assertEqual(command[0], "/venv/bin/appsec-verifier")
+
+    def test_both_files_are_published_with_the_slug(self):
+        for name in (*suite.VERIFIER_FILES, suite.EXPORT_FILE, suite.EVIDENCE_FILE):
+            (self.outdir / name).write_text("x")
+        dest = self.outdir.parent / "results"
+        written = suite.publish_verification(self.outdir, dest, "juice-shop-standard")
+        self.assertIn("verification-juice-shop-standard.analyzer.json", written)
+        self.assertIn("verification-juice-shop-standard.review-evidence.json", written)
+
+
 class LocalVerifier(unittest.TestCase):
     """--local-verifier: a venv on this machine, the app's port on 127.0.0.1 only, this machine's login."""
 

@@ -22,6 +22,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -42,6 +43,7 @@ if sys.version_info < (3, 12):
 
 import tomllib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / ".work"
@@ -116,7 +118,17 @@ KNOWN = "known failure"
 # assessment carry the slug already. Evidence and the agent log stay in .work.
 VERIFIER_FILES = {"verification.md": "verification-{slug}.md",
                   "verification.yaml": "verification-{slug}.yaml",
-                  "console.log": "console-verification-{slug}.log"}
+                  "console.log": "console-verification-{slug}.log",
+                  "analyzer-verification.json": "verification-{slug}.analyzer.json",
+                  "review-evidence.json": "verification-{slug}.review-evidence.json"}
+# The verdicts as `appsec-verifier export` writes them for AppSec Analyzer, and the review
+# context made of them as in the analyzer's examples/workflow-runner/verification.py.
+EXPORT_FILE, EVIDENCE_FILE = "analyzer-verification.json", "review-evidence.json"
+EXPORT_LIMIT, EXPORT_ROWS = 4 * 1024 * 1024, 4000
+VERDICTS = ("confirmed", "shown-without-exploit", "not-reproducible", "blocked-by-control",
+            "inconclusive", "not-attempted")
+# A finding ID in the assessment: "  id: T-001".
+FINDING_ID = re.compile(r"^\s*(?:-\s+)?id:\s*['\"]?([TF]-\d{1,9})['\"]?\s*$", re.M)
 
 # --- console output ----------------------------------------------------------
 
@@ -692,6 +704,84 @@ def verifier_summary(console: Path) -> list[str]:
     return rows
 
 
+def unique_object(items: list[tuple[str, object]]) -> dict:
+    data = dict(items)
+    if len(data) != len(items):
+        raise ValueError("duplicate JSON key")
+    return data
+
+
+def finding_number(value: object) -> int:
+    found = re.fullmatch(r"[TFtf]-([0-9]{1,9})", value) if isinstance(value, str) else None
+    if not found:
+        raise ValueError("invalid finding ID")
+    return int(found.group(1))
+
+
+def build_match(value: object) -> str:
+    return value if value in ("match", "mismatch") else "unknown"
+
+
+def target_summary(target: dict) -> dict:
+    """Build match, environment and only the origin of the tested URL."""
+    result = {"build_match": build_match(target.get("build_match"))}
+    environment = target.get("environment")
+    if isinstance(environment, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ /-]{0,63}", environment):
+        result["environment"] = environment
+    try:
+        parts = urlsplit(target["base_url"]) if isinstance(target.get("base_url"), str) else None
+        port = parts.port if parts else None
+    except ValueError:
+        parts = None
+    if parts and parts.scheme in ("http", "https") and parts.hostname \
+            and re.fullmatch(r"[a-z0-9._:-]+", parts.hostname):
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        result["origin"] = f"{parts.scheme}://{host}{f':{port}' if port is not None else ''}"
+    return result
+
+
+def review_evidence(export: Path, assessment: Path) -> dict:
+    """The review context of the analyzer's examples/workflow-runner: each finding's verdict and
+    tested build, bound to the assessment by its SHA-256. ValueError when the export does not fit."""
+    with export.open("rb") as fh:
+        raw = fh.read(EXPORT_LIMIT + 1)
+    if len(raw) > EXPORT_LIMIT:
+        raise ValueError("the export exceeds 4 MiB")
+    document = json.loads(raw, object_pairs_hook=unique_object)
+    meta = document.get("meta") if isinstance(document, dict) else None
+    rows = document.get("annotations") if isinstance(document, dict) else None
+    if not isinstance(meta, dict) or type(meta.get("schema_version")) is not int \
+            or meta["schema_version"] != 1 or not isinstance(rows, list) or len(rows) > EXPORT_ROWS:
+        raise ValueError(f"not an annotations export with at most {EXPORT_ROWS} rows")
+    text = assessment.read_bytes()
+    digest = hashlib.sha256(text).hexdigest()
+    if meta.get("source_assessment_sha256") != digest:
+        raise ValueError("the export's checksum does not match the assessment")
+    target = meta.get("target")
+    if target is not None and not isinstance(target, dict):
+        raise ValueError("invalid target metadata")
+    target = target_summary(target or {})
+    findings = {finding_number(i): i for i in FINDING_ID.findall(text.decode("utf-8", "replace"))}
+    annotations = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("verdict") not in VERDICTS:
+            raise ValueError("a row has an unsupported verdict")
+        identifier = findings.get(finding_number(row.get("finding_id")))
+        if identifier is None:
+            raise ValueError("a row names a finding outside the assessment")
+        retained, tested = row.get("retained", False), row.get("tested_build")
+        if type(retained) is not bool or (tested is not None and not isinstance(tested, dict)):
+            raise ValueError("a row has invalid build metadata")
+        # A retained row can come from an older run and must not inherit the latest build match.
+        match = tested.get("build_match") if tested else None
+        if match is None and not retained:
+            match = target["build_match"]
+        annotations.append({"finding_id": identifier, "verdict": row["verdict"],
+                            "tested_build_match": build_match(match), "retained": retained})
+    return {"schema_version": 1, "assessment_sha256": digest, "target": target,
+            "annotations": annotations}
+
+
 def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
     """Replace this slug's verifier files in dest with those of the run."""
     dest.mkdir(parents=True, exist_ok=True)
@@ -1161,6 +1251,32 @@ class Verifier:
             run += ["--volume", f"{path}:{path}{':ro' if read_only else ''}"]
         return [*run, self.image, *args]
 
+    def review_context(self, outdir: Path, assessment: Path) -> str:
+        """Export the verdicts for AppSec Analyzer and make the review context of them, as the
+        analyzer's examples/workflow-runner does after its verify step. '' when both files are
+        written, otherwise why not; the verification counts either way."""
+        args = ["export", "--verification", "verification.yaml", "--output", EXPORT_FILE]
+        if self.local:
+            command = [str(self.venv / "bin" / "appsec-verifier"), *args]
+        else:  # export contacts nothing, so no network at all
+            command = ["docker", "run", "--rm", "--network", "none", "--user", self.user,
+                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                       "--volume", f"{outdir}:{outdir}", "--workdir", str(outdir), self.image, *args]
+        try:
+            done = subprocess.run(command, cwd=outdir, text=True, capture_output=True,
+                                  stdin=subprocess.DEVNULL, timeout=300)
+        except (OSError, subprocess.SubprocessError) as error:
+            return f"appsec-verifier export did not run: {error}"
+        if done.returncode or not (outdir / EXPORT_FILE).is_file():
+            say(paint((done.stderr.strip() or done.stdout.strip())[-2000:], DIM))
+            return f"appsec-verifier export failed ({exit_text(done.returncode)})"
+        try:
+            evidence = review_evidence(outdir / EXPORT_FILE, assessment)
+        except (OSError, ValueError, RecursionError) as error:
+            return f"no review context: {error}"
+        (outdir / EVIDENCE_FILE).write_text(json.dumps(evidence, indent=2) + "\n")
+        return ""
+
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
             app: App | None = None, run_dir: Path | None = None) -> Outcome:
         target = self.suite["targets"][name]
@@ -1274,6 +1390,8 @@ class Verifier:
 
         summary = verifier_summary(outdir / "console.log")
         cost = DOLLARS.search(summary_value(summary, "Run"))
+        if missing := self.review_context(outdir, assessment):
+            notes.append(("Review", paint(missing, YELLOW)))
         manifest = {
             "target": {"name": name, "repo": target["repo"], "commit": commit},
             "depth": depth,
@@ -1304,6 +1422,8 @@ class Verifier:
         annotated = outdir / f"appsec-assessment-{slug}.annotated.html"
         if annotated.is_file():
             files.append(("Annotated", shown(annotated)))
+        if (outdir / EVIDENCE_FILE).is_file():
+            files.append(("Review", shown(outdir / EVIDENCE_FILE)))
         return Outcome(name, depth, "complete", verdicts=summary_value(summary, "Verdicts"),
                        cost=f"USD {cost.group(1)}" if cost else "", seconds=seconds,
                        kind="verification", notes=notes, run_dir=outdir.parent,

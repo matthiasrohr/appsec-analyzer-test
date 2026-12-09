@@ -296,6 +296,8 @@ Ablauf je Ziel:
 
 Endet der Verifier mit Exit-Code 0 (alle ausgewählten Befunde getestet) oder 3 (ein Limit hat den Lauf beendet), schreibt die Suite `run-verification-<ziel>-<tiefe>.json` mit Verifier-Commit, App-Image, Konten, Befehl, Zeiten und den verifizierten Befunden nach `verification/`; `--publish` oder `--commit` veröffentlicht sie dann. Bei 3 weist die Ausgabe darauf hin, dass nicht alle Befunde getestet wurden. Bei jedem anderen Exit-Code gibt es kein Manifest, und die Verifikation lässt sich nicht veröffentlichen.
 
+Davor exportiert die Suite die Urteile mit `appsec-verifier export` (im Container ohne Netzwerk) nach `analyzer-verification.json` und macht daraus `review-evidence.json`, den Review-Kontext, den auch der Workflow-Runner in `examples/workflow-runner` des Analyzers vor einem Claude-Review anlegt: je Befund Finding-ID, Urteil und ob der getestete Build zum Assessment passt, gebunden an die SHA-256 des Assessments; von der getesteten URL nur der Origin. Passt der Export nicht zum Assessment (andere Prüfsumme, unbekannte Finding-ID, unbekanntes Urteil, mehr als 4 MiB), entsteht kein Review-Kontext und die Ausgabe nennt den Grund unter `Review`; die Verifikation zählt trotzdem.
+
 Schreibanfragen: Mit `[verifier] intrusive = true`, so in `suite.toml` voreingestellt, bekommt `verify` die Option `--allow-intrusive`. Dann darf der Verifier für Befunde, die sich nur mit einer Schreibanfrage zeigen lassen, etwa Stored XSS, markierte POST-, PUT- und PATCH-Anfragen schicken, nie DELETE. Was er dabei anlegt, verschwindet mit dem App-Container nach dem Lauf. Eine App schaltet das mit `intrusive = false` in `[targets.<ziel>.app]` ab; fehlt der Eintrag oder steht dort etwas anderes als `true`, bleibt es aus. `-check` führt diese Befunde trotzdem unter „Not testable“, weil `appsec-verifier preflight` die Option nicht kennt.
 
 Regeln für `apps/`: Eine Compose-Datei veröffentlicht keine Ports und nutzt weder `network_mode: host` noch `privileged`, sonst verweigert die Suite den Start. So ist die absichtlich verwundbare App von keinem anderen Rechner erreichbar. Images sind per Digest gepinnt; den Digest einer neuen Version liefert `docker buildx imagetools inspect IMAGE:TAG`. Die App kommt aus dem veröffentlichten Image und ist nicht aus dem gescannten Commit gebaut. Trägt das Image das Label `org.opencontainers.image.revision` und weicht es vom gescannten Commit ab, zeigt die Suite eine Notiz.
@@ -309,6 +311,8 @@ verification-juice-shop-standard.md / .yaml                  Report und Daten de
 appsec-assessment-juice-shop-standard.annotated.md / .yaml   Assessment mit dem Ergebnis je Befund
 console-verification-juice-shop-standard.log                 Konsolenausgabe in Farbe
 run-verification-juice-shop-standard.json                    Verifier-Commit, App-Image, Konten, Befehl, Zeiten
+verification-juice-shop-standard.analyzer.json               Urteile aus appsec-verifier export
+verification-juice-shop-standard.review-evidence.json        Review-Kontext wie im Workflow-Runner
 ```
 
 `evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
