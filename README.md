@@ -25,11 +25,12 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 ./run-suite.py --resume juice-shop --depth thorough
 ./run-suite.py --container juice-shop             # Analyzer im eigenen Container-Image
 ./run-suite.py --container --verify juice-shop   # danach Verifier gegen die App in Docker
-./run-suite.py --verify-only juice-shop          # nur Verifier, gegen das Assessment in results/
+./run-suite.py --verify-only juice-shop          # nur Verifier, gegen das neueste Assessment von dev in results/
 ./run-suite.py --verify-only --local-verifier juice-shop   # Verifier aus einem venv, mit Proof-Browser
 ./run-suite.py --publish juice-shop              # letzten vollständigen Lauf nach results/ und committen
 ./run-suite.py --commit --container juice-shop   # nach jedem Scan sofort veröffentlichen und committen
 ./run-suite.py --container --compact --pause-after controls --depth quick '*'   # Kompatibilitätslauf, wie make compat-all
+./run-suite.py --branches                        # Feature-Branches des Analyzers und welcher als Nächstes dran ist
 ```
 
 `--depth` lässt sich wiederholen. Ohne Angabe gelten die Ziele und Tiefen aus `[defaults]` in `suite.toml`, derzeit `juice-shop` mit `standard`. Die Scans laufen nacheinander. Schlägt einer fehl, geht es mit dem nächsten weiter, und das Skript endet mit Exit-Code 1.
@@ -117,6 +118,26 @@ Am Ende steht eine Zusammenfassung, für die man nicht zurückblättern muss. Ei
 
 Die Phasen liest die Suite aus den `done`-Zeilen in `console.log` des Analyzers, die verifizierten Befunde aus den Tabellen in `verification.md`. Beides steht auch in den Manifesten des Laufs (`phases`, `verified`). Farben gibt es nur auf einem Terminal oder mit `FORCE_COLOR`; `NO_COLOR` schaltet sie ab.
 
+## Feature-Branches testen
+
+`--analyzer` nimmt jeden Branch des lokalen Analyzer-Checkouts, nicht nur `dev` und `main`. Welche es gibt und welche einen Test brauchen, zeigt:
+
+```sh
+make branches                       # ./run-suite.py --branches
+```
+
+Die Liste liest die Branches bei jedem Aufruf aus dem Checkout, lokal und von `origin` (Stand des letzten `git fetch` dort), ohne `dev`, `main` und Branches, die keinen Commit über `dev` hinaus haben. Je Branch stehen Alter und Betreff des letzten Commits, die Commits vor `dev`, ob er lokal, auf GitHub oder an beiden Orten liegt (mit ungepushten Commits) und sein neuester veröffentlichter Lauf in `results/`, mit dem Hinweis, wenn er seitdem neue Commits hat. Oben stehen Branches ohne Test oder mit neuen Commits. Darunter folgen die Befehle für den obersten: lokal, auf GitHub und der Vergleich. Liegt der Branch nur auf `origin`, nennt die Liste zuerst den `git branch --track`, den ein lokaler Lauf braucht; sie selbst ändert am Checkout nichts.
+
+Ein Test in drei Schritten:
+
+```sh
+make compat COMPAT=juice-shop ANALYZER=feature/x                    # kommt er durch? etwa USD 1 bis 2
+make juice-shop-assess ANALYZER=feature/x DEPTH=quick ARGS=--commit  # Assessment, nach results/
+./compare-runs.py juice-shop feature/x --depth quick                 # gegen den neuesten Lauf von dev
+```
+
+Für den Vergleich braucht es einen veröffentlichten Lauf von `dev` mit derselben Tiefe; fehlt er, nennt `compare-runs.py` den Befehl dafür. Es stellt Ziel-Commit, Befunde, Risiken, Maßnahmen, Kosten, Dauer und das Ergebnis der Verifikation der beiden Läufe nebeneinander und listet die Befunde, die nur in einem der beiden vorkommen. Gleich ist ein Befund, wenn Regel, Datei und Zeile in der SARIF-Datei übereinstimmen. Das trägt nur, wenn beide Läufe denselben Commit des Ziels gescannt haben; sonst weist die Ausgabe darauf hin. Der Analyzer klont immer den neuesten Commit, Läufe kurz hintereinander treffen deshalb meist denselben. `--base main` vergleicht gegen `main` statt `dev`.
+
 ## Kompatibilitätslauf
 
 Ein Kompatibilitätslauf prüft schnell und günstig, ob der Analyzer bei den gewählten Zielen sauber bis zum Ende der Phase `controls` kommt. Die teure Bedrohungsanalyse danach läuft nicht. Er ist kein Standardmodus: Er läuft nur über die beiden Targets oder die Flags unten.
@@ -186,7 +207,7 @@ Abgebrochene oder pausierte Läufe (Exit-Code 3 bei Provider-Problemen) bekommen
 
 ## Veröffentlichen
 
-Ein Lauf landet nicht von selbst in `results/` und in der Git-Historie. So kann man ihn erst ansehen, und Läufe, die nur eine Änderung am Analyzer ausprobieren, bleiben aus dem Archiv.
+Ein Lauf landet nicht von selbst in `results/` und in der Git-Historie. So kann man ihn erst ansehen, und kaputte oder halbe Läufe bleiben aus dem Archiv.
 
 ```sh
 ./run-suite.py --publish juice-shop                  # neuester vollständiger Lauf von juice-shop, standard
@@ -194,7 +215,7 @@ Ein Lauf landet nicht von selbst in `results/` und in der Git-Historie. So kann 
 make juice-shop-publish
 ```
 
-`--publish` startet nichts. Es nimmt je Ziel und Tiefe den neuesten Lauf unter `.work/runs/<ziel>/<tiefe>/`, der ein vollständiges Assessment oder eine vollständige Verifikation hat, egal mit welchem Analyzer-Branch er lief. Es ersetzt in `results/<ziel>/` die Dateien dieses Slugs und committet nur sie, Assessment und Verifikation eines Laufs zusammen in einem Commit. Bereits gestagte andere Änderungen bleiben außen vor. Der Betreff nennt Ziel, Tiefe, Analyzer-Branch und -Commit, die Befunde und die Zahl der verifizierten Befunde; der Text enthält die Abschlusszusammenfassungen und die Commits von Analyzer, Verifier und Ziel. Danach steht der Commit in `published` im Laufverzeichnis, und ein zweites `--publish` überspringt den Lauf. Haben sich die Dateien gegenüber `results/` nicht geändert, entsteht kein Commit.
+`--publish` startet nichts. Es nimmt je Ziel und Tiefe den neuesten Lauf unter `.work/runs/<ziel>/<tiefe>/`, der ein vollständiges Assessment oder eine vollständige Verifikation hat, egal mit welchem Analyzer-Branch er lief. Es kopiert ihn in ein eigenes Verzeichnis unter `results/<ziel>/<tiefe>/`, siehe [Ablage](#ablage), und committet nur dieses, Assessment und Verifikation eines Laufs zusammen in einem Commit. Ein `--verify-only`-Lauf kommt in das Verzeichnis des Assessments, das er geprüft hat. Bereits gestagte andere Änderungen bleiben außen vor. Der Betreff nennt Ziel, Tiefe, Analyzer-Branch und -Commit, die Befunde und die Zahl der verifizierten Befunde; der Text enthält die Abschlusszusammenfassungen und die Commits von Analyzer, Verifier und Ziel. Danach steht der Commit in `published` im Laufverzeichnis, und ein zweites `--publish` überspringt den Lauf. Haben sich die Dateien gegenüber `results/` nicht geändert, entsteht kein Commit.
 
 `--commit` macht dasselbe direkt nach jedem Scan, als letzten Schritt `Publish`, aber nur wenn alle Läufe des Scans vollständig sind. Scheitert die Verifikation, bleibt das vollständige Assessment im Laufverzeichnis, und `--publish` kann es später allein veröffentlichen. Der GitHub-Workflow nutzt `--commit`, weil `.work` den Job nicht überlebt.
 
@@ -202,10 +223,10 @@ Was nur in `.work/` liegt, ist nicht gesichert: `.work` ist per `.gitignore` aus
 
 ## Ablage
 
-Je Ziel gibt es ein Verzeichnis; die Tiefen liegen darin nebeneinander, unterschieden durch den Slug `<ziel>-<tiefe>`:
+Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tiefe>/<zeit>_<branch>_<commit>/`. Die Zeit ist die des Laufverzeichnisses in `.work/runs`, Branch und Commit sind die des Analyzers; `feature/x` wird zu `feature+x`. Frühere Läufe bleiben neben dem neuesten liegen, auch die anderer Branches, und nichts überschreibt sich. Ein zweites Veröffentlichen desselben Laufs schreibt in dasselbe Verzeichnis.
 
 ```
-results/juice-shop/
+results/juice-shop/standard/20261206-125000_dev_743fa223/
   appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
   appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
   appsec-assessment-juice-shop-standard.sarif.json
@@ -214,7 +235,7 @@ results/juice-shop/
   run-juice-shop-standard.json                              Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
 ```
 
-Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Ob ein Lauf mit `dev` oder `main` entstand, steht in `run-*.json` und im Betreff des Commits. Beide Varianten schreiben in dieselben Dateien, der jeweils letzte Lauf liegt also im Arbeitsverzeichnis, frühere stehen in der Git-Historie. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
+Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Läufe anderer Analyzer-Branches als `dev` und `main` legen nur Daten ab: keine `.html`-, `.md`- und `.svg`-Dateien, auch nicht die annotierten Reports. Bei Juice Shop standard sind das etwa 1,2 MB für ein Assessment und 2,7 MB mit Verifikation statt 8,6 MB. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
 
 Dort bekommt jeder Lauf ein eigenes Verzeichnis, in dem Assessment und Verifikation nebeneinander liegen:
 
@@ -229,13 +250,17 @@ Dort bekommt jeder Lauf ein eigenes Verzeichnis, in dem Assessment und Verifikat
 
 `--verify-only` legt einen eigenen Lauf an, der nur `verification/` enthält, ebenso eine Verifikation nach `--resume`, wenn der Lauf schon eine hat. Die Klone von Analyzer und Verifier (`.work/analyzer/<branch>`, `.work/verifier/<branch>`) und der Quellcode für den Verifier (`.work/sources/<ziel>/<commit>`) gehören zu keinem Lauf und liegen direkt unter `.work/`.
 
-Ein Juice-Shop-Lauf legt etwa 3 bis 4 MB ab. Vergleiche:
+Auswerten und vergleichen:
 
 ```sh
-git log --oneline -- 'results/juice-shop/*-juice-shop-standard.*'
-git diff HEAD~1 HEAD -- results/juice-shop/appsec-assessment-juice-shop-standard.md
-git diff --no-index results/juice-shop/appsec-assessment-juice-shop-quick.md results/juice-shop/appsec-assessment-juice-shop-standard.md
+ls results/juice-shop/quick/                                   # alle veröffentlichten Läufe, nach Zeit
+ls -d results/juice-shop/quick/*_feature+x_*                    # nur die eines Branches
+./list-results.py --yaml                                       # alle Report-Daten als Pfadliste
+git diff --no-index results/juice-shop/quick/<lauf-a>/appsec-assessment-juice-shop-quick.yaml \
+                    results/juice-shop/quick/<lauf-b>/appsec-assessment-juice-shop-quick.yaml
 ```
+
+Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<ziel>/`, je Slug nur der letzte Lauf; ältere Stände stehen in der Git-Historie.
 
 ## Im Container
 
@@ -260,7 +285,7 @@ Unterschied zum lokalen Lauf: Das Image enthält weder Mermaid CLI noch Chrome, 
 
 ## Verifikation gegen die laufende App
 
-Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das veröffentlichte Assessment in `results/<ziel>/`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa und vampi; `--list` markiert sie mit ✓ unter App.
+Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das neueste veröffentlichte Assessment des Branches aus `--analyzer` (Default `dev`) unter `results/<ziel>/<tiefe>/`; `make juice-shop-verify ANALYZER=feature/x` prüft also den neuesten Lauf von `feature/x`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa und vampi; `--list` markiert sie mit ✓ unter App.
 
 Kurzformen im `Makefile`:
 
@@ -271,7 +296,7 @@ make juice-shop-review          # nur Review des letzten vollständigen Laufs
 make juice-shop-full-test       # Assessment im Container, dann Verifikation
 make dvwa-full-test DEPTH=quick
 make juice-shop-assess          # nur Assessment im Container, ohne App
-make juice-shop-verify          # nur Verifier, gegen das Assessment in results/
+make juice-shop-verify          # nur Verifier, gegen das neueste Assessment von dev in results/
 make juice-shop-check           # App, Setup und Logins; testet keinen Befund
 make juice-shop-full-test-browser   # wie full-test, Verifier mit Proof-Browser; ebenso -verify-browser, -check-browser
 make juice-shop-publish         # letzten vollständigen Lauf nach results/ und committen
@@ -306,7 +331,7 @@ Regeln für `apps/`: Eine Compose-Datei veröffentlicht keine Ports und nutzt we
 
 Die Passwörter in `suite.toml` sind öffentliche Seed-Daten der Ziele und gelten nur im Wegwerf-Container. Sie gehen ausschließlich als Umgebungsvariablen `SUITE_ACCOUNT_<n>_PASSWORD` und `SUITE_ADMIN_PASSWORD` in den Container, nie in die Kommandozeile, nach `run-verification-*.json` oder in die Commit-Nachricht.
 
-Veröffentlicht liegt die Verifikation neben dem Assessment in `results/<ziel>/`:
+Veröffentlicht liegt die Verifikation neben dem Assessment in dessen Verzeichnis unter `results/<ziel>/<tiefe>/`:
 
 ```
 verification-juice-shop-standard.md / .yaml                  Report und Daten des Verifiers
@@ -317,7 +342,7 @@ verification-juice-shop-standard.analyzer.json               Urteile aus appsec-
 verification-juice-shop-standard.review-evidence.json        Review-Kontext wie im Workflow-Runner
 ```
 
-`evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
+`evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment bekommt ein neues Verzeichnis; die Verifikation eines früheren bleibt bei diesem.
 
 Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann. Im Container-Modus gibt es deshalb weder Screenshots noch HTTP-Bilder im Report, und XSS-Befunde lassen sich nicht bestätigen. Das gilt auch für den GitHub-Workflow.
 
@@ -344,10 +369,11 @@ Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem G
 ```sh
 gh workflow run scan-suite.yml -f target=juice-shop-full-test
 gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
+gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
 gh run watch
 ```
 
-Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` (`dev` oder `main`) und `dry_run`. Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Die Ziele `-full-test`, `-verify` und `-check` verifizieren im Container, ohne Proof-Browser. Ihre Varianten mit `-browser` nehmen `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
+Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer` und `dry_run`. `analyzer` ist ein Freitextfeld für den Branch (Default `dev`, ebenso `main` oder ein Feature-Branch); der erste Schritt prüft den Namen wie im [Kompatibilitätslauf](#kompatibilitätslauf)-Workflow. Der Branch muss auf GitHub liegen. Seine Ergebnisse landen in einem eigenen Verzeichnis, siehe [Ablage](#ablage). Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier` (Branch `main`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Die Ziele `-full-test`, `-verify` und `-check` verifizieren im Container, ohne Proof-Browser. Ihre Varianten mit `-browser` nehmen `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
 
 Den [Kompatibilitätslauf](#kompatibilitätslauf) startet ein eigener Workflow, `.github/workflows/compat-run.yml`:
 

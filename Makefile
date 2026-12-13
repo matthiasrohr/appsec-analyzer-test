@@ -1,6 +1,7 @@
 # Shortcuts for run-suite.py, see README.md.
 #
 #   make list                          the targets; ✓ under App: verifiable
+#   make branches                      the analyzer's feature branches and which to test next
 #   make juice-shop-full               full-test, then the Claude review; local only
 #   make juice-shop-review             the Claude review of the latest complete run
 #   make juice-shop-full-test          assessment, app and verifier, all in Docker
@@ -116,9 +117,12 @@ COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) -
 TOOLS ?= main
 PIN ?=
 
-.PHONY: list compat compat-all score-all score-ref score-publish score-pin
+.PHONY: list branches compat compat-all score-all score-ref score-publish score-pin
 list:
 	./run-suite.py --list
+
+branches:
+	./run-suite.py --branches
 
 compat:
 	@test -n "$(COMPAT)" || { echo 'make compat needs COMPAT="target ..."; all targets: make compat-all'; exit 2; }
@@ -153,19 +157,19 @@ score-pin:
 	./run-suite.py --container --analyzer $(ANALYZER) --depth $(DEPTH) $(ARGS) $*
 
 %-verify:
-	./run-suite.py --verify-only --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-check:
-	./run-suite.py --verify-only --dry-run --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --dry-run --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-full-test-browser:
 	./run-suite.py --container --verify --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-verify-browser:
-	./run-suite.py --verify-only --local-verifier --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-check-browser:
-	./run-suite.py --verify-only --dry-run --local-verifier --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --dry-run --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-publish:
 	./run-suite.py --publish --depth $(DEPTH) $*

@@ -465,19 +465,21 @@ class Publish(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=self.root, check=True, text=True,
                               stdout=subprocess.PIPE).stdout.strip()
 
-    def run_of(self, stamp, assessment=True, verification=False):
+    def run_of(self, stamp, assessment=True, verification=False, branch="dev",
+               tested="results/x.yaml"):
         run = self.root / ".work" / "runs" / "juice-shop" / "standard" / stamp
         if assessment:
             outdir = run / "assessment"
             outdir.mkdir(parents=True)
             names = [f"appsec-assessment-{self.SLUG}.yaml", f"appsec-assessment-{self.SLUG}.html",
+                     f"appsec-assessment-{self.SLUG}.md", f"appsec-assessment-{self.SLUG}.figure1.svg",
                      "appsec-assessment.yaml"]
             for name in names:
                 (outdir / name).write_text(f"{stamp} {name}\n")
             (outdir / "console.log").write_text("log\n")
             suite.manifests(run, self.SLUG)[0].write_text(json.dumps({
                 "target": {"repo": "https://example.invalid/juice-shop.git", "commit": "c" * 40},
-                "analyzer": {"branch": "dev", "commit": "a" * 40, "version": "appsec-analyzer 1"},
+                "analyzer": {"branch": branch, "commit": "a" * 40, "version": "appsec-analyzer 1"},
                 "budget_usd": 20, "profile": "claude", "deliverables": names,
                 "summary": ["Security assessment of juice-shop", "Findings: 114 · Critical 4 · High 52"]}))
         if verification:
@@ -485,30 +487,56 @@ class Publish(unittest.TestCase):
             outdir.mkdir(parents=True)
             (outdir / "verification.md").write_text("report\n")
             (outdir / "verification.yaml").write_text("data\n")
+            (outdir / f"appsec-assessment-{self.SLUG}.annotated.html").write_text("annotated\n")
+            (outdir / f"appsec-assessment-{self.SLUG}.annotated.yaml").write_text("annotated\n")
             suite.manifests(run, self.SLUG)[1].write_text(json.dumps({
-                "target": {"commit": "c" * 40}, "assessment": "results/x.yaml",
+                "target": {"commit": "c" * 40}, "assessment": tested,
                 "verifier": {"branch": "main", "commit": "b" * 40, "version": "v1", "mode": "local"},
                 "app": {"image": "img@sha256:0"}, "cost_limit_usd": 30, "profile": "claude",
                 "summary": ["Verdicts: 6 verified · 11 undecided"]}))
         return run
+
+    DEV_DIR = "results/juice-shop/standard/20261206-100000_dev_aaaaaaaa"
 
     def test_the_run_goes_to_results_in_one_commit_of_its_files_only(self):
         run = self.run_of("20261206-100000", verification=True)
         (self.root / "other.txt").write_text("staged work\n")
         self.git("add", "other.txt")
         with contextlib.redirect_stdout(io.StringIO()):
-            sha, count = suite.publish_run(run, "juice-shop", "standard")
+            sha, count, dest = suite.publish_run(run, "juice-shop", "standard")
         self.assertEqual(sha, self.git("rev-parse", "--short", "HEAD"))
-        self.assertEqual(count, 7)  # 2 deliverables, console, manifest; report, data, manifest
+        self.assertEqual(dest, self.root / self.DEV_DIR)
+        # 4 deliverables, console, manifest; report, data, 2 annotated, manifest
+        self.assertEqual(count, 11)
         self.assertEqual(self.git("log", "-1", "--format=%s"),
                          "juice-shop standard (dev aaaaaaaa): 114 · Critical 4 · High 52 · 6 verified")
+        self.assertIn(f"Results: {self.DEV_DIR}/", self.git("log", "-1", "--format=%b"))
         committed = self.git("show", "--name-only", "--format=", "HEAD").splitlines()
         self.assertNotIn("other.txt", committed)
-        self.assertIn(f"results/juice-shop/verification-{self.SLUG}.md", committed)
-        self.assertIn(f"results/juice-shop/run-{self.SLUG}.json", committed)
-        self.assertNotIn("results/juice-shop/appsec-assessment.yaml", committed)
+        self.assertIn(f"{self.DEV_DIR}/verification-{self.SLUG}.md", committed)
+        self.assertIn(f"{self.DEV_DIR}/run-{self.SLUG}.json", committed)
+        self.assertIn(f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.html", committed)
+        self.assertNotIn(f"{self.DEV_DIR}/appsec-assessment.yaml", committed)
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
         self.assertEqual((run / suite.PUBLISHED_FILE).read_text(), sha + "\n")
+
+    def test_a_feature_branch_gets_its_own_directory_with_data_only(self):
+        run = self.run_of("20261206-100000", verification=True, branch="feature/x")
+        _, count, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(dest, self.root / "results/juice-shop/standard/20261206-100000_feature+x_aaaaaaaa")
+        self.assertEqual(sorted(p.name for p in dest.iterdir()), [
+            f"appsec-assessment-{self.SLUG}.annotated.yaml", f"appsec-assessment-{self.SLUG}.yaml",
+            f"console-{self.SLUG}.log", f"run-{self.SLUG}.json", f"run-verification-{self.SLUG}.json",
+            f"verification-{self.SLUG}.yaml"])
+        self.assertEqual(count, 6)
+
+    def test_a_run_without_a_valid_branch_commit_or_time_is_not_published(self):
+        for stamp, analyzer in (("20261206-100000", {"branch": "../x", "commit": "a" * 40}),
+                                ("20261206-100000", {"branch": "dev", "commit": "a" * 8}),
+                                ("20261206-100000", {"branch": "dev"}),
+                                ("latest", {"branch": "dev", "commit": "a" * 40})):
+            with self.subTest(stamp=stamp, analyzer=analyzer), self.assertRaises(ValueError):
+                suite.result_dir("juice-shop", "standard", Path(stamp), analyzer)
 
     def test_the_same_files_again_make_no_commit(self):
         run = self.run_of("20261206-100000")
@@ -517,11 +545,66 @@ class Publish(unittest.TestCase):
         self.assertEqual(suite.publish_run(run, "juice-shop", "standard")[0], "")
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
 
-    def test_a_new_assessment_takes_the_verification_of_the_old_one_with_it(self):
+    def test_a_new_assessment_keeps_the_runs_before_it(self):
         suite.publish_run(self.run_of("20261206-100000", verification=True), "juice-shop", "standard")
         suite.publish_run(self.run_of("20261206-110000"), "juice-shop", "standard")
-        self.assertFalse((self.results / f"verification-{self.SLUG}.md").exists())
+        self.assertTrue((self.root / self.DEV_DIR / f"verification-{self.SLUG}.md").is_file())
+        self.assertEqual(sorted(p.name for p in (self.results / "standard").iterdir()),
+                         ["20261206-100000_dev_aaaaaaaa", "20261206-110000_dev_aaaaaaaa"])
         self.assertEqual(self.git("status", "--porcelain"), "?? .work/")
+
+    def test_verify_only_publishes_into_the_directory_of_the_tested_assessment(self):
+        suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
+        tested = f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.yaml"
+        run = self.run_of("20261206-120000", assessment=False, verification=True, tested=tested)
+        sha, count, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(dest, self.root / self.DEV_DIR)
+        self.assertTrue((dest / f"verification-{self.SLUG}.md").is_file())
+        self.assertTrue((dest / f"appsec-assessment-{self.SLUG}.yaml").is_file())
+        self.assertEqual(sorted(p.name for p in (self.results / "standard").iterdir()),
+                         ["20261206-100000_dev_aaaaaaaa"])
+        self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard verification \(main ")
+
+    def test_a_verification_after_resume_publishes_the_assessment_of_the_run_before_it(self):
+        self.run_of("20261206-100000", branch="feature/x")
+        tested = f".work/runs/juice-shop/standard/20261206-100000/assessment/appsec-assessment-{self.SLUG}.yaml"
+        run = self.run_of("20261206-120000", assessment=False, verification=True, tested=tested)
+        _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(dest, self.root / "results/juice-shop/standard/20261206-100000_feature+x_aaaaaaaa")
+        self.assertTrue((dest / f"appsec-assessment-{self.SLUG}.yaml").is_file())
+        self.assertTrue((dest / f"verification-{self.SLUG}.yaml").is_file())
+        self.assertFalse((dest / f"appsec-assessment-{self.SLUG}.html").exists())
+
+    def test_verify_only_refuses_an_assessment_outside_its_results_directory(self):
+        suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
+        head = self.git("rev-parse", "HEAD")
+        for tested in ("results/juice-shop/appsec-assessment-juice-shop-standard.yaml",
+                       f"{self.DEV_DIR}/../../../../outside/appsec-assessment-{self.SLUG}.yaml",
+                       f"results/juice-shop/quick/20261206-100000_dev_aaaaaaaa/appsec-assessment-{self.SLUG}.yaml",
+                       "results/juice-shop/standard/20261206-090000_dev_aaaaaaaa/x.yaml",
+                       f".work/runs/juice-shop/quick/20261206-100000/assessment/appsec-assessment-{self.SLUG}.yaml",
+                       f".work/runs/juice-shop/standard/20261206-090000/assessment/appsec-assessment-{self.SLUG}.yaml",
+                       None):
+            with self.subTest(tested=tested):
+                run = self.run_of(f"20261206-12000{len(str(tested)) % 10}", assessment=False,
+                                  verification=True, tested=tested)
+                with self.assertRaises(ValueError):
+                    suite.publish_run(run, "juice-shop", "standard")
+                shutil.rmtree(run)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertFalse((self.root / "outside").exists())
+
+    def test_verify_only_takes_the_newest_assessment_of_the_analyzer_branch(self):
+        self.assertIsNone(suite.published_assessment("juice-shop", "standard", "dev"))
+        model = f"appsec-assessment-{self.SLUG}.yaml"
+        old = suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")[2]
+        new = suite.publish_run(self.run_of("20261206-110000"), "juice-shop", "standard")[2]
+        feature = suite.publish_run(self.run_of("20261206-120000", branch="feature/x"),
+                                    "juice-shop", "standard")[2]
+        self.assertNotEqual(old, new)
+        self.assertEqual(suite.published_assessment("juice-shop", "standard", "dev"), new / model)
+        self.assertEqual(suite.published_assessment("juice-shop", "standard", "feature/x"), feature / model)
+        self.assertIsNone(suite.published_assessment("juice-shop", "standard", "main"))
 
     def test_the_newest_complete_run_is_published(self):
         self.assertIsNone(suite.publishable_run("juice-shop", "standard"))
@@ -553,7 +636,7 @@ class Publish(unittest.TestCase):
         run = self.run_of("20261206-100000")
         code, out = self.main("--publish", "juice-shop")
         self.assertEqual(code, 0)
-        self.assertIn("(assessment) → results/juice-shop/", out)
+        self.assertIn("(assessment) → results/juice-shop/standard/20261206-100000_dev_aaaaaaaa/", out)
         self.assertIn("committed " + self.git("rev-parse", "--short", "HEAD"), out)
         code, out = self.main("--publish", "juice-shop")
         self.assertIn(f"{run.relative_to(self.root)} published already", out)
@@ -563,7 +646,8 @@ class Publish(unittest.TestCase):
         run = self.run_of("20261206-100000")
         cases = (("skipped", "(no app in suite.toml)", True), ("failed", "(exit 1)", False))
         for status, detail, publishes in cases:
-            with self.subTest(status), mock.patch.object(suite, "publish_run", return_value=("abc1234", 4)) as publish, \
+            with self.subTest(status), mock.patch.object(suite, "publish_run",
+                                                         return_value=("abc1234", 4, self.root / "results")) as publish, \
                     mock.patch.object(sys, "argv", ["run-suite.py", "--commit", "--verify", "--local-verifier",
                                                     "webgoat"]), \
                     mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "Verifier") as verifier, \
@@ -701,15 +785,13 @@ class VerifyTheRunsAssessment(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         results = Path(tmp.name)
-        (results / "juice-shop").mkdir()
-        manifest = results / "juice-shop" / "run-juice-shop-standard.json"
+        manifest = results / "run-juice-shop-standard.json"
         manifest.write_text(json.dumps({"analyzer": {"branch": "dev", "commit": "743fa22356638b7b"}}))
-        with mock.patch.object(suite, "RESULTS", results):
-            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "dev 743fa223")
-            manifest.write_text("{not json")
-            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "")
-            manifest.unlink()
-            self.assertEqual(suite.assessment_analyzer("juice-shop", "juice-shop-standard"), "")
+        self.assertEqual(suite.assessment_analyzer(results, "juice-shop-standard"), "dev 743fa223")
+        manifest.write_text("{not json")
+        self.assertEqual(suite.assessment_analyzer(results, "juice-shop-standard"), "")
+        manifest.unlink()
+        self.assertEqual(suite.assessment_analyzer(results, "juice-shop-standard"), "")
 
 
 class ReviewContext(unittest.TestCase):
@@ -1128,21 +1210,106 @@ class CompatWorkflow(unittest.TestCase):
         line = text.split("      pause_after:", 1)[1].split("options: [", 1)[1].split("]", 1)[0]
         self.assertEqual(sorted(line.split(", ")), sorted(suite.PAUSE_PHASES))
 
+    # Both workflows take any analyzer branch and check its name first.
+    BRANCH_WORKFLOWS = ("compat-run.yml", "scan-suite.yml")
+
     def test_the_analyzer_branch_is_free_text_checked_before_anything_uses_it(self):
-        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
-        block = text.split("      analyzer:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertIn("type: string", block)
-        self.assertLess(text.index("Check the analyzer branch name"), text.index("ref: ${{ inputs.analyzer }}"))
+        for workflow in self.BRANCH_WORKFLOWS:
+            with self.subTest(workflow):
+                text = (ROOT / ".github" / "workflows" / workflow).read_text()
+                block = text.split("      analyzer:\n", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("type: string", block)
+                check = text.index("Check the analyzer branch name")
+                self.assertLess(check, text.index("ref: ${{ inputs.analyzer }}"))
+                self.assertLess(check, text.index("ANALYZER: ${{ inputs.analyzer }}", check + 1))
 
     def test_the_workflow_check_takes_the_same_names_as_run_suite(self):
-        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
-        step = text.split("- name: Check the analyzer branch name", 1)[1].split("run: |\n", 1)[1]
-        script = textwrap.dedent(step.split("\n\n", 1)[0])
-        for name in (*BranchName.GOOD, *BranchName.BAD):
-            with self.subTest(name=name):
-                done = subprocess.run(["bash", "-e", "-c", script], env={"ANALYZER": name},
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                self.assertEqual(done.returncode == 0, name in BranchName.GOOD)
+        for workflow in self.BRANCH_WORKFLOWS:
+            text = (ROOT / ".github" / "workflows" / workflow).read_text()
+            step = text.split("- name: Check the analyzer branch name", 1)[1].split("run: |\n", 1)[1]
+            script = textwrap.dedent(step.split("\n\n", 1)[0])
+            for name in (*BranchName.GOOD, *BranchName.BAD):
+                with self.subTest(workflow=workflow, name=name):
+                    done = subprocess.run(["bash", "-e", "-c", script], env={"ANALYZER": name},
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self.assertEqual(done.returncode == 0, name in BranchName.GOOD)
+
+
+class Branches(unittest.TestCase):
+    """--branches: the analyzer's branches beyond dev, local and from origin, and the next to test."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        patch = mock.patch.object(suite, "RESULTS", self.root / "results")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+        self.stamp = 1_800_000_000
+        origin = self.root / "origin"
+        self.git(self.root, "init", "--quiet", "--initial-branch=dev", str(origin))
+        self.commit(origin, "start")
+        for name in ("pushed", "merged", "bad;name"):
+            self.git(origin, "branch", name)
+        self.git(origin, "checkout", "--quiet", "pushed")
+        self.commit(origin, "pushed work")
+        self.git(origin, "checkout", "--quiet", "dev")
+        self.checkout = self.root / "checkout"
+        self.git(self.root, "clone", "--quiet", str(origin), str(self.checkout))
+        self.git(self.checkout, "checkout", "--quiet", "-b", "local-only")
+        self.commit(self.checkout, "local work one")
+        self.commit(self.checkout, "local work two")
+        self.git(self.checkout, "checkout", "--quiet", "dev")
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True, text=True,
+                              stdout=subprocess.PIPE).stdout.strip()
+
+    def commit(self, repo, message):
+        self.stamp += 3600
+        env = {**self.env, "GIT_AUTHOR_DATE": f"{self.stamp} +0000", "GIT_COMMITTER_DATE": f"{self.stamp} +0000"}
+        subprocess.run(["git", "commit", "--quiet", "--allow-empty", "-m", message], cwd=repo, env=env, check=True)
+
+    def test_branches_beyond_dev_newest_first_with_where_they_are(self):
+        branches = {e["name"]: e for e in suite.analyzer_branches(self.checkout)}
+        self.assertEqual(sorted(branches), ["local-only", "merged", "pushed"])  # no dev, main or bad name
+        self.assertEqual([e["name"] for e in suite.analyzer_branches(self.checkout)][0], "local-only")
+        self.assertEqual(branches["local-only"]["ahead"], 2)
+        self.assertNotIn("origin", branches["local-only"])
+        self.assertEqual(branches["pushed"]["ahead"], 1)
+        self.assertNotIn("local", branches["pushed"])
+        self.assertTrue(suite.merged(branches["merged"]))
+        self.assertEqual(branches["pushed"]["subject"], "pushed work")
+
+    def test_a_published_run_marks_the_branch_current_until_it_gets_new_commits(self):
+        head = self.git(self.checkout, "rev-parse", "origin/pushed")
+        run = self.root / "results" / "juice-shop" / "quick" / "20261213-100000_pushed_0000000a"
+        run.mkdir(parents=True)
+        (run / "run-juice-shop-quick.json").write_text(json.dumps(
+            {"analyzer": {"branch": "pushed", "commit": head}}))
+        branches = suite.analyzer_branches(self.checkout)
+        tested = next(e for e in branches if e["name"] == "pushed")
+        self.assertEqual(tested["since"], 0)
+        self.assertEqual(tested["tested"]["target"], "juice-shop")
+        self.assertEqual(branches[-1]["name"], "pushed")  # tested and current: suggested last
+        (run / "run-juice-shop-quick.json").write_text(json.dumps(
+            {"analyzer": {"branch": "pushed", "commit": self.git(self.checkout, "rev-parse", "dev")}}))
+        tested = next(e for e in suite.analyzer_branches(self.checkout) if e["name"] == "pushed")
+        self.assertEqual(tested["since"], 1)
+
+    def test_the_listing_suggests_the_next_branch_and_how_to_get_it(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = suite.list_branches({"analyzer": {"checkout": str(self.checkout)},
+                                        "defaults": {"targets": ["juice-shop"]}})
+        text = suite.ANSI.sub("", out.getvalue())
+        self.assertEqual(code, 0)
+        self.assertIn("Already in dev, not listed: 1 branch (merged)", text)
+        self.assertIn("make juice-shop-assess ANALYZER=local-only DEPTH=quick ARGS=--commit", text)
+        self.assertNotIn("gh workflow run", text)  # local-only is not on GitHub
+        self.assertNotIn("bad;name", text)
 
 
 class BranchName(unittest.TestCase):

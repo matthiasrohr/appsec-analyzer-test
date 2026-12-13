@@ -24,19 +24,26 @@ def main() -> None:
     if RESULTS.is_symlink():
         return
 
+    # One directory per published run: results/<target>/<depth>/<time>_<branch>_<commit>/.
     for target in sorted(RESULTS.glob("*")):
         if target.is_symlink() or not target.is_dir():
             continue
-
-        # Both publishers use *-<target>-<depth>.* for their artifacts.
-        for path in sorted(target.iterdir()):
-            if suffixes and path.suffix not in suffixes:
+        for depth in DEPTHS:
+            runs = target / depth
+            if runs.is_symlink() or not runs.is_dir():
                 continue
-            if not any(f"-{target.name}-{depth}." in path.name for depth in DEPTHS):
-                continue
-            relative = str(path.relative_to(ROOT))
-            if relative.isprintable() and not path.is_symlink() and path.is_file():
-                print(relative)
+            for run in sorted(runs.iterdir()):
+                if run.is_symlink() or not run.is_dir():
+                    continue
+                # The publisher uses *-<target>-<depth>.* for its artifacts.
+                for path in sorted(run.iterdir()):
+                    if suffixes and path.suffix not in suffixes:
+                        continue
+                    if f"-{target.name}-{depth}." not in path.name:
+                        continue
+                    relative = str(path.relative_to(ROOT))
+                    if relative.isprintable() and not path.is_symlink() and path.is_file():
+                        print(relative)
 
 
 if __name__ == "__main__":

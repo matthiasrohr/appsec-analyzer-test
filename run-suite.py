@@ -58,6 +58,12 @@ PROGRESS_FILE = "progress.jsonl"
 OUTPUT_FILE = "analyzer-output.log"
 # In each run directory once --publish or --commit published it: the commit.
 PUBLISHED_FILE = "published"
+# results/<target>/<depth>/<run>_<branch>_<commit>/: the run is the time its .work directory has.
+RUN_NAME = re.compile(r"[0-9]{8}-[0-9]{6}")
+COMMIT = re.compile(r"[0-9a-f]{40}")
+# Runs of other analyzer branches publish only data: no HTML, Markdown or diagrams.
+FULL_BRANCHES = ("dev", "main")
+REPORT_SUFFIXES = (".html", ".md", ".svg")
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
 # output and the list of optional checks that failed. Other private working
@@ -518,13 +524,43 @@ def scanned_commit(model: Path) -> tuple[str, str]:
     return "", ""
 
 
-def assessment_analyzer(name: str, slug: str) -> str:
-    """Branch and commit of the analyzer that made the assessment in results/, from its run-<slug>.json."""
+def analyzer_of(directory: Path, slug: str) -> dict:
+    """The analyzer of the assessment in a results directory, from its run-<slug>.json; {} without one."""
     try:
-        analyzer = json.loads((RESULTS / name / f"run-{slug}.json").read_text(encoding="utf-8"))["analyzer"]
-        return f"{analyzer['branch']} {analyzer['commit'][:8]}"
+        analyzer = json.loads((directory / f"run-{slug}.json").read_text(encoding="utf-8"))["analyzer"]
     except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return analyzer if isinstance(analyzer, dict) else {}
+
+
+def assessment_analyzer(directory: Path, slug: str) -> str:
+    """Branch and commit of the analyzer that made the assessment in a results directory."""
+    analyzer = analyzer_of(directory, slug)
+    try:
+        return f"{analyzer['branch']} {analyzer['commit'][:8]}"
+    except (KeyError, TypeError):
         return ""
+
+
+def result_dir(name: str, depth: str, run: Path, analyzer: dict) -> Path:
+    """results/<target>/<depth>/<run>_<branch>_<commit>/: one directory per published run;
+    feature/x is feature+x, as its clone."""
+    branch, commit = analyzer.get("branch"), analyzer.get("commit")
+    if not (isinstance(branch, str) and BRANCH_NAME.fullmatch(branch)
+            and isinstance(commit, str) and COMMIT.fullmatch(commit) and RUN_NAME.fullmatch(run.name)):
+        raise ValueError(f"{shown(run)}: no valid run time, analyzer branch and commit for results/")
+    return RESULTS / name / depth / f"{run.name}_{branch.replace('/', '+')}_{commit[:8]}"
+
+
+def published_assessment(name: str, depth: str, branch: str) -> Path | None:
+    """The newest assessment of the analyzer branch in results/<target>/<depth>/, for --verify-only."""
+    base, slug = RESULTS / name / depth, f"{name}-{depth}"
+    runs = sorted((p for p in base.iterdir() if p.is_dir()), reverse=True) if base.is_dir() else []
+    for run in runs:
+        model = run / f"appsec-assessment-{slug}.yaml"
+        if model.is_file() and analyzer_of(run, slug).get("branch") == branch:
+            return model
+    return None
 
 
 def closing_summary(console: Path) -> list[str]:
@@ -613,8 +649,8 @@ def verified_findings(report: Path) -> list[dict]:
     return list(found.values())
 
 
-def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> list[str]:
-    """Replace this slug's files in dest with the slugged copies of the run."""
+def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str], full: bool = True) -> list[str]:
+    """Replace this slug's files in dest with the slugged copies of the run; without full, no reports."""
     dest.mkdir(parents=True, exist_ok=True)
     for old in dest.glob(f"*-{slug}.*"):
         if old.is_file():
@@ -624,6 +660,8 @@ def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str]) -> lis
     written = []
     for src_name, dst_name in copies.items():
         src = outdir / src_name
+        if not full and dst_name.endswith(REPORT_SUFFIXES):
+            continue
         if src.is_file() and not src.is_symlink():
             shutil.copyfile(src, dest / dst_name)
             written.append(dst_name)
@@ -798,8 +836,8 @@ def review_evidence(export: Path, assessment: Path) -> dict:
             "annotations": annotations}
 
 
-def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
-    """Replace this slug's verifier files in dest with those of the run."""
+def publish_verification(outdir: Path, dest: Path, slug: str, full: bool = True) -> list[str]:
+    """Replace this slug's verifier files in dest with those of the run; without full, no reports."""
     dest.mkdir(parents=True, exist_ok=True)
     for pattern in (f"verification-{slug}.*", f"console-verification-{slug}.log",
                     f"run-verification-{slug}.json", f"*-{slug}.annotated.*"):
@@ -811,6 +849,8 @@ def publish_verification(outdir: Path, dest: Path, slug: str) -> list[str]:
     written = []
     for src_name, dst_name in copies.items():
         src = outdir / src_name
+        if not full and dst_name.endswith(REPORT_SUFFIXES):
+            continue
         if src.is_file() and not src.is_symlink():
             shutil.copyfile(src, dest / dst_name)
             written.append(dst_name)
@@ -839,20 +879,50 @@ def reviewable_run(name: str, depth: str) -> Path | None:
     return next((run for run in candidates if manifests(run, f"{name}-{depth}")[0].is_file()), None)
 
 
-def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
-    """Copy the complete parts of a run to results/<target>/ and commit only those files.
+def tested_assessment(verification: Path, name: str, depth: str) -> tuple[Path | None, Path]:
+    """For a run with only a verification: the complete assessment in another run under .work it
+    tested, published with it, and its results directory; or None and the directory of the
+    assessment in results/ that --verify-only tested."""
+    slug = f"{name}-{depth}"
+    tested = json.loads(verification.read_text())["assessment"]
+    path = Path(os.path.normpath(ROOT / tested)) if isinstance(tested, str) else None
+    if path and path.parent.name == "assessment" and path.parent.parent.parent == WORK / "runs" / name / depth:
+        run = path.parent.parent
+        manifest = manifests(run, slug)[0]
+        if manifest.is_file():
+            return manifest, result_dir(name, depth, run, json.loads(manifest.read_text())["analyzer"])
+    base = RESULTS / name / depth
+    if not path or path.parent.parent != base or not (path.parent / f"run-{slug}.json").is_file():
+        raise ValueError(f"{shown(verification)} tested no complete assessment in {shown(WORK / 'runs')}/ "
+                         f"or {shown(base)}/")
+    return None, path.parent
 
-    Returns the short commit, or '' when results/ held the same files already, and the
-    number of files copied. A new assessment replaces every file of its slug, so the
-    verification of an earlier assessment goes with it.
+
+def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
+    """Copy the complete parts of a run to its own directory under results/<target>/<depth>/
+    and commit only that directory.
+
+    Returns the short commit, or '' when results/ held the same files already, the number
+    of files copied and the directory. A run with an assessment gets a directory named after
+    its time, analyzer branch and commit, so publishing it again replaces the same files; a
+    run with only a verification goes to the directory of the assessment it tested. Analyzer branches
+    other than dev and main publish no HTML, Markdown or diagrams.
     """
     slug = f"{name}-{depth}"
-    dest = RESULTS / name
     assessment, verification = manifests(run, slug)
     subject, body, count = "", [], 0
     if assessment.is_file():
         manifest = json.loads(assessment.read_text())
-        count += len(publish(assessment.parent, dest, slug, manifest["deliverables"])) + 1
+        dest = result_dir(name, depth, run, manifest["analyzer"])
+    elif verification.is_file():
+        tested, dest = tested_assessment(verification, name, depth)
+        if tested:  # a verification after --resume: its assessment is in the run before it
+            assessment, manifest = tested, json.loads(tested.read_text())
+    else:
+        raise ValueError(f"{shown(run)} has no complete assessment or verification")
+    full = analyzer_of(assessment.parent if assessment.is_file() else dest, slug).get("branch") in FULL_BRANCHES
+    if assessment.is_file():
+        count += len(publish(assessment.parent, dest, slug, manifest["deliverables"], full)) + 1
         shutil.copyfile(assessment, dest / assessment.name)
         analyzer, target = manifest["analyzer"], manifest["target"]
         subject = (f"{name} {depth} ({analyzer['branch']} {analyzer['commit'][:8]}): "
@@ -863,7 +933,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
                  f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
     if verification.is_file():
         manifest = json.loads(verification.read_text())
-        count += len(publish_verification(verification.parent, dest, slug)) + 1
+        count += len(publish_verification(verification.parent, dest, slug, full)) + 1
         shutil.copyfile(verification, dest / verification.name)
         verifier = manifest["verifier"]
         verdicts = summary_value(manifest["summary"], "Verdicts")
@@ -878,8 +948,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
             f"App: {manifest['app']['image']}",
             f"Assessment: {manifest['assessment']}, target @ {manifest['target']['commit'] or 'unknown commit'}",
             f"Cost limit USD {manifest['cost_limit_usd']:g}, profile {manifest['profile']}"]
-    if not subject:
-        raise ValueError(f"{shown(run)} has no complete assessment or verification")
+    body += ["", f"Results: {shown(dest)}/"]
     files = f":(glob){dest.relative_to(ROOT)}/*-{slug}.*"
     git("add", "--all", "--", files, cwd=ROOT)
     sha = ""
@@ -887,7 +956,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
         git("commit", "--quiet", "-m", subject, "-m", "\n".join(body), "--", files, cwd=ROOT)
         sha = git("rev-parse", "--short", "HEAD", cwd=ROOT)
     (run / PUBLISHED_FILE).write_text((sha or "unchanged") + "\n")
-    return sha, count
+    return sha, count, dest
 
 
 class Suite:
@@ -1301,20 +1370,23 @@ class Verifier:
         return ""
 
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
-            app: App | None = None, run_dir: Path | None = None) -> Outcome:
+            app: App | None = None, run_dir: Path | None = None, analyzer: str = "dev") -> Outcome:
         target = self.suite["targets"][name]
         cfg = target.get("app")
         if not cfg:
             return Outcome(name, depth, "skipped", "(no app in suite.toml)", kind="verification")
         say()
         slug = f"{name}-{depth}"
-        # With --verify the run's own assessment, with --verify-only the one published in results/.
-        published = RESULTS / name / f"appsec-assessment-{slug}.yaml"
-        assessment = run_dir / "assessment" / published.name if run_dir else published
+        # With --verify the run's own assessment, with --verify-only the newest one the analyzer
+        # branch published in results/.
+        assessment = (run_dir / "assessment" / f"appsec-assessment-{slug}.yaml" if run_dir
+                      else published_assessment(name, depth, analyzer))
         limit = cost_limit(self.suite, name)
-        if not assessment.is_file():
+        if not assessment or not assessment.is_file():
             steps.begin("Source")
-            steps.end(False, f"no assessment yet; run one first, e.g. make {name}-full-test")
+            steps.end(False, f"no assessment yet; run one first, e.g. make {name}-full-test" if run_dir else
+                      f"no assessment of analyzer {analyzer} in {shown(RESULTS / name / depth)}/; "
+                      f"publish one first, e.g. make {name}-full-test ARGS=--commit")
             return Outcome(name, depth, "skipped", "(no assessment)", kind="verification")
         commit, _ = scanned_commit(assessment)
 
@@ -1331,7 +1403,7 @@ class Verifier:
         outdir = verification_dir(run_dir, name, depth)
         notes = []
         if not run_dir:  # the annotated reports copy the HTML and Markdown of that analyzer
-            made_by = assessment_analyzer(name, slug)
+            made_by = assessment_analyzer(assessment.parent, slug)
             notes.append(("Assessment", f"analyzer {made_by or '(unknown)'}; the annotated reports keep "
                                         "the reports it wrote"))
         started = now()
@@ -1455,6 +1527,136 @@ class Verifier:
                                 "usd": float(cost.group(1)) if cost else None}])
 
 
+def published_tests() -> dict[str, dict]:
+    """The newest published run of each analyzer branch: run directory, target, depth and commit."""
+    newest: dict[str, dict] = {}
+    for run in RESULTS.glob("*/*/*/"):
+        name, depth = run.parent.parent.name, run.parent.name
+        analyzer = analyzer_of(run, f"{name}-{depth}")
+        branch, commit = analyzer.get("branch"), analyzer.get("commit")
+        if isinstance(branch, str) and isinstance(commit, str) and depth in DEPTHS \
+                and run.name > newest.get(branch, {}).get("run", ""):
+            newest[branch] = {"run": run.name, "target": name, "depth": depth, "commit": commit}
+    return newest
+
+
+def analyzer_branches(checkout: Path, base: str = "dev") -> list[dict]:
+    """The branches of the analyzer checkout, local and from origin, without dev and main: newest
+    commit, its age and subject, commits ahead of base, where the branch is and its newest
+    published run. Names the suite cannot take are left out. Reads the checkout, fetches nothing."""
+    out = git("for-each-ref", "--sort=-committerdate",
+              "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(contents:subject)",
+              "refs/heads", "refs/remotes/origin", cwd=checkout)
+    refs: dict[str, dict] = {}
+    for line in out.splitlines():
+        ref, sha, stamp, subject = (line.split("\0") + ["", "", ""])[:4]
+        kind, _, name = ref.removeprefix("refs/").partition("/")
+        if kind == "remotes":
+            name = name.removeprefix("origin/")
+        if name in (*FULL_BRANCHES, "HEAD") or not BRANCH_NAME.fullmatch(name) or not stamp.isdigit():
+            continue
+        entry = refs.setdefault(name, {"name": name, "time": int(stamp), "subject": CONTROL.sub(" ", subject)})
+        entry["local" if kind == "heads" else "origin"] = sha
+        if int(stamp) > entry["time"]:
+            entry.update(time=int(stamp), subject=CONTROL.sub(" ", subject))
+
+    def count(range_: str) -> int | None:
+        done = subprocess.run(["git", "rev-list", "--count", range_, "--"], cwd=checkout, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() else None
+
+    base_ref = next((ref for ref in (f"refs/heads/{base}", f"refs/remotes/origin/{base}")
+                     if count(ref) is not None), None)
+    tested = published_tests()
+    for entry in refs.values():
+        head = entry.get("local") or entry["origin"]
+        entry["ahead"] = count(f"{base_ref}..{head}") if base_ref else None
+        entry["unpushed"] = count(f"{entry['origin']}..{entry['local']}") if "local" in entry and "origin" in entry else 0
+        entry["tested"] = tested.get(entry["name"])
+        if entry["tested"]:
+            entry["since"] = count(f"{entry['tested']['commit']}..{head}")
+    # Suggested first: never tested, or new commits since the last test; then the newest.
+    return sorted(refs.values(), key=lambda e: (e["tested"] is not None and e.get("since") == 0, -e["time"]))
+
+
+def merged(entry: dict) -> bool:
+    """No commit beyond dev: testing it would test dev."""
+    return entry["ahead"] == 0
+
+
+def age(seconds: float) -> str:
+    for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
+        if seconds >= size:
+            return f"{int(seconds // size)} {unit}"
+    return "now"
+
+
+def list_branches(suite: dict) -> int:
+    """--branches: the analyzer's feature branches and which of them to test next."""
+    checkout = Path(suite["analyzer"]["checkout"]).expanduser()
+    try:
+        branches = analyzer_branches(checkout)
+    except (subprocess.CalledProcessError, OSError) as err:
+        say(paint(f"Cannot read the branches of {checkout}: {err}", RED))
+        return 1
+    say(paint(f"appsec-analyzer branches in {checkout}", BOLD) + paint(
+        "  (origin as last fetched; git fetch there for the newest state)", DIM))
+    say()
+    current = now().timestamp()
+    done = [e["name"] for e in branches if merged(e)]
+    branches = [e for e in branches if not merged(e)]
+    rows = []
+    for e in branches:
+        where = ("local+origin" if "local" in e and "origin" in e else "local only" if "local" in e
+                 else "origin only")
+        if e["unpushed"]:
+            where += f", {e['unpushed']} unpushed"
+        test = e["tested"]
+        if not test:
+            last = paint("never", YELLOW)
+        else:
+            last = f"{test['target']} {test['depth']} {test['run'][:8]}"
+            since = e.get("since")
+            last += paint(" ✓ current", GREEN) if since == 0 else paint(
+                f", {since} commit{'s' * (since != 1)} newer" if since else ", newer commits", YELLOW)
+        rows.append((e["name"], age(current - e["time"]), "?" if e["ahead"] is None else f"+{e['ahead']}",
+                     where, last, e["subject"]))
+    head = ("Branch", "Age", "vs dev", "Where")
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(4)]
+    if not rows:
+        say("No branches with commits beyond dev.")
+    say("  " + "  ".join(paint(f"{h:<{w}}", DIM) for h, w in zip(head, widths)) + "  " + paint("Last test", DIM))
+    for row in rows:
+        say("  " + "  ".join(f"{v:<{w}}" for v, w in zip(row, widths)) + f"  {row[4]}")
+        say("  " + paint(" " * (widths[0] + 2) + clip_text(row[5], 90), DIM))
+    if done:
+        say()
+        say(paint(f"  Already in dev, not listed: {len(done)} branch{'es' * (len(done) != 1)} "
+                  f"({clip_text(', '.join(done), 120)})", DIM))
+    if not branches:
+        return 0
+    first = branches[0]
+    if first["tested"] and first.get("since") == 0:
+        return 0
+    target = suite["defaults"]["targets"][0]
+    say()
+    field("Next", f"{first['name']}")
+    if "local" in first:
+        field("Run", f"make {target}-assess ANALYZER={first['name']} DEPTH=quick ARGS=--commit")
+    else:
+        field("Run", f"git -C {checkout} branch --track {first['name']} origin/{first['name']}")
+        say(" " * (LABEL_WIDTH + 3) + f"make {target}-assess ANALYZER={first['name']} DEPTH=quick ARGS=--commit")
+    if "origin" in first:
+        field("On GitHub", f"gh workflow run scan-suite.yml -f target={target}-assess -f depth=quick "
+                           f"-f analyzer={first['name']}")
+    field("Compare", f"./compare-runs.py {target} {first['name']} --depth quick")
+    return 0
+
+
+def clip_text(text: str, width: int) -> str:
+    return text if len(text) <= width else text[:width - 1] + "…"
+
+
 def list_targets(suite: dict) -> None:
     defaults = suite["defaults"]["targets"]
     rows = []
@@ -1509,7 +1711,8 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
             plan.append(("Verification", "appsec-verifier sends requests to the app to confirm or "
                                          f"refute each finding{writes}"))
     if commit and not dry_run:
-        plan.append(("Publish", f"copy the results to {shown(RESULTS / name)}/ and commit them"))
+        plan.append(("Publish", f"copy the results to {shown(RESULTS / name / depth)}/<time>_<branch>_<commit>/ "
+                                "and commit them"))
     return plan
 
 
@@ -1639,12 +1842,12 @@ def publish_scans(scans: list[tuple[str, str]]) -> int:
         parts = " + ".join(kind for kind, path in zip(("assessment", "verification"),
                                                       manifests(run, f"{name}-{depth}")) if path.is_file())
         try:
-            sha, count = publish_run(run, name, depth)
+            sha, count, dest = publish_run(run, name, depth)
         except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as err:
             say(f"  {paint('✗', RED, BOLD)} {label}  {shown(run)}: {paint(str(err), RED)}")
             failed = True
             continue
-        say(f"  {paint('✓', GREEN, BOLD)} {label}  {shown(run)} ({parts}) → {shown(RESULTS / name)}/ · "
+        say(f"  {paint('✓', GREEN, BOLD)} {label}  {shown(run)} ({parts}) → {shown(dest)}/ · "
             f"{count} files · " + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
     return 1 if failed else 0
 
@@ -2043,6 +2246,9 @@ def main() -> int:
     parser.add_argument("--checkout", type=Path,
                         help="analyzer checkout to clone (default: [analyzer] checkout in suite.toml)")
     parser.add_argument("--list", action="store_true", help="list the predefined targets")
+    parser.add_argument("--branches", action="store_true",
+                        help="list the analyzer's feature branches, which are untested or changed since "
+                             "their last published run, and the commands to test the next one")
     parser.add_argument("--dry-run", action="store_true",
                         help="run only the analyzer preflight (repository access, provider setup); no model calls")
     parser.add_argument("--resume", action="store_true",
@@ -2111,6 +2317,8 @@ def main() -> int:
     if opts.list:
         list_targets(suite)
         return 0
+    if opts.branches:
+        return list_branches(suite)
 
     targets = select_targets(suite, opts.targets)
     depths = select_depths(suite, opts.depth)
@@ -2163,7 +2371,8 @@ def main() -> int:
         elif opts.resume:
             field("Mode", paint("resume the latest run of each scan", YELLOW))
         elif opts.verify_only:
-            field("Mode", paint("verify only: the assessments already in results/", YELLOW))
+            field("Mode", paint(f"verify only: the newest assessments of analyzer {opts.analyzer} "
+                                "in results/", YELLOW))
         field("Results", f"{shown(WORK / 'runs')}/<target>/<depth>/<time>/; "
               + ("copied to results/ and committed after each scan" if opts.commit and not opts.dry_run
                  else "--publish copies them to results/ and commits them"))
@@ -2248,14 +2457,14 @@ def main() -> int:
                 run_dir = outcomes[-1].run_dir
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"
-                report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir), steps)
+                report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir, opts.analyzer), steps)
             # Not after a failure; a verification skipped for want of an app does not count as one.
             complete = [o for o in outcomes[first:] if o.status == "complete"]
             if opts.commit and complete and not any(o.status in ("failed", "timed out") for o in outcomes[first:]):
                 kind = "publish"
                 steps.begin("Publish")
-                sha, count = publish_run(complete[-1].run_dir, name, depth)
-                steps.end(True, f"{shown(RESULTS / name)}/ · {count} files · "
+                sha, count, dest = publish_run(complete[-1].run_dir, name, depth)
+                steps.end(True, f"{shown(dest)}/ · {count} files · "
                                 + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
                 for outcome in complete:
                     outcome.status, outcome.detail = "committed", sha
