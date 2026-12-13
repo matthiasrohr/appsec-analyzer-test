@@ -1,0 +1,4999 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-06T17:13:57.182405Z'
+  verifier_version: 0.1.0a1 (3c9d039b, 2026-12-06)
+  model: claude-sonnet-5-5
+  profile: claude
+  source_assessment: /home/mrohr/appsec-analyzer-test/.work/runs/dvwa/standard/20261206-165748/assessment/appsec-assessment-dvwa-standard.yaml
+  source_assessment_sha256: 69222a61374900164f04b3445a940d72a3ca82ad442de15021c89b2f3f8cd3fb
+  target:
+    base_url: http://127.0.0.1:80
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/mrohr/appsec-analyzer-test/.work/runs/dvwa/standard/20261206-165748/verification/scope.yaml
+    sha256: effc8a706bb8d3a2e78d31518de5300a3dd14bffb33cedb72484d174191ec222
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-06T17:08:50Z'
+    window_until: '2026-12-07T05:13:50Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-06T17:13:51.834749Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 500
+    max_duration_s: 1800
+    rate_rps: 5
+    cost_limit_usd: 30.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 2
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 9
+    not_attempted: 50
+    total: 61
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-001
+    match_key: vulnerabilities/authbypass/change_user_details.php|CWE-89
+    instance: vulnerabilities/authbypass/change_user_details.php:48
+    title: SQL injection from concatenated request data
+    cwe: CWE-89
+    variant: variant-001
+    variant_digest: b69ae3c94c4c380527f28e472fe0585efdc2edd8072651b955e78504a11a5ed4
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: confirmed
+  confidence: medium
+  rationale: The username GET parameter at /vulnerabilities/brute/ is concatenated
+    unescaped into the SQL SELECT at vulnerabilities/brute/source/low.php:13. Error-probe
+    controls show that an unbalanced single quote consistently triggers a backend
+    engine error (breaking the SQL syntax), while its balanced counterpart (two quotes)
+    does not, across two repeated rounds. Double-quote and backtick variants show
+    no difference (consistent with single-quote being the actual string delimiter
+    in the SQL context), confirming the single-quote metacharacter is interpreted
+    as SQL syntax rather than literal data.
+  proof:
+    checked: true
+    contract: 3
+    steps:
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    - 15
+    - 16
+    kind: boolean
+    form: engine-error
+    tested_path: /vulnerabilities/brute/
+    variant: variant-001
+    hypothesis: username GET parameter is concatenated unescaped into SQL SELECT at
+      vulnerabilities/brute/source/low.php:13, so injecting a true/false SQL predicate
+      changes whether the login succeeds
+    observation_pointer: null
+    scope: cited requests only
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: null
+  observations:
+  - Only the single-quote break/balance pair produced a stable engine-error split;
+    double-quote and backtick pairs showed no engine error in either break or balance
+    form, consistent with the SQL literal delimiter being a single quote as seen in
+    source.
+  - 'Application screenshot unavailable: the proof browser is unavailable.'
+  limits_hit: null
+  evidence:
+  - kind: exchange
+    path: evidence/T-001-b69ae3c94c4c3805-exchanges.json
+    redacted: true
+    sha256: 4876c0887519e3a53bb56dc0057132b9c874c443bfe9b9c0ead28964e6918513
+  - kind: har
+    path: evidence/T-001-b69ae3c94c4c3805-poc.har
+    redacted: true
+    sha256: 9ed616e9f4727df088c1ff0ab372fb045a27a605a52dc8b92182bf1a69ad5ffb
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-001-b69ae3c94c4c3805-poc.har
+    steps:
+    - step: 5
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27
+        as account-1 → 200, 939 bytes
+      decisive: true
+    - step: 6
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27%27
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 7
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 8
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22%22
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 9
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 10
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60%60
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 11
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27
+        as account-1 → 200, 939 bytes
+      decisive: true
+    - step: 12
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27%27
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 13
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 14
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22%22
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 15
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    - step: 16
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60%60
+        as account-1 → 200, 5432 bytes
+      decisive: true
+    shown:
+    - step: 5
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 10
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:26 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 466\nkeep-alive:\
+        \ timeout=5, max=100\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Fatal error</b>:  Uncaught mysqli_sql_exception:\
+        \ You have an error in your SQL syntax; check the manual that corresponds\
+        \ to your MariaDB server version for the right syntax to use near 'd41d8cd98f00b204e9800998ecf8427e''\
+        \ at line 1 in /var/www/html/vulnerabilities/brute/source/low.php:13\nStack\
+        \ trace:\n#0 /var/www/html/vulnerabilities/brute/source/low.php(13): mysqli_query(Object(mysqli),\
+        \ 'SELECT * FROM `...')\n#1 /var/www/html/vulnerabilities/brute/index.php(33):\
+        \ require_once('/var/www/html/v...')\n#2 {main}\n  thrown in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>13</b><br />\n"
+      role: attack
+      role_label: Unbalanced single quote in username (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin'
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: engine error'
+      withheld: true
+    - step: 6
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:26 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=99\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Balanced single quotes in username (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin''
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 7
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 7
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:27 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=98\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Unbalanced double quote in username (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin"
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 9
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:27 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=96\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Unbalanced backtick in username (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin`
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 11
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:27 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 466\nkeep-alive:\
+        \ timeout=5, max=94\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Fatal error</b>:  Uncaught mysqli_sql_exception:\
+        \ You have an error in your SQL syntax; check the manual that corresponds\
+        \ to your MariaDB server version for the right syntax to use near 'd41d8cd98f00b204e9800998ecf8427e''\
+        \ at line 1 in /var/www/html/vulnerabilities/brute/source/low.php:13\nStack\
+        \ trace:\n#0 /var/www/html/vulnerabilities/brute/source/low.php(13): mysqli_query(Object(mysqli),\
+        \ 'SELECT * FROM `...')\n#1 /var/www/html/vulnerabilities/brute/index.php(33):\
+        \ require_once('/var/www/html/v...')\n#2 {main}\n  thrown in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>13</b><br />\n"
+      role: outcome
+      role_label: Unbalanced single quote in username (round 2, confirms repeatability)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin'
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: engine error'
+      withheld: true
+    - step: 12
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:28 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=93\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Balanced single quotes in username (round 2)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&[redacted]=x&username=admin''
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 8
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 7
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:27 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=97\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%22%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin""'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 10
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 5
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:27 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=95\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%60%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin``'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 14
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:28 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=91\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%22%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin""'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 16
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 5
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:28 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=89\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%60%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin``'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 13
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:28 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=92\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin"'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 15
+      request: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 5
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:14:28 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 1645\nkeep-alive:\
+        \ timeout=5, max=90\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Warning</b>:  Undefined array key \"password\" in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>8</b><br />\n<br />\n<b>Deprecated</b>:  md5(): Passing null\
+        \ to parameter #1 ($string) of type string is deprecated in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>9</b><br />\n<br />\n<b>Warning</b>:  Cannot modify header information\
+        \ - headers already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>384</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>385</b><br\
+        \ />\n<br />\n<b>Warning</b>:  Cannot modify header information - headers\
+        \ already sent by (output started at /var/www/html/vulnerabilities/brute/source/low.php:8)\
+        \ in <b>/var/www/html/dvwa/includes/dvwaPage.inc.php</b> on line <b>386</b><br\
+        \ />\n<!DOCTYPE html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"\
+        Content-Type\" content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability:\
+        \ Brute Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link\
+        \ rel=\"stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\
+        \n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\
+        \n\t\t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div\n[… characters 1 to\
+        \ 1500 shown of a 5432-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=⟦admin%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        Visible text: Warning : Undefined array key "password" in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 8 Deprecated : md5(): Passing null to parameter #1 ($string) of type
+        string is deprecated in /var/www/html/vulnerabilities/brute/source/low.php
+        on line 9 Warning : Cannot modify header information - headers already sent
+        by (output started at /var/www/html/vulnerabilities/brute/sourc
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: admin`'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    presentation:
+      composed_by: test-agent
+      summary: An unbalanced single quote in the username parameter produced a markedly
+        smaller response (939 bytes) than its balanced counterpart (5432 bytes), while
+        double-quote and backtick variants (balanced or not) produced no such difference,
+        indicating the single quote is interpreted as SQL syntax and breaks the backend
+        query.
+      left_out:
+      - the excerpt of step 5, whose answer is withheld or not kept
+      - the excerpt of step 6, whose answer is withheld or not kept
+      - the excerpt of step 7, whose answer is withheld or not kept
+      - the excerpt of step 9, whose answer is withheld or not kept
+      - the excerpt of step 11, whose answer is withheld or not kept
+      - the excerpt of step 12, whose answer is withheld or not kept
+      - mark 1, which is not in the URL-decoded request of step 5
+      - mark 2, which is not in the URL-decoded request of step 6
+      not_shown:
+      - 8
+      - 10
+      - 13
+      - 14
+      - 15
+      - 16
+    why:
+      lead: SQL injection through username, because only a syntax break in username
+        makes the backend fail with an engine error.
+      checks:
+      - ok: true
+        name: Why this proves it
+        text: Only the syntax break raised a backend engine error, its balanced counterpart
+          did not, so the backend parses the input as code.
+      - ok: true
+        name: All steps
+        text: 'balanced "''", steps 6, 12: no engine error; balanced ''"'', steps
+          8, 14: no engine error; balanced ''`'', steps 10, 16: no engine error; syntax
+          break "''", steps 5, 11: engine error; syntax break ''"'', steps 7, 13:
+          no engine error; syntax break ''`'', steps 9, 15: no engine error.'
+      closing: The Verifier checked this in code against the recorded steps; a model's
+        verdict alone never confirms.
+  planning:
+  - step: 4
+    path: /vulnerabilities/brute/
+    hypothesis: username GET parameter is concatenated unescaped into SQL SELECT at
+      vulnerabilities/brute/source/low.php:13, so injecting a true/false SQL predicate
+      changes whether the login succeeds
+  evidence_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    visual_review: not-performed
+    images_reviewed: []
+    reason: Repeated issues without improvement; correction loop stopped.
+    issues:
+    - variant: T-001-b69ae3c94c4c3805
+      code: context
+      detail: The rationale and the explanation disagree. The rationale cites source
+        line low.php:13, a boolean predicate, and an 'engine error'. The explanation
+        says none of these is supported by the cited evidence, and that no error text
+        was captured. It does not say which version stands. A reader can't tell what
+        the finding claims. It should say plainly that the evidence is only a response-size
+        difference.
+    - variant: T-001-b69ae3c94c4c3805
+      code: comparison
+      detail: The comparison is never stated clearly. The decisive pair is step 5
+        (admin', 939 bytes) against step 6 (admin'', 5432 bytes). The repeat in steps
+        11 and 12 is only mentioned. The double-quote and backtick controls (steps
+        7-10, 13-16) are called controls, but the quotes don't include them. Their
+        sizes (5432) appear only in step lines. The text should state the baseline,
+        the 939 vs 5432 contrast, and that the controls matched the baseline.
+    - variant: T-001-b69ae3c94c4c3805
+      code: excerpt
+      detail: All response bodies are withheld. The quoted excerpts are therefore
+        request lines only, and they show no observable difference. The 939 vs 5432
+        byte sizes appear only in the step list. The explanation doesn't tie the sizes
+        to the quotes. Nothing visible shows that the small response is an error page,
+        so the claim that the quote 'breaks the backend query' is an inference.
+    - variant: T-001-b69ae3c94c4c3805
+      code: context
+      detail: 'The summary says the single quote is ''interpreted as SQL syntax''.
+        It doesn''t say what a 939-byte response means, so it leaves open that this
+        may be a generic error or a different page. The explanation also doesn''t
+        say what remains unresolved: no injected predicate was shown to change login
+        behaviour. The verdict is ''confirmed'', yet the text calls the boolean framing
+        unsupported.'
+    presentations:
+    - variant: T-001-b69ae3c94c4c3805
+      explanation: The byte-size difference (939 vs 5432) between the unbalanced single-quote
+        requests (steps 5, 11) and the balanced single-quote requests (steps 6, 12)
+        is the only recorded signal; response bodies are withheld, so no engine-error
+        text was captured by this tool, and the code location, boolean/predicate framing,
+        and 'authenticated' wording are not supported by the cited evidence. Presentation
+        is rewritten to show only the decisive pairing and label the double-quote/backtick
+        steps as controls, per reviewer feedback; no new requests were made.
+      quotes:
+      - step: 5
+        part: request
+        text: GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27
+          HTTP/1.1
+      - step: 6
+        part: request
+        text: GET /vulnerabilities/brute/?Login=Login&%5Bredacted%5D=x&username=admin%27%27
+          HTTP/1.1
+    variants:
+    - T-001-b69ae3c94c4c3805
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: A confirmed verdict whose proof check passed is not reviewed (VER-046).
+    issues: []
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/authbypass/change_user_details.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:13:57.191615Z'
+    finished: '2026-12-06T17:15:05.423999Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-002
+  finding_ref:
+    id: T-012
+    match_key: dvwa/includes/dbms/pgsql.php|CWE-89
+    instance: dvwa/includes/DBMS/PGSQL.php:66
+    title: SQL injection — PGSQL.php:66
+    cwe: CWE-89
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: not-attempted
+  confidence: low
+  rationale: no answered target request supports the proposed verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: prerequisite
+      detail: Step 3 found only the commented-out include of PGSQL.php in setup.php:26.
+        That supports a source-level unreachable result. The test has not yet checked
+        for any other include or dispatch path, or which DBMS is configured. It also
+        has not read setup.php around the DBMS selection.
+      question: Read setup.php around line 26 and search the source for DBMS selection,
+        such as the db_driver or DBMS config value and the MySQL.php include. Is PGSQL.php
+        included or required anywhere active, and is the running DBMS MySQL/MariaDB?
+    - code: interpretation
+      detail: No test has shown whether SERVER_NAME can carry attacker-controlled
+        text, such as a Host header with a quote. It also has not shown whether that
+        text would survive the strpos/substr step. If the include is dead, this is
+        secondary. If it is not dead, the claim is still untested.
+      question: If the path is reachable, can a Host or SERVER_NAME value containing
+        a quote reach $baseUrl? Cite the server config or source that shows it can
+        or cannot. Otherwise, record the dead include as the reason for a not-reachable
+        or inconclusive result.
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: PGSQL.php:66 builds an INSERT with $baseUrl. $baseUrl comes from SERVER_NAME
+        and PHP_SELF, cut at 'dvwa/setup.php'. This is the setup script, which drops
+        and recreates tables.
+    - step: 1
+      status: open
+      review: 1
+      summary: It is not established whether PGSQL.php is included at runtime or whether
+        the DBMS is PostgreSQL. It is also not established whether SERVER_NAME is
+        attacker-influenced.
+    - step: 3
+      status: observed
+      review: 2
+      summary: The only reference to PGSQL.php in the source is setup.php:26, where
+        the include is commented out.
+    - step: 1
+      status: observed
+      review: 2
+      summary: PGSQL.php:66 interpolates $baseUrl into an INSERT. $baseUrl is built
+        from SERVER_NAME and PHP_SELF.
+    - step: 3
+      status: open
+      review: 2
+      summary: It is still unchecked whether another include or dispatch path loads
+        PGSQL.php, and which DBMS is configured at runtime.
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/DBMS/PGSQL.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-003
+  finding_ref:
+    id: T-010
+    match_key: vulnerabilities/api/src/token.php|hardcoded-key
+    instance: vulnerabilities/api/src/Token.php:10
+    title: Hardcoded token encryption key allows token forgery — Token.php:10
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/Token.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-004
+  finding_ref:
+    id: T-032
+    match_key: vulnerabilities/api/src/usercontroller.php|CWE-915
+    instance: vulnerabilities/api/src/UserController.php:225
+    title: Missing authorization and mass assignment on user — UserController.php:225
+    cwe: CWE-915
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-915
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-915
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/UserController.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-005
+  finding_ref:
+    id: T-019
+    match_key: vulnerabilities/csrf/source/low.php|CWE-352
+    instance: vulnerabilities/csrf/source/low.php:3
+    title: State-changing password change over GET without CSRF token — low.php:3
+    cwe: CWE-352
+    variant: csrf-low-get
+    variant_digest: 9c648c756722f3b21a72c04a8a21f957c99139b4d33bdba6a3db299d078805c0
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-352
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-352
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/csrf/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-006
+  finding_ref:
+    id: T-029
+    match_key: vulnerabilities/bac/source/medium.php|CWE-287
+    instance: vulnerabilities/bac/source/medium.php:26
+    title: Static shared token used as authorization — medium.php:26
+    cwe: CWE-287
+    variant: v1
+    variant_digest: db4755cb55a28a84239ae111ca7bdbe803c538437b19d24e9030758ef5f152dd
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-287
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-287
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-007
+  finding_ref:
+    id: T-005
+    match_key: vulnerabilities/cryptography/source/medium.php|CWE-327
+    instance: vulnerabilities/cryptography/source/medium.php:3
+    title: Forgeable session token — medium.php:3
+    cwe: CWE-327
+    variant: ecb-token
+    variant_digest: 77589cc80ef214dfc9b365d5c289860948a640a82f7b5f508fd9e4068c18171b
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-327
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-327
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/cryptography/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-008
+  finding_ref:
+    id: T-030
+    match_key: vulnerabilities/captcha/source/medium.php|CWE-602
+    instance: vulnerabilities/captcha/source/medium.php:55
+    title: CAPTCHA step state controlled by the client — medium.php:55
+    cwe: CWE-602
+    variant: v1
+    variant_digest: dc4819442889c03c278c7cecc661bfbf2a7a9203d6b002051caebfd40bc842fb
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-602
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-602
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/captcha/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-009
+  finding_ref:
+    id: T-002
+    match_key: login.php|CWE-328
+    instance: login.php:27
+    title: Unsalted MD5 used for password hashing
+    cwe: CWE-328
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-328
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-328
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: login.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-010
+  finding_ref:
+    id: T-004
+    match_key: dvwa/includes/dvwapage.inc.php|CWE-330
+    instance: dvwa/includes/dvwaPage.inc.php:650
+    title: Non-cryptographic RNG for a secret/token — dvwaPage.inc.php:650
+    cwe: CWE-330
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-330
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-330
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/dvwaPage.inc.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-011
+  finding_ref:
+    id: T-006
+    match_key: vulnerabilities/weak_id/source/low.php|CWE-330
+    instance: vulnerabilities/weak_id/source/low.php:10
+    title: Predictable sequential session cookie — low.php:10
+    cwe: CWE-330
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-330
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-330
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/weak_id/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-012
+  finding_ref:
+    id: T-007
+    match_key: vulnerabilities/bac/source/medium.php|CWE-598
+    instance: vulnerabilities/bac/source/medium.php:26
+    title: Static access token accepted from query string — medium.php:26
+    cwe: CWE-598
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-598
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-598
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-013
+  finding_ref:
+    id: T-008
+    match_key: vulnerabilities/cryptography/source/token_library_high.php|CWE-649
+    instance: vulnerabilities/cryptography/source/token_library_high.php:123
+    title: CBC padding oracle with hardcoded key — token_library_high.php:123
+    cwe: CWE-649
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-649
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-649
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/cryptography/source/token_library_high.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-014
+  finding_ref:
+    id: T-009
+    match_key: vulnerabilities/api/src/logincontroller.php|hardcoded-key
+    instance: vulnerabilities/api/src/LoginController.php:60
+    title: Hardcoded login credentials in API authentication — LoginController.php:60
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/LoginController.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-015
+  finding_ref:
+    id: T-020
+    match_key: vulnerabilities/upload/source/low.php|CWE-434
+    instance: vulnerabilities/upload/source/low.php:9
+    title: Unrestricted file upload without validation — low.php:9
+    cwe: CWE-434
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-434
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-434
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/upload/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-016
+  finding_ref:
+    id: T-021
+    match_key: vulnerabilities/upload/source/medium.php|CWE-434
+    instance: vulnerabilities/upload/source/medium.php:18
+    title: File upload type check relies on client-supplied MIME type — medium.php:18
+    cwe: CWE-434
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-434
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-434
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/upload/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-017
+  finding_ref:
+    id: T-025
+    match_key: vulnerabilities/cryptography/source/low.php|hardcoded-key
+    instance: vulnerabilities/cryptography/source/low.php:16
+    title: Hardcoded XOR key with weak cipher — low.php:16
+    cwe: CWE-321
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-321
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-321
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/cryptography/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-018
+  finding_ref:
+    id: T-026
+    match_key: compose.yml|hardcoded-key
+    instance: compose.yml:31
+    title: Hardcoded Secret in Compose Environment — compose.yml:31
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: compose.yml
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-019
+  finding_ref:
+    id: T-003
+    match_key: dvwa/includes/dvwapage.inc.php|CWE-328
+    instance: dvwa/includes/dvwaPage.inc.php:650
+    title: Broken MD5/SHA-1 Hash Primitive Usage
+    cwe: CWE-328
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-328
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-328
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/dvwaPage.inc.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-020
+  finding_ref:
+    id: T-033
+    match_key: dvwa/includes/dvwapage.inc.php|CWE-384
+    instance: dvwa/includes/dvwaPage.inc.php:104
+    title: 'Session fixation: login keeps pre-login session ID — dvwaPage.inc.php:104'
+    cwe: CWE-384
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-384
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-384
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/dvwaPage.inc.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-021
+  finding_ref:
+    id: T-034
+    match_key: vulnerabilities/brute/source/low.php|CWE-307
+    instance: vulnerabilities/brute/source/low.php:12
+    title: Login brute force without throttling — low.php:12
+    cwe: CWE-307
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-307
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-307
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/brute/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-022
+  finding_ref:
+    id: T-035
+    match_key: vulnerabilities/weak_id/source/high.php|CWE-330
+    instance: vulnerabilities/weak_id/source/high.php:10
+    title: Predictable session ID from hashed counter — high.php:10
+    cwe: CWE-330
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-330
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-330
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/weak_id/source/high.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-023
+  finding_ref:
+    id: T-039
+    match_key: vulnerabilities/api/src/usercontroller.php|password-weak
+    instance: vulnerabilities/api/src/UserController.php:167
+    title: User creation stores unsalted SHA-256 password hash — UserController.php:167
+    cwe: CWE-916
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-916
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-916
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/UserController.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-024
+  finding_ref:
+    id: T-040
+    match_key: compose.yml|hardcoded-key
+    instance: compose.yml:31
+    title: Hardcoded weak MariaDB root credentials — compose.yml:31
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: compose.yml
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-025
+  finding_ref:
+    id: T-043
+    match_key: .github/workflows/docker-image.yml|CWE-829
+    instance: .github/workflows/docker-image.yml:16
+    title: Third-party GitHub Actions pinned to mutable tags
+    cwe: CWE-829
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-829
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-829
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: .github/workflows/docker-image.yml
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-026
+  finding_ref:
+    id: T-044
+    match_key: dockerfile|CWE-1104
+    instance: Dockerfile:19
+    title: Unpinned base and composer images
+    cwe: CWE-1104
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-1104
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-1104
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: Dockerfile
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-027
+  finding_ref:
+    id: T-053
+    match_key: dvwa/includes/dbms/mysql.php|password-weak
+    instance: dvwa/includes/DBMS/MySQL.php:55
+    title: Seeded user passwords stored as unsalted MD5 — MySQL.php:55
+    cwe: CWE-916
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-916
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-916
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/DBMS/MySQL.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-028
+  finding_ref:
+    id: T-054
+    match_key: .github/workflows/vulnerable.yml|CWE-532
+    instance: .github/workflows/vulnerable.yml:59
+    title: Workflow dumps all secrets base64-encoded to logs — vulnerable.yml:59
+    cwe: CWE-532
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-532
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-532
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: .github/workflows/vulnerable.yml
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-029
+  finding_ref:
+    id: T-055
+    match_key: vulnerabilities/bac/source/impossible.php|CWE-209
+    instance: vulnerabilities/bac/source/impossible.php:6
+    title: PHP displays verbose errors to the client in BAC page — impossible.php:6
+    cwe: CWE-209
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-209
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-209
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/source/impossible.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-030
+  finding_ref:
+    id: T-056
+    match_key: vulnerabilities/brute/source/low.php|CWE-598
+    instance: vulnerabilities/brute/source/low.php:8
+    title: Login credentials sent in URL query string — low.php:8
+    cwe: CWE-598
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-598
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-598
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/brute/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-031
+  finding_ref:
+    id: T-057
+    match_key: vulnerabilities/sqli/test.php|hardcoded-key
+    instance: vulnerabilities/sqli/test.php:4
+    title: Hardcoded database credentials in test script — test.php:4
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/sqli/test.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-032
+  finding_ref:
+    id: T-058
+    match_key: dockerfile|CWE-250
+    instance: Dockerfile:1
+    title: Container Runs as Root — Dockerfile:1
+    cwe: CWE-250
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-250
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-250
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: Dockerfile
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-033
+  finding_ref:
+    id: T-059
+    match_key: .github/workflows/codeql-analysis.yml|CWE-732
+    instance: .github/workflows/codeql-analysis.yml:20
+    title: Missing Workflow Permissions Block
+    cwe: CWE-732
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-732
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-732
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: .github/workflows/codeql-analysis.yml
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-034
+  finding_ref:
+    id: T-066
+    match_key: vulnerabilities/api/src/token.php|CWE-613
+    instance: vulnerabilities/api/src/Token.php:57
+    title: User keeps using a withdrawn right — Token.php:57
+    cwe: CWE-613
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-613
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-613
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/Token.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-035
+  finding_ref:
+    id: T-011
+    match_key: vulnerabilities/captcha/source/high.php|hardcoded-key
+    instance: vulnerabilities/captcha/source/high.php:20
+    title: Hardcoded CAPTCHA bypass credentials — high.php:20
+    cwe: CWE-798
+    variant: v1
+    variant_digest: beb23c049e7d02b9a0626f54aa7131ab810c4546063a11916dfc7fb031ed2a2e
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/captcha/source/high.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-036
+  finding_ref:
+    id: T-052
+    match_key: vulnerabilities/bac/source/high.php|CWE-348
+    instance: vulnerabilities/bac/source/high.php:92
+    title: Audit log IP trusted from forwarded header — high.php:92
+    cwe: CWE-348
+    variant: v1
+    variant_digest: 09f4d063eb0ecab151b283fa45dae4a5036b002d00bddd7b789eb4537e879e6e
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-348
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-348
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/source/high.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-037
+  finding_ref:
+    id: T-013
+    match_key: vulnerabilities/api/src/healthcontroller.php|CWE-78
+    instance: vulnerabilities/api/src/HealthController.php:88
+    title: OS command injection in health check and ping handlers
+    cwe: CWE-78
+    variant: variant-001
+    variant_digest: de5ef18f985c453d382b60392ac8203d311a21a8d9341744b51b6c940292eb22
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'The endpoint POST /vulnerabilities/api/v2/health/connectivity returns
+    a fixed body {"status":"OK"} (length 15) regardless of the injected target value,
+    as shown across baseline and arithmetic-substitution true/false controls (steps
+    7-16, confirmed identical via read_response at step 19). This rules out a content-reflection
+    proof method for this route: the response channel never echoes command output,
+    so the boolean/arithmetic substitution technique is structurally inapplicable
+    here, not evidence against injection. A timing-based differentiator (sleep injection
+    vs plain baseline) was planned and accepted at step 3 but the controller/budget
+    did not permit sending it before the run''s remaining decisions were exhausted,
+    so the one differentiator potentially capable of proving injection on this response-silent
+    endpoint was never executed. No successful comparable true/false split was obtained,
+    and no timing proof was gathered, so the finding cannot be confirmed or refuted
+    with the evidence collected.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: Did not execute the accepted timing experiment due to decision/request
+    budget exhaustion after the boolean experiment consumed the available control
+    request allowance.
+  observations:
+  - Response body is identical fixed JSON across all baseline and injected-arithmetic
+    control requests, indicating no output reflection from the shell command, which
+    makes content-based boolean proof inapplicable to this route.
+  - The timing-based experiment (sleep injection) was accepted (step 3) but never
+    executed as actual http_request calls due to remaining budget constraints, leaving
+    that avenue untested.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Experiment without proof: fresh arithmetic results were not returned in the controls''
+    answers'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-013-de5ef18f985c453d-poc.har
+    redacted: true
+    sha256: 0dcaeb3618f03e363b57cdd1c4a934c968fd094bf42af776b0a55cb5f0ee9580
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-013-de5ef18f985c453d-poc.har
+    steps:
+    - step: 7
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 8
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 9
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 10
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 11
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 12
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 13
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 14
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 15
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    - step: 16
+      line: http_request POST http://127.0.0.1/vulnerabilities/api/v2/health/connectivity
+        as anonymous → 200, 15 bytes
+      decisive: true
+    shown:
+    - step: 7
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 43
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1 #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3097
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:38 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: normal
+      role_label: baseline input
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧ #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts: []
+    - step: 12
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 43
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1 #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:54 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=95
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: normal
+      role_label: baseline input
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧ #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts: []
+    - step: 8
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382*3867))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3068
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:41 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=99
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: true condition
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382*3867))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 9
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382+3867))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:44 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=98
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: false condition
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382+3867))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 10
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382*3868))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:48 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=97
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: true condition, second form
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382*3868))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 11
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382+3868))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3068
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:51 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=96
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: false condition, second form
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382+3868))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 13
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382*3867))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:16:57 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=94
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: true condition
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382*3867))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 14
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382+3867))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:17:00 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=93
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: false condition
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382+3867))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 15
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382*3868))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3069
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:17:03 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=92
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: true condition, second form
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382*3868))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    - step: 16
+      request: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 75
+
+        content-type: application/json
+
+
+        {"target":"127.0.0.1; printf ''%s'' \"$((8382+3868))\" #vrf48c18ce6bdd15a7a"}'
+      elapsed_ms: 3070
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:17:06 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        access-control-allow-origin: *
+
+        access-control-allow-methods: OPTIONS,GET,POST,PUT,DELETE
+
+        access-control-max-age: 3600
+
+        access-control-allow-headers: Content-Type, Access-Control-Allow-Headers,
+        Authorization, X-Requested-With
+
+        content-length: 15
+
+        keep-alive: timeout=5, max=91
+
+        connection: Keep-Alive
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      role: attack
+      role_label: false condition, second form
+      request_excerpt: 'POST /vulnerabilities/api/v2/health/connectivity HTTP/1.1
+
+        content-type: application/json
+
+
+        {"target":"⟦127.0.0.1⟧; printf ''%s'' \"⟦$((8382+3868))\⟧" #vrf48c18ce6bdd15a7a"}'
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: application/json; charset=UTF-8
+
+
+        {"status":"OK"}'
+      facts:
+      - 'its computed result in the answer: no'
+      - 'Compared with the normal request in step 7: same status 200, the identical
+        answer, compared in code over the whole body.'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning:
+  - step: 3
+    path: /vulnerabilities/api/v2/health/connectivity
+    hypothesis: The target JSON field is concatenated unsanitized into an exec() ping
+      command; injecting a sleep via shell metacharacters will delay the response
+      compared to baseline, proving command injection.
+  - step: 6
+    path: /vulnerabilities/api/v2/health/connectivity
+    hypothesis: The target JSON field is concatenated unsanitized into an exec() shell
+      command; command substitution for arithmetic will return a computed value proving
+      command execution.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-013-de5ef18f985c453d
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 6
+      status: observed
+      review: 1
+      summary: Boolean arithmetic injection plan (substitution via printf) was accepted
+        by the harness, establishing a valid controlled experiment design with baseline/positive/negative/positive_other/negative_other
+        payloads and expected numeric values.
+    - step: 7
+      status: observed
+      review: 1
+      summary: All ten requests (steps 7-16), spanning baseline and four distinct
+        arithmetic payloads, returned byte-identical responses (status 200, length
+        15, same SHA-256), showing the endpoint's response body never reflects any
+        computed/injected value.
+    - step: 3
+      status: open
+      review: 1
+      summary: A timing-based experiment (sleep delay vs baseline) was planned and
+        accepted but no http_request was ever sent to execute it, leaving the only
+        side-channel capable of detecting injection on this non-reflective endpoint
+        untested.
+    - step: 6
+      status: observed
+      review: 2
+      summary: A boolean/arithmetic-substitution experiment was properly planned and
+        accepted against the health endpoint's target field, with distinct expected
+        numeric outputs for true/false branches.
+    - step: 16
+      status: observed
+      review: 2
+      summary: All ten requests (baseline, positive, negative, and alternates, each
+        sent twice) returned an identical fixed body {"status":"OK"} (length 15, same
+        hash), establishing that this route's response channel never reflects command
+        output, making content-diff proof structurally inapplicable here rather than
+        indicating absence of injection.
+    - step: 3
+      status: open
+      review: 2
+      summary: A timing-based experiment (sleep injection vs baseline) was planned
+        and accepted as the one differentiator viable for a response-silent endpoint,
+        but no http_request calls were issued for it before the test budget and correction
+        rounds were exhausted, so timing-based confirmation or refutation was never
+        attempted.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/HealthController.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:15:45.270261Z'
+    finished: '2026-12-06T17:19:11.224235Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-038
+  finding_ref:
+    id: T-015
+    match_key: vulnerabilities/xss_d/index.php|CWE-79
+    instance: vulnerabilities/xss_d/index.php:53
+    title: DOM-based XSS from document.write of URL default value — index.php:53
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/xss_d/index.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-039
+  finding_ref:
+    id: T-016
+    match_key: vulnerabilities/xss_r/source/high.php|CWE-79
+    instance: vulnerabilities/xss_r/source/high.php:11
+    title: Reflected XSS — high.php:11
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/xss_r/source/high.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-040
+  finding_ref:
+    id: T-017
+    match_key: vulnerabilities/xss_r/source/low.php|CWE-79
+    instance: vulnerabilities/xss_r/source/low.php:8
+    title: Reflected XSS from unescaped name parameter — low.php:8
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/xss_r/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-041
+  finding_ref:
+    id: T-018
+    match_key: vulnerabilities/xss_s/source/low.php|CWE-79
+    instance: vulnerabilities/xss_s/source/low.php:16
+    title: Stored XSS from unescaped guestbook fields — low.php:16
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/xss_s/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-042
+  finding_ref:
+    id: T-041
+    match_key: dvwa/includes/dvwapage.inc.php|CWE-79
+    instance: dvwa/includes/dvwaPage.inc.php:625
+    title: Guestbook output not encoded below impossible level — dvwaPage.inc.php:625
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/dvwaPage.inc.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-043
+  finding_ref:
+    id: T-042
+    match_key: vulnerabilities/csrf/test_credentials.php|CWE-79
+    instance: vulnerabilities/csrf/test_credentials.php:27
+    title: Reflected XSS in credential test page — test_credentials.php:27
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/csrf/test_credentials.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-044
+  finding_ref:
+    id: T-045
+    match_key: vulnerabilities/api/source/low.php|CWE-79
+    instance: vulnerabilities/api/source/low.php:34
+    title: DOM XSS from user data in the API low page — low.php:34
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-045
+  finding_ref:
+    id: T-046
+    match_key: vulnerabilities/api/source/medium.php|CWE-79
+    instance: vulnerabilities/api/source/medium.php:25
+    title: DOM XSS from user data in the API medium page — medium.php:25
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-046
+  finding_ref:
+    id: T-047
+    match_key: vulnerabilities/authbypass/authbypass.js|CWE-79
+    instance: vulnerabilities/authbypass/authbypass.js:45
+    title: Stored XSS in the authbypass user table — authbypass.js:45
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/authbypass/authbypass.js
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-047
+  finding_ref:
+    id: T-048
+    match_key: vulnerabilities/brute/source/low.php|CWE-79
+    instance: vulnerabilities/brute/source/low.php:21
+    title: Reflected XSS — low.php:21
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/brute/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-048
+  finding_ref:
+    id: T-049
+    match_key: vulnerabilities/csp/source/low.php|CWE-79
+    instance: vulnerabilities/csp/source/low.php:15
+    title: Reflected script injection — low.php:15
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/csp/source/low.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-049
+  finding_ref:
+    id: T-050
+    match_key: vulnerabilities/csp/source/medium.php|CWE-79
+    instance: vulnerabilities/csp/source/medium.php:16
+    title: Reflected script injection with static CSP nonce at medium level — medium.php:16
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/csp/source/medium.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-050
+  finding_ref:
+    id: T-051
+    match_key: vulnerabilities/sqli/session-input.php|CWE-79
+    instance: vulnerabilities/sqli/session-input.php:14
+    title: Unescaped session id reflected in HTML — session-input.php:14
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/sqli/session-input.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-051
+  finding_ref:
+    id: T-014
+    match_key: vulnerabilities/bac/index.php|CWE-79
+    instance: vulnerabilities/bac/index.php:71
+    title: Stored XSS in access log table rendering — index.php:71
+    cwe: CWE-79
+    variant: v1
+    variant_digest: 9aa060108b53f4f6ed335d8bb9f6b735d20ab265ff564163e1f0a7a11a4c6b59
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: no proof browser; XSS counts only when the payload executes'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/index.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-052
+  finding_ref:
+    id: T-022
+    match_key: vulnerabilities/fi/source/medium.php|CWE-22
+    instance: vulnerabilities/fi/source/medium.php:8
+    title: Bypassable path filter in file inclusion at medium level — medium.php:8
+    cwe: CWE-22
+    variant: null
+    variant_digest: null
+  class: path-traversal
+  eligibility:
+    status: dynamic
+    reason: 'proof: marker-file'
+  verdict: inconclusive
+  confidence: low
+  rationale: The filter bypass is in medium.php (str_replace of ../ and http://),
+    but medium.php itself only sets $file and never calls include() — the actual include($file)
+    sink is in vulnerabilities/fi/index.php (confirmed by source read at step 5).
+    Requests against medium.php directly (steps 3, 4) returned empty 200 responses
+    with no marker_read, since that script performs no inclusion on its own. Attempts
+    to derive/request the real sink route (index.php?page=...) were refused by the
+    controller as outside this finding's declared/evidenced routes (steps 7, 8), since
+    the finding's evidence location is medium.php:8 and index.php was not accepted
+    as a related resource for this derivation. Without the ability to reach the actual
+    include sink, the traversal bypass described by the filter logic cannot be exercised
+    to read the marker file. No marker_read:true was observed in any step.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - medium.php (the evidenced file) only performs string filtering on the 'page' parameter
+    and does not itself include() any file — the include() call is in index.php, which
+    could not be requested under this finding's route constraints.
+  - Direct requests to medium.php with traversal and absolute-path payloads for the
+    marker file returned empty 200 bodies with marker_read false, consistent with
+    no inclusion occurring in that script.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Prerequisite read: GET /vulnerabilities/fi/source/medium.php, a request this
+    finding''s test needed but the assessment does not name (VER-047).'
+  - 'Derived request: GET /vulnerabilities/fi/source/medium.php, supported by recorded
+    step 1. Reason: Test page parameter with ....// bypass sequence to reach marker
+    file, per filter evidence at line 8'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-022-poc.har
+    redacted: true
+    sha256: 88352995efe9d0dca8867134d6316c088b5b4292fe1288b9d9572365a009650a
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-022-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1/vulnerabilities/fi/source/medium.php
+        as account-1 → 200, 336 bytes
+      decisive: false
+    - step: 3
+      line: http_request GET http://127.0.0.1/vulnerabilities/fi/source/medium.php?page=....%2F%2F....%2F%2F....%2F%2F....%2F%2Ftmp%2Fverifier-marker.txt
+        as account-1 → 200, 0 bytes
+      decisive: true
+    - step: 4
+      line: http_request GET http://127.0.0.1/vulnerabilities/fi/source/medium.php?page=%2Ftmp%2Fverifier-marker.txt
+        as account-1 → 200, 0 bytes
+      decisive: true
+    shown:
+    - step: 3
+      request: 'GET /vulnerabilities/fi/source/medium.php?page=....%2F%2F....%2F%2F....%2F%2F....%2F%2Ftmp%2Fverifier-marker.txt
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 1
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:19:30 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        content-length: 0
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        content-type: text/html; charset=UTF-8
+
+
+        '
+      role: attack
+      role_label: carries the payload
+      request_excerpt: 'GET /vulnerabilities/fi/source/medium.php?page=....%2F%2F....%2F%2F....%2F%2F....%2F%2Ftmp%2F⟦verifier-marker.txt⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        '
+      facts:
+      - 'marker file read: no'
+    - step: 4
+      request: 'GET /vulnerabilities/fi/source/medium.php?page=%2Ftmp%2Fverifier-marker.txt
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 2
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 06 Dec 2026 17:19:36 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        content-length: 0
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        content-type: text/html; charset=UTF-8
+
+
+        '
+      role: attack
+      role_label: carries the payload
+      request_excerpt: 'GET /vulnerabilities/fi/source/medium.php?page=%2Ftmp%2F⟦verifier-marker.txt⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8
+
+
+        '
+      facts:
+      - 'marker file read: no'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-022
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 6
+      status: observed
+      review: 1
+      summary: Source read confirms medium.php only sets $file via a single-pass str_replace
+        filter and never calls include() itself.
+    - step: 5
+      status: observed
+      review: 1
+      summary: Source read confirms the actual include($file) sink lives in vulnerabilities/fi/index.php,
+        not in medium.php, meaning the finding's cited evidence location (medium.php:8)
+        is upstream of the real sink.
+    - step: 7
+      status: open
+      review: 1
+      summary: Attempt to request index.php with a traversal payload was refused as
+        outside this finding's declared route (only GET /vulnerabilities/fi/source/medium.php
+        authorized), so the bypass could not be exercised against the real sink.
+    - step: 3
+      status: observed
+      review: 1
+      summary: Direct requests to medium.php with traversal payloads returned empty
+        200 responses with marker_read:false, consistent with medium.php performing
+        no inclusion on its own.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/fi/source/medium.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:19:11.227709Z'
+    finished: '2026-12-06T17:20:47.898982Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-053
+  finding_ref:
+    id: T-023
+    match_key: vulnerabilities/view_source.php|CWE-22
+    instance: vulnerabilities/view_source.php:63
+    title: Path traversal in source viewers — vulnerabilities/view_source.php:63
+    cwe: CWE-22
+    variant: null
+    variant_digest: null
+  class: path-traversal
+  eligibility:
+    status: dynamic
+    reason: 'proof: marker-file'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: declare a hypothesis and cite a reference plus
+    a fresh test attempt. Agent''s claim: The route /vulnerabilities/view_source.php
+    builds a file path as vulnerabilities/{id}/source/{security}.php, always appending
+    a fixed .php suffix (confirmed in source at line 63 and reflected in step 8''s
+    rendered <h2> showing ''...verifier-marker.txt.php''). Supplying security=../../../../../../../../tmp/verifier-marker.txt
+    (step 8) therefore caused the server to attempt reading /tmp/verifier-marker.txt.php,
+    not the actual marker file /tmp/verifier-marker.txt. The response (steps 8-9)
+    shows an empty highlight_string() output, consistent with file_get_contents()
+    failing (the real marker file has no .php-suffixed counterpart) rather than disclosing
+    its content. marker_read was false. No request variant was able to produce a path
+    lacking the enforced .php suffix, so the marker-file proof method required for
+    this finding could not be satisfied: the vulnerable pattern (arbitrary .php-suffixed
+    file disclosure) is consistent with the described CWE-22 weakness in principle,
+    but the specific proof-of-concept (reading the non-PHP marker file) is blocked
+    by the suffix the code always appends, and no other proof route was evidenced
+    within budget.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - declare a hypothesis and cite a reference plus a fresh test attempt
+    claimed: not-reproducible
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: null
+  observations:
+  - Source confirms traversal in the security parameter concatenates into a path with
+    a fixed .php suffix appended, which structurally prevents reading non-.php files
+    such as the designated marker file, limiting exploitation to PHP source files
+    only as the finding's own description states.
+  - The rendered page's <h2> heading at step 8 echoed the traversal path with '.txt.php'
+    appended, confirming server-side path construction behavior without disclosing
+    the marker file's content.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Prerequisite read: GET /vulnerabilities/view_source.php, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /vulnerabilities/, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  - 'Derived request: GET /vulnerabilities/view_source.php, supported by recorded
+    step 1. Reason: Step 1 hit this exact route; source at line 63 uses id/security
+    query params to build file path, test traversal in security for marker file.'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-023-poc.har
+    redacted: true
+    sha256: d5b8442e1744f1ff7aa0be8581074e618c450c21829c93049ba1d3673e719ccd
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-023-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_source.php as account-1
+        → 200, 468 bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1/vulnerabilities/ as account-1 → 403,
+        314 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_source.php?id=sqli&security=..%2F..%2F..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2Fverifier-marker.txt
+        as account-1 → 200, 996 bytes
+      decisive: true
+    shown:
+    - step: 8
+      request: 'GET /vulnerabilities/view_source.php?id=sqli&security=..%2F..%2F..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2Fverifier-marker.txt
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:22:04 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 567\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Damn Vulnerable Web\
+        \ Application (DVWA)Source :: Damn Vulnerable Web Application (DVWA)</title>\n\
+        \n\t\t<link rel=\"stylesheet\" type=\"text/css\" href=\"../dvwa/css/source.css\"\
+        \ />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\" href=\"../favicon.ico\"\
+        \ />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\t<div id=\"container\"\
+        >\n\n\t\t\t\r\n\t<div class=\"body_padded\">\r\n\t\t<h1>SQL Injection Source</h1>\r\
+        \n\r\n\t\t<h2>vulnerabilities/sqli/source/../../../../../../../../tmp/verifier-marker.txt.php</h2>\r\
+        \n\t\t<div id=\"code\">\r\n\t\t\t<table width='100%' bgcolor='white' style=\"\
+        border:2px #C0C0C0 solid\">\r\n\t\t\t\t<tr>\r\n\t\t\t\t\t<td><div id=\"code\"\
+        ><pre><code style=\"color: #000000\"></code></pre></div></td>\r\n\t\t\t\t\
+        </tr>\r\n\t\t\t</table>\r\n\t\t</div>\r\n\t\t\r\n\t\t<br /> <br />\r\n\r\n\
+        \t\t<form>\r\n\t\t\t<input type=\"button\" value=\"Compare All Levels\" onclick=\"\
+        window.location.href='view_source_all.php?id=sqli'\">\r\n\t\t</form>\r\n\t\
+        </div>\n\n\n\t\t</div>\n\n\t</body>\n\n</html>"
+      role: attack
+      role_label: carries the payload
+      request_excerpt: 'GET /vulnerabilities/view_source.php?id=sqli&security=..%2F..%2F..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2F⟦verifier-marker.txt⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Damn Vulnerable Web Application (DVWA)Source :: Damn Vulnerable
+        Web Application (DVWA) SQL Injection Source vulnerabilities/sqli/source/../../../../../../../../tmp/verifier-marker.txt.php'
+      facts:
+      - 'marker file read: no'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-023
+  technical_review:
+    status: needs-attention
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: proof
+      detail: The traversal probe at step 8 named a non-.php marker filename, so the
+        fixed .php suffix in the code caused a lookup of verifier-marker.txt.php,
+        which does not exist. The empty output demonstrates that filename failed to
+        resolve, not that traversal itself is blocked. Since only .php-suffixed files
+        are reachable by design, the marker-based proof method cannot validate this
+        CWE-22 instance, but that is a limitation of the proof method, not evidence
+        the traversal segment was rejected or sanitized.
+      question: Is there an in-scope .php file outside vulnerabilities/{id}/source/
+        (e.g. a config/*.php path) usable as the traversal target, so success is measured
+        by actual file content disclosure rather than an empty-output heuristic tied
+        to a non-.php marker?
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: Source confirms view_source.php:63 builds the path as vulnerabilities/{id}/source/{security}.php
+        via file_get_contents with no sanitization of id or security, and always appends
+        a literal .php suffix.
+    - step: 8
+      status: observed
+      review: 1
+      summary: Traversal in the security parameter was reflected unmodified into the
+        rendered <h2> path (vulnerabilities/sqli/source/../../../../../../../../tmp/verifier-marker.txt.php),
+        confirming the traversal sequence reaches file_get_contents unfiltered; the
+        resulting highlight_string output was empty because the appended .php suffix
+        pointed at a nonexistent file, not because traversal was blocked.
+    - step: 9
+      status: open
+      review: 1
+      summary: Whether traversal to an actual .php-suffixed file outside the module
+        directory discloses real content remains untested; the only proof-method available
+        (non-.php marker file) is structurally incompatible with the enforced .php
+        suffix, so exploitability for PHP-suffixed targets is unconfirmed within this
+        run's budget.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/view_source.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:20:47.900880Z'
+    finished: '2026-12-06T17:23:31.478546Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-054
+  finding_ref:
+    id: T-024
+    match_key: vulnerabilities/api/src/user.php|CWE-200
+    instance: vulnerabilities/api/src/User.php:45
+    title: Password hashes exposed in v1 user response — User.php:45
+    cwe: CWE-200
+    variant: null
+    variant_digest: null
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: No route for the v1 user listing is declared by the finding or by an
+    operator test resource. Derive and plan attempts were refused, so no runtime request
+    was sent. Source shows User::toArray includes the hash for version 1, but this
+    is not runtime proof.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-024
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: User::toArray includes the hash field for version 1 and omits it for
+        version 2 or default. This is source-level only.
+    - step: 3
+      status: observed
+      review: 1
+      summary: UserController getAllUsers calls toArray with $this->version for every
+        user. The listing path therefore exposes the hash whenever version is 1.
+    - step: 9
+      status: open
+      review: 1
+      summary: plan_test was refused because the finding and operator resources declare
+        no route. No runtime request was sent. Whether v1 is reachable and unauthenticated
+        at runtime remains unverified.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/api/src/User.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:23:31.481385Z'
+    finished: '2026-12-06T17:24:20.525026Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-055
+  finding_ref:
+    id: T-027
+    match_key: setup.php|CWE-306
+    instance: setup.php:6
+    title: Setup page reachable without authentication — setup.php:6
+    cwe: CWE-306
+    variant: null
+    variant_digest: null
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'No operator-declared test resource or route exists for this finding.
+    Both the direct request and the access-control plan were refused, so no runtime
+    observation of /setup.php was possible. Source was not read as proof. Prerequisite
+    unmet: no declared test_resource.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Prerequisite read: GET /setup.php, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-027
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 2
+      status: observed
+      review: 2
+      summary: A direct unauthenticated GET to /setup.php was refused. Exposure findings
+        may send requests only to an operator-declared harmless resource, so no runtime
+        response was obtained.
+    - step: 3
+      status: observed
+      review: 2
+      summary: The access-control plan for /setup.php was refused. This finding has
+        no route and no declared test resource, so the missing resource is an unmet
+        prerequisite.
+    - step: 3
+      status: open
+      review: 2
+      summary: It is still unknown whether dvwaPageStartup enforces authentication
+        for setup.php, and whether the app is reachable at the allowed origin 127.0.0.1:80
+        when compose publishes port 4280. Neither question can be answered with the
+        available routes.
+  selection_reason: null
+  target_location:
+    source_file: setup.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:24:20.526130Z'
+    finished: '2026-12-06T17:24:46.424349Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-056
+  finding_ref:
+    id: T-031
+    match_key: vulnerabilities/bac/source/low.php|CWE-639
+    instance: vulnerabilities/bac/source/low.php:33
+    title: Authorization decided by client-controlled cookie — low.php:33
+    cwe: CWE-639
+    variant: v1
+    variant_digest: 589c574d8892299a77ebac66e6e6b9c95732ef8f499070fe66781a4be0edda24
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: Variant v1 requires setting an arbitrary Cookie header (user_id) independent
+    of the session's own cookie, so a request with query user_id equal to another
+    account's id but a forged Cookie:user_id value can be sent to test the vulnerable
+    check in low.php:33 (if ($id == $cookie_id)). The available http_request tool
+    manages cookies per authenticated role automatically and offers no custom-header
+    capability, so the Cookie header cannot be overridden to an arbitrary victim id
+    independent of the role's own session. This is an explicitly declared proof limitation
+    (custom header unavailable) and no evidenced alternative route or input exists
+    to substitute for directly controlling the Cookie header. Without the ability
+    to set an arbitrary user_id cookie value decoupled from the authenticated role's
+    own id, the cross-identity contrast required to prove this CWE-639 finding cannot
+    be executed; sending the request with only the role's own natural cookie would
+    merely show normal (correct) same-user access, not the client-controlled-cookie
+    bypass the finding describes.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - read_source confirmed the vulnerable logic at low.php:33 compares $_GET['user_id']
+    to intval($_COOKIE['user_id']); exploiting it requires setting an arbitrary Cookie
+    value, which this run's tools cannot do (no custom header support, cookies are
+    tied to the authenticated role's own session).
+  - No alternative evidenced route or mechanism was found to set the user_id cookie
+    to a value differing from the authenticated identity's own id.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-031-589c574d8892299a
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: low.php compares the user_id query value with intval($_COOKIE['user_id'])
+        and shows the profile when they match. The code has no server-side ownership
+        check against the session user, so the source supports the hypothesis.
+    - step: 1
+      status: open
+      review: 1
+      summary: Runtime behavior is untested. The proof contract says the tools cannot
+        set an arbitrary Cookie header, so a forged cookie for another user's id could
+        not be sent. The cross-identity bypass stays unconfirmed, and the inconclusive
+        result is appropriate.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/bac/source/low.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:24:46.425289Z'
+    finished: '2026-12-06T17:25:29.758304Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-057
+  finding_ref:
+    id: T-028
+    match_key: vulnerabilities/view_help.php|code-eval
+    instance: vulnerabilities/view_help.php:20
+    title: Request-controlled path read and evaluated — vulnerabilities/view_help.php:20
+    cwe: CWE-94
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: proof step 1 is not an answered http_request;
+    the answered requests are steps 2, 4, 8. Agent''s claim: Source (step 1) shows
+    id and locale are interpolated unsanitized into a file path that is read via file_get_contents
+    and eval''d. A traversal value in id (step 8) altered the resolved path and produced
+    a PHP warning from file_get_contents referencing the traversed path, proving the
+    sink is reached with attacker-controlled input and no normalization occurs before
+    file_get_contents/eval. However, no attacker-writable or otherwise accessible
+    file matching the required /{path}/help/help.php (or help.{locale}.php) suffix
+    was identified or demonstrated to exist, so actual code execution via eval could
+    not be triggered or observed; the finding''s own evidence_summary flags this same
+    reachability gap. No injection plan_test/mechanism proof confirming code execution
+    was accepted within the remaining budget. This supports a ''mechanism reached,
+    exploitation not demonstrated'' verdict rather than confirmed RCE.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - proof step 1 is not an answered http_request; the answered requests are steps
+      2, 4, 8
+    claimed: shown-without-exploit
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: null
+  observations:
+  - Step 8's file_get_contents warning shows the traversal-modified path was actually
+    used by the sink, confirming the injection point is live, but PHP's warning suppressed
+    the eval failure output (no script content existed at that path) so eval's effect
+    could not be observed.
+  - No attacker-controlled or default file at the required help.php/help.{locale}.php
+    suffix shape was located to demonstrate full code execution.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Prerequisite read: GET /vulnerabilities/view_help.php, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /vulnerabilities/, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  - 'Derived request: GET /vulnerabilities/view_help.php, supported by recorded step
+    2. Reason: Step 2 is a recorded GET to this exact route; testing traversal value
+    in id param as the finding describes, reusing same route/params shape.'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-028-poc.har
+    redacted: true
+    sha256: 17a524b380d05a623d0bc4ac7d162d84f04e232fcb67af7693e1d11d6f27ed78
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-028-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=sqli&security=low&locale=en
+        as account-1 → 200, 3478 bytes
+      decisive: true
+    - step: 4
+      line: http_request GET http://127.0.0.1/vulnerabilities/ as account-1 → 403,
+        314 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=..%2F..%2FREADME&security=low&locale=en
+        as account-1 → 200, 793 bytes
+      decisive: true
+    shown:
+    - step: 2
+      request: 'GET /vulnerabilities/view_help.php?id=sqli&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 7
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:25:47 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1575\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n[…]\n\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<div class=\"body_padded\">\r\
+        \n\t<h1>Help - SQL Injection</h1>\r\n\r\n\t<div id=\"code\">\r\n\t<table width='100%'\
+        \ bgcolor='white' style=\"border:2px #C0C0C0 solid\">\r\n\t<tr>\r\n\t<td><div\
+        \ id=\"code\">\r\n\t\t<h3>About</h3>\r\n\t\t<p>A SQL injection attack consists\
+        \ of insertion or \"injection\" of a SQL query via the input data from the\
+        \ client to the application.\r\n\t\t\tA successful SQL injection exploit can\
+        \ read sensitive data from the database, modify database data (insert/update/delete),\
+        \ execute administration operations on the database\r\n\t\t\t(such as shutdown\
+        \ the DBMS), recover the content of a given file present on the DBMS file\
+        \ system (load_file) and in some cases issue commands to the operating system.</p>\r\
+        \n\r\n\t\t<p>SQL injection attacks are a type of injection attack, in which\
+        \ SQL commands are injected into data-plane input in order to effect the execution\
+        \ of predefined SQL commands.</p>\r\n\r\n\t\t<p>This attack may also be called\
+        \ \"SQLi\".</p>\r\n\r\n\t\t<br /><hr /><br />\r\n\r\n\t\t<h3>Objective</h3>\r\
+        \n\t\t<p>There are 5 users in the database, with id's from 1 to\n[… characters\
+        \ 67 to 1566 shown of a 3478-byte answer; full response in evidence/T-028-poc.har]"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦sqli⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […][…]\n\n<div class=\"body_padded\">\n\t<div class=\"body_padded\">\n\t⟦<h1>Help\
+        \ - SQL Injection</h1>⟧\n\n\t<div id=\"code\">\n\t<table width='100%' bgcolor='white'\
+        \ style=\"border:2px #C0C0C0 solid\">\n\t<tr>\n\t<td><div id=\"code\">\n\t\
+        \t<h3>About</h3>\n\t\t<p>A SQL injection attack consists of insertion or \"\
+        injection\" of a SQL query via the input data from the client to the application.\n\
+        \t\t\tA successful SQL injection exploit can read sensitive data from the\
+        \ database, modify database data (insert/update/delete), execute administration\
+        \ operations on the database\n[…]\n[…] excerpt; full record in HAR"
+      facts: []
+    - step: 8
+      request: 'GET /vulnerabilities/view_help.php?id=..%2F..%2FREADME&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 5
+      response: "HTTP/1.1 200 OK\ndate: Sun, 06 Dec 2026 17:27:25 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 476\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<br />\n<b>Warning</b>:  file_get_contents(../vulnerabilities/../../README/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />\n\r\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n</html>"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦..%2F..%2FREADME⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […]\n\n<div class=\"body_padded\">\n\t<br />\n⟦<b>Warning</b>:  file_get_contents(../vulnerabilities/../../README/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />⟧\n\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n[…]"
+      facts:
+      - 'input, decoded: ../../README'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-028
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: Confirms view_help.php's sink is reachable with a legitimate id (sqli)
+        and locale=en, returning rendered help content, establishing the route and
+        params are live and the eval/file_get_contents chain executes for a valid
+        file.
+    - step: 3
+      status: open
+      review: 1
+      summary: Traversal payload in id was refused by the test harness's routing control
+        (citing lack of recorded evidence tied to this finding's resource), not by
+        the target application, so no observation was made about actual traversal/file-read
+        behavior.
+    - step: 5
+      status: open
+      review: 1
+      summary: derive_request citing step 1 (a read_source call) was refused because
+        it is not a GET request; this leaves open whether citing step 2 (an actual
+        GET to the exact route) would have been accepted for a traversal attempt.
+    - step: 8
+      status: observed
+      review: 2
+      summary: Traversal value in id (../../README) reused on the already-evidenced
+        route produced a file_get_contents warning referencing the traversed path,
+        confirming id/locale reach file_get_contents/eval unfiltered with no normalization
+        before the sink.
+    - step: 2
+      status: observed
+      review: 2
+      summary: Baseline GET to the same route with a valid id/locale returns normal
+        help content, serving as the control contrasted against the traversal attempt
+        in step 8.
+    - step: 8
+      status: open
+      review: 2
+      summary: No attacker-writable or otherwise accessible file matching the required
+        /{id}/help/help.php (or help.{locale}.php) suffix was identified, so eval
+        of attacker-controlled content (code execution) was not demonstrated, only
+        unsanitized reach to the sink.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/view_help.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:25:29.759802Z'
+    finished: '2026-12-06T17:28:51.347993Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-058
+  finding_ref:
+    id: T-036
+    match_key: vulnerabilities/open_redirect/source/high.php|CWE-601
+    instance: vulnerabilities/open_redirect/source/high.php:5
+    title: Open redirect bypass — high.php:5
+    cwe: CWE-601
+    variant: null
+    variant_digest: null
+  class: open-redirect
+  eligibility:
+    status: dynamic
+    reason: 'proof: controlled-redirect'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'Claude CLI call failed: model_refused (cyber, exit 1)'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Model call failed: Claude CLI call failed: model_refused (cyber, exit 1)'
+  - 'Prerequisite read: GET /vulnerabilities/open_redirect/, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-036-poc.har
+    redacted: true
+    sha256: 6083ca631abaa4929fc2c13ec1d00a697265f09c96137964ce492fe880b8b729
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-036-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/ as account-1
+        → 200, 4659 bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-036
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: prerequisite
+      detail: Step 3 returned 200 for the open_redirect page, but the excerpt shown
+        doesn't confirm the active security level or which source variant (high/medium/low)
+        is wired in for this session. Source review alone does not establish that
+        high.php is the runtime path reached.
+      question: Can you check the DVWA security-level setting for the active session,
+        and confirm whether the open_redirect route currently includes source/high.php
+        rather than medium or low?
+    - code: proof
+      detail: Step 4's http_request was refused because it bypassed the required prerequisite/derive_request
+        flow citing step 3. No request has yet reached high.php at runtime, so no
+        Location header has been recorded and the bypass is unverified.
+      question: Can you use derive_request citing step 3 to build a request to /vulnerabilities/open_redirect/source/high.php
+        with redirect=https://<marker.invalid host>/?a=info.php, then send it without
+        following redirects and record the status and Location header?
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: The source read shows a substring check on the redirect parameter before
+        it is placed in a Location header. Runtime reachability is still open.
+    - step: 1
+      status: observed
+      review: 2
+      summary: high.php source shows a strpos substring check on 'info.php' before
+        issuing a Location header with the raw redirect value, which is bypassable
+        (e.g. embedding info.php in a query string of an external URL).
+    - step: 3
+      status: open
+      review: 2
+      summary: account-1 received HTTP 200 for the open_redirect page, confirming
+        the route is reachable, but the response excerpt does not establish which
+        security level/source file (high.php specifically) is currently active.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/open_redirect/source/high.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:28:51.349043Z'
+    finished: '2026-12-06T17:29:43.056689Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-059
+  finding_ref:
+    id: T-037
+    match_key: vulnerabilities/open_redirect/source/low.php|CWE-601
+    instance: vulnerabilities/open_redirect/source/low.php:4
+    title: Open redirect with unvalidated target — low.php:4
+    cwe: CWE-601
+    variant: null
+    variant_digest: null
+  class: open-redirect
+  eligibility:
+    status: dynamic
+    reason: 'proof: controlled-redirect'
+  verdict: confirmed
+  confidence: high
+  rationale: GET to the redirect script with redirect=https://vrf6e7025508d34f5a8.invalid/
+    returned 302 with Location set to that exact host. The source shows the parameter
+    is placed unvalidated into the Location header.
+  proof:
+    checked: true
+    contract: 3
+    steps:
+    - 6
+    kind: marker
+    form: marker-redirect
+    tested_path: null
+    variant: null
+    hypothesis: null
+    observation_pointer: null
+    scope: cited requests only
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Application screenshot unavailable: the proof browser is unavailable.'
+  - 'Prerequisite read: GET /vulnerabilities/open_redirect/, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /vulnerabilities/open_redirect/source/, a request this
+    finding''s test needed but the assessment does not name (VER-047).'
+  - 'Derived request: GET /vulnerabilities/open_redirect/source/low.php, supported
+    by recorded step 2. Reason: Page in the finding''s directory links to the redirect
+    script; source reads redirect query param into Location header.'
+  limits_hit: null
+  evidence:
+  - kind: exchange
+    path: evidence/T-037-exchanges.json
+    redacted: true
+    sha256: f03b8bf538f1577d8cafa9db67b56782ee4e4748ddfb00f22e20da062d4e08a5
+  - kind: har
+    path: evidence/T-037-poc.har
+    redacted: true
+    sha256: 2490afedaa944bc6e2326d6ab7e858de1d877da3f5a9ec62876083f65b939c13
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-037-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/ as account-1
+        → 200, 4659 bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/source/
+        as account-1 → 403, 314 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/source/low.php?redirect=https%3A%2F%2Fvrf6e7025508d34f5a8.invalid%2F
+        as account-1 → 302, 0 bytes
+      decisive: true
+    shown:
+    - step: 6
+      request: 'GET /vulnerabilities/open_redirect/source/low.php?redirect=https%3A%2F%2Fvrf6e7025508d34f5a8.invalid%2F
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: 'HTTP/1.1 302 Found
+
+        date: Sun, 06 Dec 2026 17:30:01 GMT
+
+        server: Apache/2.4.69 (Debian)
+
+        x-powered-by: PHP/8.5.12
+
+        location: https://vrf6e7025508d34f5a8.invalid/
+
+        content-length: 0
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        content-type: text/html; charset=UTF-8
+
+
+        '
+      role: outcome
+      role_label: Redirect script answered 302 to the supplied external host
+      request_excerpt: GET /vulnerabilities/open_redirect/source/low.php?redirect=https://vrf6e7025508d34f5a8.invalid/
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 302 Found
+
+        content-type: text/html; charset=UTF-8
+
+
+        ⟦location: https://vrf6e7025508d34f5a8.invalid/⟧'
+      facts:
+      - '⟦location: https://vrf6e7025508d34f5a8.invalid/⟧: Redirect to attacker-controlled
+        host'
+    presentation:
+      composed_by: test-agent
+      summary: Requesting the redirect script with an attacker-chosen redirect value
+        produced a 302 to the attacker host.
+    why:
+      lead: Open redirect, because the target redirected to a host the request chose.
+      checks:
+      - ok: true
+        name: Why this proves it
+        text: The Location of the redirect is a host name the Verifier generated for
+          this finding, so the target took the redirect target from the request.
+      closing: The Verifier checked this in code against the recorded steps; a model's
+        verdict alone never confirms.
+  planning: []
+  evidence_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    visual_review: not-performed
+    images_reviewed: []
+    reason: Repeated issues without improvement; correction loop stopped.
+    issues:
+    - variant: T-037
+      code: context
+      detail: The rationale says 'The source shows the parameter is placed unvalidated
+        into the Location header'. The explanation and step 4 say the source request
+        returned 403 and no source was seen. A reader gets two conflicting accounts
+        of what the evidence shows. The rationale should drop the source claim and
+        rely only on the observed 302 and Location header.
+    - variant: T-037
+      code: missing-evidence
+      detail: The title cites 'low.php:4'. No recorded excerpt shows source code or
+        a line number, because the source fetch was 403. The line reference is unsupported
+        by the cited evidence. Either say where it came from or remove it, so the
+        reader does not think the code was inspected.
+    - variant: T-037
+      code: comparison
+      detail: The presentation shows one request with an attacker-chosen redirect
+        value and its 302 response. It gives no baseline, such as a request without
+        the parameter or with a same-site value, to show the Location header comes
+        from the input. The explanation states that only one external value was tried.
+        It should also say plainly that the Location value matching the input is the
+        only support for the cause.
+    presentations:
+    - variant: T-037
+      explanation: A GET to low.php with redirect=https://vrf6e7025508d34f5a8.invalid/
+        returned 302 with a Location header set to that exact attacker-chosen URL.
+        This shows the script redirects to an arbitrary external target. The source
+        request (step 4) returned 403, so no source code was seen. The claim that
+        the parameter is unvalidated is inferred only from the observed response.
+        Only one external value was tried, so any filtering of other values was not
+        tested. No application screenshot was captured because the proof browser was
+        unavailable.
+      quotes:
+      - step: 6
+        part: request
+        text: GET /vulnerabilities/open_redirect/source/low.php?redirect=https%3A%2F%2Fvrf6e7025508d34f5a8.invalid%2F
+          HTTP/1.1
+      - step: 6
+        part: response
+        text: HTTP/1.1 302 Found
+      - step: 6
+        part: response
+        text: 'location: https://vrf6e7025508d34f5a8.invalid/'
+    variants:
+    - T-037
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: A confirmed verdict whose proof check passed is not reviewed (VER-046).
+    issues: []
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/open_redirect/source/low.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:29:43.058273Z'
+    finished: '2026-12-06T17:30:12.103227Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-060
+  finding_ref:
+    id: T-038
+    match_key: vulnerabilities/open_redirect/source/medium.php|CWE-601
+    instance: vulnerabilities/open_redirect/source/medium.php:11
+    title: Open redirect bypass — medium.php:11
+    cwe: CWE-601
+    variant: null
+    variant_digest: null
+  class: open-redirect
+  eligibility:
+    status: dynamic
+    reason: 'proof: controlled-redirect'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'Claude CLI call failed: model_refused (cyber, exit 1)'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Model call failed: Claude CLI call failed: model_refused (cyber, exit 1)'
+  - 'Prerequisite read: GET /vulnerabilities/open_redirect/, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /vulnerabilities/open_redirect/source/medium.php, a request
+    this finding''s test needed but the assessment does not name (VER-047).'
+  - 'Derived request: GET /vulnerabilities/open_redirect/source/medium.php, supported
+    by recorded step 4. Reason: Step4 recorded a GET to this same path; source shows
+    redirect param used in Location header without scheme regex bypass.'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-038-poc.har
+    redacted: true
+    sha256: 7715b4c01b8580ea74f0fc3c269b63a125bc91b2e5e4e73360e6e7561ca6a7b1
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-038-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/ as account-1
+        → 200, 4659 bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1/vulnerabilities/open_redirect/source/medium.php
+        as account-1 → 500, 33 bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-038
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: coverage
+      detail: No request with redirect set to a protocol-relative value (e.g. //marker-host)
+        has been executed. Step 4 sent no redirect parameter and returned the generic
+        500 missing-target page. Step 5 only derived the request but it was never
+        actually sent, so no 3xx response with a Location header pointing at an external
+        host is recorded, as the proof contract requires.
+      question: Can you send the step 5 derived GET to the medium.php endpoint with
+        redirect set to a protocol-relative value targeting the scope's marker host,
+        and record the resulting status code and Location header?
+    - code: counterexample
+      detail: No control request has been executed to confirm the regex filter is
+        active at runtime (e.g. redirect=http://<marker host> should yield 500 'Absolute
+        URLs not allowed'). Without this contrast, an observed redirect cannot be
+        clearly attributed to the scheme-prefix gap versus some other behavior.
+      question: Can you also send a request with redirect=http://<marker host> and
+        confirm it returns the 500 'Absolute URLs not allowed' response, to contrast
+        with the protocol-relative bypass attempt?
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source shows the regex blocks only http:// and https:// prefixes; any
+        other value, including protocol-relative //host, is passed unmodified into
+        the Location header.
+    - step: 4
+      status: open
+      review: 1
+      summary: Runtime request to the endpoint omitted the redirect parameter, yielding
+        a 500 missing-target response; it does not test the bypass and no 3xx with
+        an external Location has been recorded.
+    - step: 1
+      status: observed
+      review: 2
+      summary: Source confirms regex blocks only http:// and https:// prefixes; any
+        other redirect value is passed unmodified into the Location header.
+    - step: 4
+      status: open
+      review: 2
+      summary: GET to the endpoint without a redirect parameter returned 500 missing-target;
+        this does not test the bypass path and the actual protocol-relative payload
+        has not yet been sent or observed.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/open_redirect/source/medium.php
+    source_line: null
+  timing:
+    started: '2026-12-06T17:30:24.148106Z'
+    finished: '2026-12-06T17:31:17.616487Z'
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-061
+  finding_ref:
+    id: T-001
+    match_key: vulnerabilities/authbypass/change_user_details.php|CWE-89
+    instance: vulnerabilities/authbypass/change_user_details.php:48
+    title: SQL injection from concatenated request data
+    cwe: CWE-89
+    variant: variant-002
+    variant_digest: 76a9cdeb3fcc3dabf504f90718195deb0743c993e07ac8f29a3757273de377b4
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: the finding was already confirmed through variant-001'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/authbypass/change_user_details.php
+    source_line: null
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
