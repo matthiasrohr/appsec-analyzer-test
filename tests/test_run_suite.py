@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import types
 import unittest
@@ -635,6 +636,13 @@ class Review(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["env"]["PYTHONPATH"], str(self.root / ".work/analyzer/main"))
         self.assertIn(f"verification/{suite.EVIDENCE_FILE}", out)
 
+    def test_a_feature_branch_run_opens_from_its_own_clone(self):
+        (self.root / ".work" / "analyzer" / "feature+x" / ".git").mkdir(parents=True)
+        self.run_of("20261206-100000", branch="feature/x")
+        code, out, run = self.main("--review", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertEqual(run.call_args.kwargs["env"]["PYTHONPATH"], str(self.root / ".work/analyzer/feature+x"))
+
     def test_without_a_complete_assessment_nothing_starts(self):
         self.run_of("20261206-100000", complete=False)
         code, out, run = self.main("--review", "juice-shop")
@@ -1119,6 +1127,50 @@ class CompatWorkflow(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
         line = text.split("      pause_after:", 1)[1].split("options: [", 1)[1].split("]", 1)[0]
         self.assertEqual(sorted(line.split(", ")), sorted(suite.PAUSE_PHASES))
+
+    def test_the_analyzer_branch_is_free_text_checked_before_anything_uses_it(self):
+        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
+        block = text.split("      analyzer:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("type: string", block)
+        self.assertLess(text.index("Check the analyzer branch name"), text.index("ref: ${{ inputs.analyzer }}"))
+
+    def test_the_workflow_check_takes_the_same_names_as_run_suite(self):
+        text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
+        step = text.split("- name: Check the analyzer branch name", 1)[1].split("run: |\n", 1)[1]
+        script = textwrap.dedent(step.split("\n\n", 1)[0])
+        for name in (*BranchName.GOOD, *BranchName.BAD):
+            with self.subTest(name=name):
+                done = subprocess.run(["bash", "-e", "-c", script], env={"ANALYZER": name},
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.assertEqual(done.returncode == 0, name in BranchName.GOOD)
+
+
+class BranchName(unittest.TestCase):
+    """--analyzer takes dev, main or a feature branch, but no name a shell, git or a path could misread."""
+
+    GOOD = ("dev", "main", "feature/pause-after", "fix/issue_12.v2")
+    BAD = ("", "-x", "--upload-pack=x", "..", "a/../b", "a;b", "$(id)", "`id`", "a b", "dev\nmain",
+           "x|y", "x&y", "x>y", "~x", "x:y")
+
+    def test_branch_names(self):
+        for name in self.GOOD:
+            self.assertEqual(suite.branch_name(name), name)
+        for name in self.BAD:
+            with self.subTest(name=name), self.assertRaises(suite.argparse.ArgumentTypeError):
+                suite.branch_name(name)
+
+    def test_main_rejects_a_bad_name_before_anything_runs(self):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", "--analyzer", "x;id", "juice-shop"]), \
+                mock.patch.object(suite, "Suite") as runner, contextlib.redirect_stderr(out), \
+                self.assertRaises(SystemExit) as exit:
+            suite.main()
+        self.assertEqual(exit.exception.code, 2)
+        runner.assert_not_called()
+
+    def test_a_feature_branch_gets_its_own_clone_beside_the_others(self):
+        self.assertEqual(suite.clone_dir("analyzer", "feature/x"), suite.WORK / "analyzer" / "feature+x")
+        self.assertEqual(suite.clone_dir("analyzer", "dev"), suite.WORK / "analyzer" / "dev")
 
 
 class CompactView(unittest.TestCase):

@@ -50,6 +50,9 @@ WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
 # In each run directory: the analyzer branch that started it, so --resume picks a run of the same branch.
 BRANCH_FILE = "analyzer-branch"
+# --analyzer: dev, main or a feature branch. Only these characters, since the name reaches
+# a shell through make, a git command line and a directory name; no leading '-', no '..'.
+BRANCH_NAME = re.compile(r"(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+")
 # In each run directory of --compact: the analyzer's progress events and its console output.
 PROGRESS_FILE = "progress.jsonl"
 OUTPUT_FILE = "analyzer-output.log"
@@ -421,9 +424,22 @@ def verification_dir(run: Path | None, name: str, depth: str) -> Path:
     return run / "verification"
 
 
+def branch_name(value: str) -> str:
+    """--analyzer: a branch name made only of BRANCH_NAME's characters."""
+    if not BRANCH_NAME.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"not a branch name this suite takes: {value!r} "
+                                         "(letters, digits, '.', '_', '/', '-'; no leading '-', no '..')")
+    return value
+
+
+def clone_dir(kind: str, branch: str) -> Path:
+    """The clone of one branch; feature/x in feature+x, so it never lands inside the clone of feature."""
+    return WORK / kind / branch.replace("/", "+")
+
+
 def prepare_clone(kind: str, cfg: dict, branch: str) -> Path:
     """Clone the local analyzer or verifier checkout once, then move to the tip of its branch."""
-    clone = WORK / kind / branch
+    clone = clone_dir(kind, branch)
     checkout = str(Path(cfg["checkout"]).expanduser())
     if not (clone / ".git").exists():
         clone.parent.mkdir(parents=True, exist_ok=True)
@@ -1646,7 +1662,7 @@ def review_scan(cfg: dict, name: str, depth: str) -> int:
         return 1
     branch_file = run / BRANCH_FILE
     branch = branch_file.read_text().strip() if branch_file.is_file() else "dev"
-    clone = WORK / "analyzer" / branch
+    clone = clone_dir("analyzer", branch)
     if not (clone / ".git").exists():
         say(paint(f"The analyzer clone {shown(clone)} is missing; a scan with --analyzer {branch} creates it.", RED))
         return 1
@@ -2018,8 +2034,9 @@ def main() -> int:
                              "(default: [defaults] targets in suite.toml)")
     parser.add_argument("--depth", action="append", choices=(*DEPTHS, "all"),
                         help="assessment depth, repeatable (default: [defaults] depths)")
-    parser.add_argument("--analyzer", choices=("dev", "main"), default="dev",
-                        help="analyzer branch of the local checkout (default: dev)")
+    parser.add_argument("--analyzer", type=branch_name, default="dev", metavar="BRANCH",
+                        help="analyzer branch of the local checkout: dev, main or a feature branch "
+                             "(default: dev)")
     parser.add_argument("--container", action="store_true",
                         help="run the analyzer in its own container image, built from the branch; "
                              f"needs Docker and {' or '.join(CREDENTIALS)} (or {TOKEN_FILE})")

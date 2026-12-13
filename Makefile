@@ -80,6 +80,7 @@
 #
 #   make compat COMPAT="juice-shop dvwa"
 #   make compat COMPAT="'*goat'" PAUSE_AFTER=architecture ANALYZER=main
+#   make compat COMPAT=dvwa ANALYZER=feature/x   a feature branch of the analyzer
 #   make compat-all                    every target in COMPAT_ALL below
 
 DEPTH ?= standard

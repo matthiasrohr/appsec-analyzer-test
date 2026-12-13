@@ -4,6 +4,7 @@
 #   gh workflow run compat-run.yml                       all apps (make compat-all)
 #   gh workflow run compat-run.yml -f app=juice-shop     one app (make compat)
 #   gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f analyzer=main
+#   gh workflow run compat-run.yml -f app=dvwa -f analyzer=feature/x   a feature branch
 name: Compatibility run
 
 on:
@@ -70,9 +71,8 @@ on:
         options: [quick, standard, thorough]
         default: quick
       analyzer:
-        description: "Analyzer branch on GitHub"
-        type: choice
-        options: [dev, main]
+        description: "Analyzer branch on GitHub: dev, main or a feature branch"
+        type: string
         default: dev
 
 permissions:
@@ -95,6 +95,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # The branch name reaches a shell through make: only the characters run-suite.py takes
+      # (BRANCH_NAME), no leading '-', no '..'.
+      - name: Check the analyzer branch name
+        env:
+          ANALYZER: ${{ inputs.analyzer }}
+        run: |
+          if [[ ! "$ANALYZER" =~ ^[A-Za-z0-9._/-]+$ || "$ANALYZER" == -* || "$ANALYZER" == *..* ]]; then
+            echo "::error::not a branch name this workflow takes: letters, digits, '.', '_', '/', '-'; no leading '-', no '..'"
+            exit 1
+          fi
 
       - name: Check out the analyzer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
