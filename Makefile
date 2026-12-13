@@ -1,6 +1,8 @@
 # Shortcuts for run-suite.py, see README.md.
 #
 #   make list                          the targets; ✓ under App: verifiable
+#   make juice-shop-full               full-test, then the Claude review; local only
+#   make juice-shop-review             the Claude review of the latest complete run
 #   make juice-shop-full-test          assessment, app and verifier, all in Docker
 #   make dvwa-full-test DEPTH=quick
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
@@ -166,3 +168,11 @@ score-pin:
 
 %-publish:
 	./run-suite.py --publish --depth $(DEPTH) $*
+
+# Interactive: Claude with this machine's login; not for the GitHub workflows.
+%-full:
+	$(MAKE) --no-print-directory $*-full-test
+	$(MAKE) --no-print-directory $*-review
+
+%-review:
+	./run-suite.py --review --depth $(DEPTH) $*

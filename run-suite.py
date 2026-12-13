@@ -816,6 +816,13 @@ def publishable_run(name: str, depth: str) -> Path | None:
     return next((run for run in candidates if any(m.is_file() for m in manifests(run, slug))), None)
 
 
+def reviewable_run(name: str, depth: str) -> Path | None:
+    """The newest run of this scan with a complete assessment, for --review."""
+    runs = WORK / "runs" / name / depth
+    candidates = sorted((p for p in runs.iterdir() if p.is_dir()), reverse=True) if runs.is_dir() else []
+    return next((run for run in candidates if manifests(run, f"{name}-{depth}")[0].is_file()), None)
+
+
 def publish_run(run: Path, name: str, depth: str) -> tuple[str, int]:
     """Copy the complete parts of a run to results/<target>/ and commit only those files.
 
@@ -1626,6 +1633,35 @@ def publish_scans(scans: list[tuple[str, str]]) -> int:
     return 1 if failed else 0
 
 
+def review_scan(cfg: dict, name: str, depth: str) -> int:
+    """--review: open appsec-analyzer review with Claude on the newest complete assessment of the
+    scan, from the clone of the analyzer branch that made it. Starts no app; the verifier's
+    verdicts come from the run's review context."""
+    say(paint("appsec-analyzer test suite · review", BOLD))
+    say()
+    run = reviewable_run(name, depth)
+    if not run:
+        say(paint(f"No complete assessment in {shown(WORK / 'runs' / name / depth)}/. "
+                  f"Start one with make {name}-full.", RED))
+        return 1
+    branch_file = run / BRANCH_FILE
+    branch = branch_file.read_text().strip() if branch_file.is_file() else "dev"
+    clone = WORK / "analyzer" / branch
+    if not (clone / ".git").exists():
+        say(paint(f"The analyzer clone {shown(clone)} is missing; a scan with --analyzer {branch} creates it.", RED))
+        return 1
+    field("Run", shown(run))
+    field("Analyzer", f"{branch}, from {shown(clone)}")
+    evidence = run / "verification" / EVIDENCE_FILE
+    field("Verifier", f"review context {shown(evidence)}; give Claude this path for the verdicts"
+          if evidence.is_file() else paint("no review context: this run was not verified", YELLOW))
+    say()
+    env = {**os.environ, "PYTHONPATH": str(clone)}
+    command = [cfg["analyzer"]["python"], "-m", "appsec_analyzer", "review", str(run / "assessment"),
+               "--with", "claude"]
+    return subprocess.run(command, env=env, check=False).returncode
+
+
 # --- compact view ------------------------------------------------------------
 
 def live_state(progress: Path) -> tuple[str, str, str]:
@@ -2023,7 +2059,14 @@ def main() -> int:
                              "goes to its run directory and shows only when a scan fails")
     parser.add_argument("--commit", action="store_true",
                         help="publish and commit each scan right after it completed, as --publish does")
+    parser.add_argument("--review", action="store_true",
+                        help="run nothing; open appsec-analyzer review with Claude on the newest complete "
+                             "assessment of one target and depth in .work/runs")
     opts = parser.parse_args()
+    if opts.review and (opts.publish or opts.commit or opts.verify or opts.verify_only or opts.resume
+                        or opts.dry_run or opts.container or opts.local_verifier or opts.pause_after
+                        or opts.compact):
+        parser.error("--review runs nothing; it takes only one target and --depth")
     if opts.publish and (opts.commit or opts.verify or opts.verify_only or opts.resume
                          or opts.dry_run or opts.container or opts.local_verifier):
         parser.error("--publish runs nothing; it takes only targets and --depth")
@@ -2057,6 +2100,10 @@ def main() -> int:
     scans = [(name, depth) for name in targets for depth in depths]
     if opts.publish:
         return publish_scans(scans)
+    if opts.review:
+        if len(scans) != 1:
+            parser.error("--review opens one review; name one target and at most one --depth")
+        return review_scan(suite, *scans[0])
 
     # Printed before anything starts: what the suite tests, and how.
     view = None

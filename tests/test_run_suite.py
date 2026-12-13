@@ -583,6 +583,83 @@ class Publish(unittest.TestCase):
                 self.assertIn("--publish runs nothing", out)
 
 
+class Review(unittest.TestCase):
+    """--review opens appsec-analyzer review on the newest complete assessment and runs nothing else."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for patch in (mock.patch.object(suite, "ROOT", self.root),
+                      mock.patch.object(suite, "WORK", self.root / ".work")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        shutil.copyfile(ROOT / "suite.toml", self.root / "suite.toml")
+        self.runs = self.root / ".work" / "runs" / "juice-shop" / "standard"
+
+    def run_of(self, stamp, complete=True, branch="dev", verified=False):
+        run = self.runs / stamp
+        (run / "assessment").mkdir(parents=True)
+        (run / suite.BRANCH_FILE).write_text(branch + "\n")
+        if complete:
+            suite.manifests(run, "juice-shop-standard")[0].write_text("{}")
+        if verified:
+            (run / "verification").mkdir()
+            (run / "verification" / suite.EVIDENCE_FILE).write_text("{}")
+        return run
+
+    def main(self, *args):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "Verifier") as verifier, \
+                mock.patch.object(suite.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                code = suite.main()
+            except SystemExit as exit:
+                code = exit.code
+        runner.assert_not_called()
+        verifier.assert_not_called()
+        return code, suite.ANSI.sub("", out.getvalue()), run
+
+    def test_the_newest_complete_assessment_opens_from_the_clone_of_its_branch(self):
+        (self.root / ".work" / "analyzer" / "main" / ".git").mkdir(parents=True)
+        self.run_of("20261206-100000", branch="dev")
+        newest = self.run_of("20261206-110000", branch="main", verified=True)
+        self.run_of("20261206-120000", complete=False)  # interrupted: no manifest
+        code, out, run = self.main("--review", "juice-shop")
+        self.assertEqual(code, 0)
+        command = run.call_args.args[0]
+        self.assertEqual(command[-5:], ["appsec_analyzer", "review", str(newest / "assessment"),
+                                        "--with", "claude"])
+        self.assertEqual(run.call_args.kwargs["env"]["PYTHONPATH"], str(self.root / ".work/analyzer/main"))
+        self.assertIn(f"verification/{suite.EVIDENCE_FILE}", out)
+
+    def test_without_a_complete_assessment_nothing_starts(self):
+        self.run_of("20261206-100000", complete=False)
+        code, out, run = self.main("--review", "juice-shop")
+        self.assertEqual(code, 1)
+        self.assertIn("No complete assessment", out)
+        run.assert_not_called()
+
+    def test_without_the_analyzer_clone_nothing_starts(self):
+        self.run_of("20261206-100000")
+        code, out, run = self.main("--review", "juice-shop")
+        self.assertEqual(code, 1)
+        self.assertIn("analyzer clone", out)
+        run.assert_not_called()
+
+    def test_review_takes_one_scan_and_no_run_options(self):
+        cases = (("--verify", "juice-shop"), ("--container", "juice-shop"), ("--publish", "juice-shop"),
+                 ("juice-shop", "dvwa"), ("--depth", "all", "juice-shop"))
+        for args in cases:
+            with self.subTest(args):
+                code, out, run = self.main("--review", *args)
+                self.assertEqual(code, 2)
+                self.assertIn("--review", out)
+                run.assert_not_called()
+
+
 class VerifyTheRunsAssessment(unittest.TestCase):
     """--verify tests the assessment of its own run, --verify-only the one in results/."""
 

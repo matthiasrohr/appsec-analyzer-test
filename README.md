@@ -266,6 +266,8 @@ Kurzformen im `Makefile`:
 
 ```sh
 make list                       # Ziele, ✓ unter App: verifizierbar
+make juice-shop-full            # wie full-test, danach Review mit Claude; nur lokal
+make juice-shop-review          # nur Review des letzten vollständigen Laufs
 make juice-shop-full-test       # Assessment im Container, dann Verifikation
 make dvwa-full-test DEPTH=quick
 make juice-shop-assess          # nur Assessment im Container, ohne App
@@ -318,6 +320,12 @@ verification-juice-shop-standard.review-evidence.json        Review-Kontext wie 
 `evidence/` mit den aufgezeichneten Anfragen, `agent-log.jsonl` und `failed-findings.json` bleiben in `verification/` des Laufs unter `.work/runs/`. Ein neues Assessment löscht beim Veröffentlichen auch die Verifikation desselben Slugs, weil sie nicht mehr dazu passt.
 
 Grenzen: Im Verifier-Image fehlt der Proof-Browser. Chrome braucht einen eigenen Netzwerk-Namespace, den ein Container mit Standardrechten nicht anlegen kann. Im Container-Modus gibt es deshalb weder Screenshots noch HTTP-Bilder im Report, und XSS-Befunde lassen sich nicht bestätigen. Das gilt auch für den GitHub-Workflow.
+
+### Review mit Claude
+
+`make <ziel>-review` (`./run-suite.py --review`) öffnet `appsec-analyzer review --with claude` auf dem neuesten Lauf in `.work/runs/<ziel>/<tiefe>/`, dessen Assessment vollständig ist. Der Analyzer kommt aus dem Klon des Branches, der das Assessment gemacht hat. Die App startet dafür nicht, Konten braucht das Review nicht. Wurde der Lauf verifiziert, nennt die Ausgabe den Pfad zu `verification/review-evidence.json`. Den gibt man Claude für die Urteile des Verifiers. `make <ziel>-full` macht erst `-full-test` und dann das Review. Beides ist interaktiv, läuft mit dem Claude-Login dieses Rechners und ist nicht für die GitHub-Workflows gedacht. Es nimmt nur Läufe aus `.work/runs`, keine veröffentlichten aus `results/`.
+
+Findet der Analyzer in den Reports Werte, die er für Geheimnisse hält, verweigert er das Review („could not be cleared of secrets“). So war es bei Juice Shop, auch über den Workflow-Runner des Analyzers.
 
 ### Lokaler Verifier mit Proof-Browser
 
