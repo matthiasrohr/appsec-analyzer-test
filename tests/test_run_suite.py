@@ -171,6 +171,24 @@ class ConsoleColours(unittest.TestCase):
         self.assertIn("FORCE_COLOR=1", command)
         self.assertFalse(any("NO_COLOR" in part for part in command))
 
+    def test_a_container_gets_a_terminal_only_when_asked(self):
+        runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
+        runner.cfg, runner.image, runner.user = {"python": "python3"}, "img", "1000:0"
+        runner.profile = "claude"
+        self.assertNotIn("--tty", runner.command(["assess"]))
+        command = runner.command(["assess"], tty=True)
+        self.assertLess(command.index("--tty"), command.index("img"))
+        runner.image = None  # the local analyzer inherits the terminal itself
+        self.assertNotIn("--tty", runner.command(["assess"], tty=True))
+
+    def test_a_verifier_container_gets_a_terminal_only_when_asked(self):
+        verifier = suite.Verifier.__new__(suite.Verifier)
+        verifier.local, verifier.image, verifier.user = False, "vimg", "1000:0"
+        app = mock.Mock(container="abc")
+        self.assertNotIn("--tty", verifier.command(["verify"], app, [], []))
+        command = verifier.command(["verify"], app, [], [], tty=True)
+        self.assertLess(command.index("--tty"), command.index("vimg"))
+
 
 class Plan(unittest.TestCase):
     """The steps a scan lists up front are those it runs, in that order."""

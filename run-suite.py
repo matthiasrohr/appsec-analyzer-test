@@ -1029,9 +1029,11 @@ class Suite:
                                                  self.image, steps.elapsed()))))
 
     def command(self, args: list[str] | tuple[str, ...], mount: Path | None = None,
-                network: str | None = None, container_name: str | None = None) -> list[str]:
+                network: str | None = None, container_name: str | None = None,
+                tty: bool = False) -> list[str]:
         """The analyzer command, run from the clone or in its container image; a named
-        container can be stopped from outside."""
+        container can be stopped from outside. tty gives the container a terminal, so that the
+        analyzer draws its live status line, as it does when it runs locally in one."""
         if not self.image:
             return [self.cfg["python"], "-m", "appsec_analyzer", *args]
         # The rights from the analyzer's docs/container.md. The container sees only
@@ -1046,6 +1048,8 @@ class Suite:
             run += ["--network", network]
         if container_name:
             run += ["--name", container_name]
+        if tty:
+            run.append("--tty")
         return [*run, self.image, *args]
 
     def analyzer(self, *args: str, capture: bool = False,
@@ -1121,7 +1125,7 @@ class Suite:
         container = f"appsec-suite-{secrets.token_hex(4)}" if self.image else None
         with open(output, "w") if output else contextlib.nullcontext() as out:
             proc = subprocess.Popen(self.command(args, mount=run_dir, network=app.network if app else None,
-                                                 container_name=container),
+                                                 container_name=container, tty=TTY and not out),
                                     cwd=self.clone, env=self.env, stdout=out,
                                     stderr=subprocess.STDOUT if out else None)
             try:
@@ -1374,8 +1378,9 @@ class Verifier:
         return app.get("intrusive", self.cfg.get("intrusive", False)) is True
 
     def command(self, args: list[str], app: App, mounts: list[tuple[Path, bool]],
-                env_names: list[str]) -> list[str]:
-        """The verifier command in its image, inside the app's network namespace.
+                env_names: list[str], tty: bool = False) -> list[str]:
+        """The verifier command in its image, inside the app's network namespace; tty gives the
+        container a terminal, as for the analyzer.
 
         The rights as for the analyzer's container. The container sees the
         target's results and source read-only and its own output directory, each
@@ -1389,6 +1394,8 @@ class Verifier:
                "--env", "FORCE_COLOR=1", *(f"--env={name}" for name in names)]
         for path, read_only in mounts:
             run += ["--volume", f"{path}:{path}{':ro' if read_only else ''}"]
+        if tty:
+            run.append("--tty")
         return [*run, self.image, *args]
 
     def review_context(self, outdir: Path, assessment: Path) -> str:
@@ -1508,7 +1515,7 @@ class Verifier:
             run_env = {**{k: v for k, v in os.environ.items() if k != "NO_COLOR"}, **env}
             if self.local:
                 run_env["FORCE_COLOR"] = "1"
-            proc = subprocess.Popen(self.command(args, app, mounts, list(env)), env=run_env)
+            proc = subprocess.Popen(self.command(args, app, mounts, list(env), tty=TTY), env=run_env)
             try:
                 code = proc.wait()
             except KeyboardInterrupt:
