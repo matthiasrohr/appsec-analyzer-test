@@ -15,6 +15,8 @@
 #   ./compare-runs.py juice-shop feat/analyzer-module-boundaries --depth quick
 #                                                      that run against the newest dev run, quick
 #   make branches                                      feature branches and which to test next
+#   make publish-all                                   every finished run in .work/runs not yet in
+#                                                      results/: copied there and committed; then git push
 #
 # All shortcuts:
 #
@@ -135,12 +137,16 @@ COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) -
 TOOLS ?= main
 PIN ?=
 
-.PHONY: list branches compat compat-all score-all score-ref score-publish score-pin
+.PHONY: list branches publish-all compat compat-all score-all score-ref score-publish score-pin
 list:
 	./run-suite.py --list
 
 branches:
 	./run-suite.py --branches
+
+# Every complete run of every target and depth that is not published yet, oldest first.
+publish-all:
+	./run-suite.py --publish --all-runs --depth all '*'
 
 compat:
 	@test -n "$(COMPAT)" || { echo 'make compat needs COMPAT="target ..."; all targets: make compat-all'; exit 2; }

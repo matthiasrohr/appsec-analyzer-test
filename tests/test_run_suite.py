@@ -660,6 +660,27 @@ class Publish(unittest.TestCase):
                 self.assertEqual(publish.called, publishes)
                 self.assertEqual("committed abc1234" in suite.ANSI.sub("", out.getvalue()), publishes)
 
+    def test_all_runs_publishes_every_complete_run_not_published_yet_oldest_first(self):
+        self.assertIn("is published already", self.main("--publish", "--all-runs", "--depth", "all", "*")[1])
+        first = self.run_of("20261206-100000")
+        suite.publish_run(first, "juice-shop", "standard")
+        self.run_of("20261206-110000", assessment=False)  # failed: no manifest
+        (self.root / ".work/runs/juice-shop/standard/20261206-110000").mkdir(parents=True)
+        older, newer = self.run_of("20261206-120000"), self.run_of("20261206-130000", branch="feature/x")
+        self.assertEqual(suite.unpublished_runs("juice-shop", "standard"), [older, newer])
+        code, out = self.main("--publish", "--all-runs", "--depth", "all", "*")
+        self.assertEqual(code, 0)
+        self.assertLess(out.index("20261206-120000_dev_aaaaaaaa"), out.index("20261206-130000_feature+x_aaaaaaaa"))
+        self.assertNotIn("dvwa", out)  # scans without a run stay unmentioned
+        self.assertEqual(int(self.git("rev-list", "--count", "HEAD")), 4)  # start + 3 runs
+        code, out = self.main("--publish", "--all-runs", "--depth", "all", "*")
+        self.assertIn("Every complete run in .work/runs/ is published already.", out)
+
+    def test_all_runs_goes_with_publish_only(self):
+        code, out = self.main("--all-runs", "juice-shop")
+        self.assertEqual(code, 2)
+        self.assertIn("--all-runs goes with --publish", out)
+
     def test_publish_takes_only_targets_and_depths(self):
         for option in ("--verify", "--commit", "--dry-run", "--container", "--resume"):
             with self.subTest(option):

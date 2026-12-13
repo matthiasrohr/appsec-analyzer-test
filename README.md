@@ -46,6 +46,10 @@ make juice-shop-full-test DEPTH=quick ARGS=--commit
 
 # einen fertigen Lauf aus .work/runs/ nachträglich nach results/ legen
 make juice-shop-publish DEPTH=quick
+
+# alle fertigen Läufe aus .work/runs/, die noch nicht in results/ liegen, einchecken
+make publish-all
+git push
 ```
 
 `-assess` startet nur den Analyzer, im Docker-Container. `-full-test` startet zusätzlich die App und den Verifier, das geht nur bei Zielen mit ✓ in `make list`. Ein Feature-Branch muss im Analyzer-Checkout als lokaler Branch existieren, siehe [Feature-Branches testen](#feature-branches-testen). Abbrechen mit Strg-C; mit `ARGS=--resume` geht ein abgebrochener Lauf weiter.
@@ -252,9 +256,12 @@ Ein Lauf landet nicht von selbst in `results/` und in der Git-Historie. So kann 
 ./run-suite.py --publish juice-shop                  # neuester vollständiger Lauf von juice-shop, standard
 ./run-suite.py --publish juice-shop dvwa --depth quick
 make juice-shop-publish
+make publish-all                                     # jeder noch nicht veröffentlichte fertige Lauf
 ```
 
 `--publish` startet nichts. Es nimmt je Ziel und Tiefe den neuesten Lauf unter `.work/runs/<ziel>/<tiefe>/`, der ein vollständiges Assessment oder eine vollständige Verifikation hat, egal mit welchem Analyzer-Branch er lief. Es kopiert ihn in ein eigenes Verzeichnis unter `results/<ziel>/<tiefe>/`, siehe [Ablage](#ablage), und committet nur dieses, Assessment und Verifikation eines Laufs zusammen in einem Commit. Ein `--verify-only`-Lauf kommt in das Verzeichnis des Assessments, das er geprüft hat. Bereits gestagte andere Änderungen bleiben außen vor. Der Betreff nennt Ziel, Tiefe, Analyzer-Branch und -Commit, die Befunde und die Zahl der verifizierten Befunde; der Text enthält die Abschlusszusammenfassungen und die Commits von Analyzer, Verifier und Ziel. Danach steht der Commit in `published` im Laufverzeichnis, und ein zweites `--publish` überspringt den Lauf. Haben sich die Dateien gegenüber `results/` nicht geändert, entsteht kein Commit.
+
+`make publish-all` (`./run-suite.py --publish --all-runs --depth all '*'`) nimmt nicht nur den neuesten Lauf je Ziel und Tiefe, sondern jeden fertigen Lauf in `.work/runs/`, der noch nicht veröffentlicht ist, den ältesten zuerst und je Lauf ein Commit. Ziele ohne solchen Lauf erwähnt die Ausgabe nicht. Gepusht wird in beiden Fällen nicht; das macht `git push`.
 
 `--commit` macht dasselbe direkt nach jedem Scan, als letzten Schritt `Publish`, aber nur wenn alle Läufe des Scans vollständig sind. Scheitert die Verifikation, bleibt das vollständige Assessment im Laufverzeichnis, und `--publish` kann es später allein veröffentlichen. Der GitHub-Workflow nutzt `--commit`, weil `.work` den Job nicht überlebt.
 

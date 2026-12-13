@@ -1825,31 +1825,56 @@ def scan_details(outcomes: list[Outcome]) -> None:
             field(label, value)
 
 
-def publish_scans(scans: list[tuple[str, str]]) -> int:
-    """--publish: the newest complete run of each scan to results/, one commit per scan."""
+def unpublished_runs(name: str, depth: str) -> list[Path]:
+    """Every run of this scan with a complete assessment or verification that is not published
+    yet, oldest first, so a verification follows the assessment it tested."""
+    runs = WORK / "runs" / name / depth
+    slug = f"{name}-{depth}"
+    return [run for run in sorted(p for p in runs.iterdir() if p.is_dir())
+            if any(m.is_file() for m in manifests(run, slug)) and not (run / PUBLISHED_FILE).is_file()] \
+        if runs.is_dir() else []
+
+
+def publish_scans(scans: list[tuple[str, str]], every: bool = False) -> int:
+    """--publish: the newest complete run of each scan to results/, one commit per run; with every
+    (--all-runs), each complete run not published yet, and scans without one stay unmentioned."""
     say(paint("appsec-analyzer test suite · publish", BOLD))
     say()
-    failed = False
+    failed, published = False, 0
     for name, depth in scans:
         label = f"{paint(name, BOLD)} · {depth}"
-        run = publishable_run(name, depth)
-        if not run:
-            say(f"  {paint('–', DIM)} {label}  {paint('no complete run in ' + shown(WORK / 'runs' / name / depth), DIM)}")
-            continue
-        if (run / PUBLISHED_FILE).is_file():
-            say(f"  {paint('–', DIM)} {label}  {paint(f'{shown(run)} published already', DIM)}")
-            continue
-        parts = " + ".join(kind for kind, path in zip(("assessment", "verification"),
-                                                      manifests(run, f"{name}-{depth}")) if path.is_file())
-        try:
-            sha, count, dest = publish_run(run, name, depth)
-        except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as err:
-            say(f"  {paint('✗', RED, BOLD)} {label}  {shown(run)}: {paint(str(err), RED)}")
-            failed = True
-            continue
-        say(f"  {paint('✓', GREEN, BOLD)} {label}  {shown(run)} ({parts}) → {shown(dest)}/ · "
-            f"{count} files · " + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
+        if every:
+            work = unpublished_runs(name, depth)
+        else:
+            run = publishable_run(name, depth)
+            if not run:
+                say(f"  {paint('–', DIM)} {label}  "
+                    f"{paint('no complete run in ' + shown(WORK / 'runs' / name / depth), DIM)}")
+                continue
+            if (run / PUBLISHED_FILE).is_file():
+                say(f"  {paint('–', DIM)} {label}  {paint(f'{shown(run)} published already', DIM)}")
+                continue
+            work = [run]
+        for run in work:
+            failed |= not publish_one(run, name, depth, label)
+            published += 1
+    if every and not published:
+        say(f"  Every complete run in {shown(WORK / 'runs')}/ is published already.")
     return 1 if failed else 0
+
+
+def publish_one(run: Path, name: str, depth: str, label: str) -> bool:
+    """Publish one run and report it in one line; False when it failed."""
+    parts = " + ".join(kind for kind, path in zip(("assessment", "verification"),
+                                                  manifests(run, f"{name}-{depth}")) if path.is_file())
+    try:
+        sha, count, dest = publish_run(run, name, depth)
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as err:
+        say(f"  {paint('✗', RED, BOLD)} {label}  {shown(run)}: {paint(str(err), RED)}")
+        return False
+    say(f"  {paint('✓', GREEN, BOLD)} {label}  {shown(run)} ({parts}) → {shown(dest)}/ · "
+        f"{count} files · " + (f"committed {sha}" if sha else "unchanged, nothing to commit"))
+    return True
 
 
 def review_scan(cfg: dict, name: str, depth: str) -> int:
@@ -2271,6 +2296,8 @@ def main() -> int:
     parser.add_argument("--publish", action="store_true",
                         help="run nothing; copy the newest complete run of each selected scan from "
                              ".work/runs to results/ and commit it")
+    parser.add_argument("--all-runs", action="store_true",
+                        help="with --publish: every complete run not published yet, not only the newest")
     parser.add_argument("--pause-after", choices=PAUSE_PHASES, metavar="PHASE",
                         help="let the analyzer stop before the phase after PHASE, a cheap compatibility "
                              "run; a scan that stops there passes, and --resume continues it. PHASE is "
@@ -2293,6 +2320,8 @@ def main() -> int:
     if opts.publish and (opts.commit or opts.verify or opts.verify_only or opts.resume
                          or opts.dry_run or opts.container or opts.local_verifier):
         parser.error("--publish runs nothing; it takes only targets and --depth")
+    if opts.all_runs and not opts.publish:
+        parser.error("--all-runs goes with --publish")
     if opts.local_verifier and not (opts.verify or opts.verify_only):
         parser.error("--local-verifier needs --verify or --verify-only")
     if opts.verify and opts.verify_only:
@@ -2324,7 +2353,7 @@ def main() -> int:
     depths = select_depths(suite, opts.depth)
     scans = [(name, depth) for name in targets for depth in depths]
     if opts.publish:
-        return publish_scans(scans)
+        return publish_scans(scans, opts.all_runs)
     if opts.review:
         if len(scans) != 1:
             parser.error("--review opens one review; name one target and at most one --depth")
