@@ -1,0 +1,3999 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "appsec-analyzer",
+          "version": "0.2.2.dev0",
+          "semanticVersion": "0.2.2.dev0",
+          "rules": [
+            {
+              "id": "T-001",
+              "name": "Tampering/frontend-xss",
+              "shortDescription": {
+                "text": "An attacker submits feedback whose comment contains HTML or script handlers."
+              },
+              "fullDescription": {
+                "text": "An attacker submits feedback whose comment contains HTML or script handlers. The About page concatenates the comment into markup, marks it trusted, and renders it with innerHTML in the gallery, so the payload runs in every visitor's browser and can read the JWT from localStorage."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-79",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "T-002",
+              "name": "Information Disclosure/jwt-stored-in-script-readable-storage",
+              "shortDescription": {
+                "text": "The JWT is kept in localStorage and read by the HTTP interceptor for every outgoing request."
+              },
+              "fullDescription": {
+                "text": "The JWT is kept in localStorage and read by the HTTP interceptor for every outgoing request. Any XSS in the SPA (the app has no CSP in index.html) lets an attacker script read the token and take over the session."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-922",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/922.html"
+            },
+            {
+              "id": "T-003",
+              "name": "Elevation of Privilege/systemic-idor-missing-ownership-checks",
+              "shortDescription": {
+                "text": "The `PUT /api/BasketItems/:id` handler (server.ts:456) loads a resource by a request-supplied id and enforces authentication but no ownership predicate in the handler body, so any authenticated user can access another user's object."
+              },
+              "fullDescription": {
+                "text": "The `PUT /api/BasketItems/:id` handler (server.ts:456) loads a resource by a request-supplied id and enforces authentication but no ownership predicate in the handler body, so any authenticated user can access another user's object."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-004",
+              "name": "Elevation of Privilege/missing-basket-ownership-checks-on-baske",
+              "shortDescription": {
+                "text": "Basket routes require a valid JWT (isAuthorized and appendUserId on /rest/basket) but do not bind the basket id to the authenticated user."
+              },
+              "fullDescription": {
+                "text": "Basket routes require a valid JWT (isAuthorized and appendUserId on /rest/basket) but do not bind the basket id to the authenticated user. The finding covers five places. At routes/coupon.ts:18 applyCoupon loads the basket by path id and updates it without comparing to the caller, so any user can change another user's coupon (PUT /rest/basket/:id/coupon/:coupon, server.ts:642). At routes/order.ts:35 POST /rest/basket/:id/checkout loads the basket by path id and completes the order, so a logged-in attacker can check out or destroy another user's basket items (server.ts:641). GET /rest/basket/:id at server.ts:640 likewise loads a resource by request-supplied id with no ownership predicate, so any authenticated user can access another user's basket."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-005",
+              "name": "Tampering/unpinned-actions-and-unlocked-installs-i",
+              "shortDescription": {
+                "text": "Several workflows rely on mutable or unlocked references."
+              },
+              "fullDescription": {
+                "text": "Several workflows rely on mutable or unlocked references. The finding holds further places beyond those cited (location_count is 8). At .github/workflows/ci.yml:198 the coverage-report job runs coverallsapp/github-action@v2, a movable tag, and passes it GITHUB_TOKEN. If the tag is re-pointed or the action is compromised, attacker code runs on pushes with the token and the coverage artifacts. Other actions in ci.yml are pinned to SHAs. At .github/workflows/image_actions.yml:33 the workflow runs calibreapp/image-actions@main, a branch ref, with GITHUB_TOKEN, plus unpinned create-pull-request@v8 and checkout@v6. A compromise could run attacker code with the token on pushes to master/develop and open or alter pull requests. An if condition limits it to the juice-shop repository and same-repo PRs. At .github/workflows/frontend-bundle-analysis.yml:42 the release bundle workflow installs playwright with no lockfile and then, in the same job, commits and pushes to master with the checked-out credentials. A malicious release or install script could run with push access to master. Triggers are limited to version tags and manual dispatch. At .github/workflows/floating-dependency-compatibility.yml:23 the weekly job installs with lockfile generation disabled, so each run resolves current registry versions and executes their install scripts. A poisoned release runs in CI with no diff signal, though the job produces no artifacts and no secrets are visible to the install step. Scanners flagged the unpinned tag-based references at ci.yml:198 and image_actions.yml:33 as mutable."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Low",
+                "impact": "High",
+                "risk": "Medium",
+                "cwe": "CWE-829",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/829.html"
+            },
+            {
+              "id": "T-006",
+              "name": "Spoofing/passkey-login-issues-session-despite-fai",
+              "shortDescription": {
+                "text": "loginVerify computes verification.verified but calls issuePasskeySession unconditionally."
+              },
+              "fullDescription": {
+                "text": "loginVerify computes verification.verified but calls issuePasskeySession unconditionally. An attacker who knows a victim's credential id, obtainable from login-options by email, submits a forged assertion and receives the victim's JWT."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "Critical",
+                "risk": "Critical",
+                "cwe": "CWE-287",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/287.html"
+            },
+            {
+              "id": "T-007",
+              "name": "Tampering/sql-injection-in-login-credential-lookup",
+              "shortDescription": {
+                "text": "An unauthenticated attacker posts a crafted email value to /rest/user/login."
+              },
+              "fullDescription": {
+                "text": "An unauthenticated attacker posts a crafted email value to /rest/user/login. The value is interpolated into a raw SQL string at routes/login.ts:34, so the attacker can comment out the credential check and log in as any user, including an administrator. The attacker sends a quote-terminated payload that comments out the credential condition, then receives a JWT for the first matching user and uses it on authenticated routes. The TOTP gate at lines 37-46 applies only to accounts with a TOTP secret. More generally, the injection could allow exfiltrating or modifying rows or escalating to full database control."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "Critical",
+                "cwe": "CWE-89",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/89.html"
+            },
+            {
+              "id": "T-008",
+              "name": "Tampering/sql-injection-in-product-search-routes-s",
+              "shortDescription": {
+                "text": "An unauthenticated caller sends GET /rest/products/search?q= with a UNION payload."
+              },
+              "fullDescription": {
+                "text": "An unauthenticated caller sends GET /rest/products/search?q= with a UNION payload. The value is interpolated into a raw SQL string at routes/search.ts:23, so the attacker can read other tables such as Users, including emails and password hashes. The only guard is truncation of q to 200 characters, and the route has no authentication. Altering the query could also allow modifying rows or escalating to full database control."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Critical",
+                "impact": "Critical",
+                "risk": "Critical",
+                "cwe": "CWE-89",
+                "source": "source-scan"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/89.html"
+            },
+            {
+              "id": "T-014",
+              "name": "Tampering/insecure-direct-object-reference",
+              "shortDescription": {
+                "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+              },
+              "fullDescription": {
+                "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Critical",
+                "impact": "Critical",
+                "risk": "Critical",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-015",
+              "name": "Tampering/broken-authorization-routes-wallet-ts-12",
+              "shortDescription": {
+                "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+              },
+              "fullDescription": {
+                "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Critical",
+                "impact": "Critical",
+                "risk": "Critical",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-016",
+              "name": "Elevation of Privilege/code-execution-routes-userprofile-ts-65",
+              "shortDescription": {
+                "text": "An authenticated user sets the username to #{...} via POST /profile."
+              },
+              "fullDescription": {
+                "text": "An authenticated user sets the username to #{...} via POST /profile. When GET /profile renders, the server eval()s the content at routes/userProfile.ts:65, giving server-side JavaScript execution. The attacker would log in, POST a username such as #{process.mainModule.require('child_process').execSync('id')}, request GET /profile with the same cookie, and use the executed code to read secrets or run commands. The scanner traced a persisted record read at routes/userProfile.ts:41 to this executable expression, and noted that attacker control, prerequisites and active configuration need verification. The username is not otherwise validated. The branch is gated by a challenge flag, which is not a security control."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "Critical",
+                "risk": "Critical",
+                "cwe": "CWE-95",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/95.html"
+            },
+            {
+              "id": "T-019",
+              "name": "Spoofing/insecure-jwt-verification",
+              "shortDescription": {
+                "text": "Without an algorithm allowlist the token middleware that guards every authenticated route accepts tokens an attacker signs with a weaker or unintended algorithm, so a forged token passes as any user on every protected route."
+              },
+              "fullDescription": {
+                "text": "Without an algorithm allowlist the token middleware that guards every authenticated route accepts tokens an attacker signs with a weaker or unintended algorithm, so a forged token passes as any user on every protected route."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-347",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-020",
+              "name": "Spoofing/password-reset-by-guessable-security-ans",
+              "shortDescription": {
+                "text": "An unauthenticated attacker posts a victim's email and guessed security answers to the reset endpoint (routes/resetPassword.ts:41)."
+              },
+              "fullDescription": {
+                "text": "An unauthenticated attacker posts a victim's email and guessed security answers to the reset endpoint (routes/resetPassword.ts:41). The answer is checked with an HMAC under a hardcoded key, and no attempt limit is shown. The server.ts registration at line 635 has no rate limiter. By researching or guessing the answer (routes/resetPassword.ts:10), the attacker satisfies the recovery check, sets a new password and takes over the account without the original credential."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-640",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/640.html"
+            },
+            {
+              "id": "T-023",
+              "name": "Spoofing/password-change-does-not-require-current",
+              "shortDescription": {
+                "text": "The current password is verified only when supplied."
+              },
+              "fullDescription": {
+                "text": "The current password is verified only when supplied. An attacker holding a stolen bearer token can call the endpoint without the current parameter and set a new password, taking over the account permanently."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-620",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-024",
+              "name": "Spoofing/password-reset-accepts-a-security-questi",
+              "shortDescription": {
+                "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+              },
+              "fullDescription": {
+                "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-640",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-025",
+              "name": "Spoofing/password-reset-accepts-a-security-questi",
+              "shortDescription": {
+                "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+              },
+              "fullDescription": {
+                "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-640",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-028",
+              "name": "Spoofing/predictable-password-derived-from-oauth-",
+              "shortDescription": {
+                "text": "For Google sign-in the client sets the account password to base64 of the reversed email and uses it to log in with oauth:true."
+              },
+              "fullDescription": {
+                "text": "For Google sign-in the client sets the account password to base64 of the reversed email and uses it to log in with oauth:true. Anyone who knows a victim's email can compute this password and log in to the account via the normal login endpoint."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-1391",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1391.html"
+            },
+            {
+              "id": "T-029",
+              "name": "Tampering/path-traversal-routes-dataerasure-ts-104",
+              "shortDescription": {
+                "text": "A request-controlled path with `../` can read arbitrary files (/etc/passwd, source, secrets) or write outside the intended root."
+              },
+              "fullDescription": {
+                "text": "A request-controlled path with `../` can read arbitrary files (/etc/passwd, source, secrets) or write outside the intended root."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-22",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-030",
+              "name": "Tampering/zip-entry-path-traversal-in-complaint-up",
+              "shortDescription": {
+                "text": "extractZipBuffer writes to 'uploads/complaints/' + entry name."
+              },
+              "fullDescription": {
+                "text": "extractZipBuffer writes to 'uploads/complaints/' + entry name. The guard checks that the resolved path contains the cwd, which any traversal path satisfies, so an unauthenticated uploader can write files outside the target directory."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-22",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-031",
+              "name": "Tampering/code-evaluation-of-b2b-order-lines-in-no",
+              "shortDescription": {
+                "text": "The orderLinesData field from the request body is evaluated with notevil inside a vm context."
+              },
+              "fullDescription": {
+                "text": "The orderLinesData field from the request body is evaluated with notevil inside a vm context. An authenticated attacker can supply crafted expressions; the sandbox is the only barrier, and loops can occupy the server until the 2s timeout."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-94",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-032",
+              "name": "Tampering/xml-parsing-with-external-entities-and-d",
+              "shortDescription": {
+                "text": "parseXmlString enables entity substitution, DTD loading and host filesystem input providers."
+              },
+              "fullDescription": {
+                "text": "parseXmlString enables entity substitution, DTD loading and host filesystem input providers. Any caller that passes uploaded XML can read local files through external entities."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-611",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-033",
+              "name": "Tampering/idor-routes-basketitems-ts-68",
+              "shortDescription": {
+                "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause."
+              },
+              "fullDescription": {
+                "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause. Admin-only routes are excluded via the counter-pattern allowlist."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-035",
+              "name": "Tampering/idor-routes-orderhistory-ts-36",
+              "shortDescription": {
+                "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause."
+              },
+              "fullDescription": {
+                "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause. Admin-only routes are excluded via the counter-pattern allowlist."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-036",
+              "name": "Tampering/nosql-javascript-injection-in-order-trac",
+              "shortDescription": {
+                "text": "An unauthenticated caller sends GET /rest/track-order/:id with a crafted id."
+              },
+              "fullDescription": {
+                "text": "An unauthenticated caller sends GET /rest/track-order/:id with a crafted id. The id is embedded in a $where JavaScript expression at routes/trackOrder.ts:18, so the attacker can alter the predicate and read other orders or stall the database. The input is read at routes/trackOrder.ts:15. The only guard is truncation to 60 characters when the challenge flag is enabled, otherwise non-word characters are stripped. Likewise, GET /rest/products/:id/reviews concatenates the id into a $where expression at routes/showProductReviews.ts:36 (input read at line 31). This allows predicate manipulation and use of the blocking sleep helper, up to 2s per call, to stall the event loop. The guard there is truncation to 40 characters when the challenge is enabled, otherwise Number(). The scanner noted that attacker control and active configuration require verification."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-943",
+                "source": "source-scan"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/943.html"
+            },
+            {
+              "id": "T-037",
+              "name": "Tampering/input-compiled-as-template-source-routes",
+              "shortDescription": {
+                "text": "Persisted record read at routes/userProfile.ts:41 reaches an executable expression at routes/userProfile.ts:90."
+              },
+              "fullDescription": {
+                "text": "Persisted record read at routes/userProfile.ts:41 reaches an executable expression at routes/userProfile.ts:90. Observed path conditions: if (username) {. The unsafe path is observed; attacker control, access prerequisites, and active configuration require verification."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-1336",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-038",
+              "name": "Tampering/dom-xss-risk-from-document-write-of-expo",
+              "shortDescription": {
+                "text": "The data export component writes the server-returned userData string into a new browser window via document.write without sanitization."
+              },
+              "fullDescription": {
+                "text": "The data export component writes the server-returned userData string into a new browser window via document.write without sanitization. If an attacker stored markup in fields that the export includes, it executes in the application origin when the victim exports data, exposing the localStorage JWT."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-79",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "T-039",
+              "name": "Information Disclosure/unsalted-md5-used-for-password-hashing",
+              "shortDescription": {
+                "text": "The User password setter at models/user.ts:73 stores the output of security.hash, and the shared hash helper at lib/insecurity.ts:41 uses unsalted MD5 with no work factor."
+              },
+              "fullDescription": {
+                "text": "The User password setter at models/user.ts:73 stores the output of security.hash, and the shared hash helper at lib/insecurity.ts:41 uses unsalted MD5 with no work factor. The helper's output is also compared against stored credentials in the 2FA flows. An attacker who obtains the SQLite database or a hash can crack passwords quickly offline with precomputed tables or GPU brute force. The scanner finding at lib/insecurity.ts:41 adds that MD5/SHA-1 are collision-broken, so they are also forgeable when used for integrity of attacker-influenced data."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-328",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/328.html"
+            },
+            {
+              "id": "T-040",
+              "name": "Information Disclosure/memories-endpoint-returns-full-user-reco",
+              "shortDescription": {
+                "text": "GET /rest/memories has no authentication and getMemories includes the whole UserModel in each result."
+              },
+              "fullDescription": {
+                "text": "GET /rest/memories has no authentication and getMemories includes the whole UserModel in each result. An anonymous caller receives user attributes such as email and password hash fields for every memory author."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-200",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/200.html"
+            },
+            {
+              "id": "T-041",
+              "name": "Information Disclosure/encryption-key-files-served-without-auth",
+              "shortDescription": {
+                "text": "/encryptionkeys is directory-indexed and its files are sent to any caller with no auth check."
+              },
+              "fullDescription": {
+                "text": "/encryptionkeys is directory-indexed and its files are sent to any caller with no auth check. An attacker lists and downloads key material such as signing or premium keys."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-552",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-042",
+              "name": "Information Disclosure/basket-read-by-id-without-ownership-chec",
+              "shortDescription": {
+                "text": "retrieveBasket queries the basket by the path id only."
+              },
+              "fullDescription": {
+                "text": "retrieveBasket queries the basket by the path id only. isAuthorized verifies a token but not that the basket belongs to the caller, so any authenticated user can read other users' baskets."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-044",
+              "name": "Information Disclosure/hardcoded-tls-private-key-in-terraform",
+              "shortDescription": {
+                "text": "The aws_iam_server_certificate resource embeds the load balancer TLS private key as a literal in infrastructure/terraform/networking.tf."
+              },
+              "fullDescription": {
+                "text": "The aws_iam_server_certificate resource embeds the load balancer TLS private key as a literal in infrastructure/terraform/networking.tf. Anyone with read access to the repository or its clones can extract the key, impersonate the HTTPS endpoint and decrypt or tamper with intercepted traffic."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-798",
+                "source": "configuration-defect"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/798.html"
+            },
+            {
+              "id": "T-045",
+              "name": "Information Disclosure/server-side-request-forgery-in-profile-r",
+              "shortDescription": {
+                "text": "An authenticated user submits imageUrl, which is passed straight to fetch."
+              },
+              "fullDescription": {
+                "text": "An authenticated user submits imageUrl, which is passed straight to fetch. The server can be pointed at internal hosts or cloud metadata, and the response body is saved to a publicly served uploads folder, exposing its content."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-918",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/918.html"
+            },
+            {
+              "id": "T-046",
+              "name": "Elevation of Privilege/hardcoded-jwt-signing-private-key-lib-in",
+              "shortDescription": {
+                "text": "The RS256 private key used to sign session tokens is embedded in source code."
+              },
+              "fullDescription": {
+                "text": "The RS256 private key used to sign session tokens is embedded in source code. Anyone with read access to the repository can sign tokens with arbitrary claims, such as an admin role, which the server accepts through the matching public key."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-798",
+                "source": "configuration-defect"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/798.html"
+            },
+            {
+              "id": "T-047",
+              "name": "Elevation of Privilege/passkey-registration-overwrites-another-",
+              "shortDescription": {
+                "text": "registerVerify finds an existing passkey by credentialID and replaces its publicKey without checking that it belongs to the caller."
+              },
+              "fullDescription": {
+                "text": "registerVerify finds an existing passkey by credentialID and replaces its publicKey without checking that it belongs to the caller. An authenticated attacker registers a credential with the victim's credential id and then signs in as the victim."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "Medium",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-639",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/639.html"
+            },
+            {
+              "id": "T-048",
+              "name": "Elevation of Privilege/sensitive-routes-registered-without-auth",
+              "shortDescription": {
+                "text": "The route registration carries no authentication marker, so an anonymous attacker may call this state-changing operation on a sensitive resource directly, unless a downstream check the scanner cannot see stops it."
+              },
+              "fullDescription": {
+                "text": "The route registration carries no authentication marker, so an anonymous attacker may call this state-changing operation on a sensitive resource directly, unless a downstream check the scanner cannot see stops it."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "High",
+                "risk": "High",
+                "cwe": "CWE-862",
+                "source": "source-scan"
+              }
+            },
+            {
+              "id": "T-049",
+              "name": "Elevation of Privilege/missing-authorization-on-product-update-",
+              "shortDescription": {
+                "text": "The isAuthorized middleware for PUT /api/Products/:id is commented out while the generated Product resource exposes PUT."
+              },
+              "fullDescription": {
+                "text": "The isAuthorized middleware for PUT /api/Products/:id is commented out while the generated Product resource exposes PUT. An unauthenticated attacker can modify any product's name, description or price."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "High",
+                "cwe": "CWE-862",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-051",
+              "name": "Spoofing/unverified-wallet-address-claim-allows-o",
+              "shortDescription": {
+                "text": "An unauthenticated caller reads a minter address from public chain data and POSTs it as walletAddress to /rest/web3/walletNFTVerify."
+              },
+              "fullDescription": {
+                "text": "An unauthenticated caller reads a minter address from public chain data and POSTs it as walletAddress to /rest/web3/walletNFTVerify. The server only checks set membership, so the attacker is credited with the mint challenge without proving key control."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "High",
+                "impact": "Low",
+                "risk": "Medium",
+                "cwe": "CWE-345",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-052",
+              "name": "Spoofing/oauth-implicit-flow-without-state-or-non",
+              "shortDescription": {
+                "text": "The Google authorize request uses response_type=token and carries no state or nonce, so an attacker can forge a callback with their own token (login CSRF) or leak the access token in the URL fragment."
+              },
+              "fullDescription": {
+                "text": "The Google authorize request uses response_type=token and carries no state or nonce, so an attacker can forge a callback with their own token (login CSRF) or leak the access token in the URL fragment."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-352",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/352.html"
+            },
+            {
+              "id": "T-053",
+              "name": "Spoofing/hardcoded-test-account-credentials-in-cl",
+              "shortDescription": {
+                "text": "The login component embeds a test username and password in the shipped bundle."
+              },
+              "fullDescription": {
+                "text": "The login component embeds a test username and password in the shipped bundle. Anyone reading the bundle can try them against the login endpoint."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "spoofing"
+                ],
+                "stride": "Spoofing",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-798",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-054",
+              "name": "Tampering/user-fields-stored-with-weakened-sanitiz",
+              "shortDescription": {
+                "text": "When persistedXssUserChallenge is enabled, the email setter skips sanitization and username uses sanitizeLegacy."
+              },
+              "fullDescription": {
+                "text": "When persistedXssUserChallenge is enabled, the email setter skips sanitization and username uses sanitizeLegacy. An attacker registering with script payloads stores HTML that may execute when rendered; the Product description setter has the same bypass."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-79",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "T-055",
+              "name": "Tampering/wallet-top-up-accepts-unvalidated-amount",
+              "shortDescription": {
+                "text": "An authenticated user PUTs /rest/wallet/balance with any balance value."
+              },
+              "fullDescription": {
+                "text": "An authenticated user PUTs /rest/wallet/balance with any balance value. The amount is incremented directly, with no type, range or payment check, so negative or arbitrary credit can be applied."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-20",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/20.html"
+            },
+            {
+              "id": "T-056",
+              "name": "Tampering/request-body-spread-into-template-render",
+              "shortDescription": {
+                "text": "POST /dataerasure spreads req.body, including layout, into res.render."
+              },
+              "fullDescription": {
+                "text": "POST /dataerasure spreads req.body, including layout, into res.render. A logged-in user sets layout to a server path; only a substring denylist blocks ftp, ctf.key and encryptionkeys, so other files are rendered and partially returned."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-22",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-057",
+              "name": "Tampering/null-byte-truncation-bypasses-file-type-",
+              "shortDescription": {
+                "text": "servePublicFiles validates the .md/.pdf extension and then strips a poison null byte before sendFile."
+              },
+              "fullDescription": {
+                "text": "servePublicFiles validates the .md/.pdf extension and then strips a poison null byte before sendFile. A name like secret.bak%00.md passes the check and serves a disallowed file from ftp/."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-626",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-058",
+              "name": "Tampering/deluxe-upgrade-succeeds-without-any-vali",
+              "shortDescription": {
+                "text": "upgradeToDeluxe only validates paymentMode values wallet and card."
+              },
+              "fullDescription": {
+                "text": "upgradeToDeluxe only validates paymentMode values wallet and card. Any other value skips payment and still updates the role to deluxe, so an authenticated customer upgrades for free."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-840",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-059",
+              "name": "Tampering/nosql-operator-injection-in-review-like-",
+              "shortDescription": {
+                "text": "An authenticated user posts a JSON body whose id is an object such as a not-equal operator."
+              },
+              "fullDescription": {
+                "text": "An authenticated user posts a JSON body whose id is an object such as a not-equal operator. The value is used directly as the _id selector in findOne and update, so one request can increment likes or rewrite likedBy on many reviews."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-943",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/943.html"
+            },
+            {
+              "id": "T-060",
+              "name": "Tampering/client-supplied-chat-messages-passed-to-",
+              "shortDescription": {
+                "text": "LLM01/ASI01: req.body.messages goes straight into streamText."
+              },
+              "fullDescription": {
+                "text": "LLM01/ASI01: req.body.messages goes straight into streamText. An unauthenticated caller can supply fabricated assistant, system or tool-role entries, overriding the server's system rules and steering tool calls."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering",
+                  "owasp-llm:LLM01",
+                  "owasp-asi:ASI01"
+                ],
+                "stride": "Tampering",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-1427",
+                "owaspLlmIds": [
+                  "LLM01"
+                ],
+                "owaspAsiIds": [
+                  "ASI01"
+                ],
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-061",
+              "name": "Tampering/missing-container-image-signing-ci-yml-1",
+              "shortDescription": {
+                "text": "Missing Container Image Signing: Unsigned container images cannot be verified for provenance — any registry intermediary could substitute them."
+              },
+              "fullDescription": {
+                "text": "Missing Container Image Signing: Unsigned container images cannot be verified for provenance — any registry intermediary could substitute them."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-347",
+                "source": "config-scan"
+              }
+            },
+            {
+              "id": "T-062",
+              "name": "Tampering/remote-installer-script-piped-to-shell-i",
+              "shortDescription": {
+                "text": "The heroku job downloads and executes the Heroku CLI install script directly from a URL."
+              },
+              "fullDescription": {
+                "text": "The heroku job downloads and executes the Heroku CLI install script directly from a URL. A compromised or substituted script runs on the runner in the job that deploys the production and staging apps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Low",
+                "impact": "High",
+                "risk": "Medium",
+                "cwe": "CWE-494",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/494.html"
+            },
+            {
+              "id": "T-063",
+              "name": "Tampering/untrusted-npm-install-postinstall-script",
+              "shortDescription": {
+                "text": "Dependency Install Scripts Run at Build Time: Without --ignore-scripts, any compromised dependency publisher can execute postinstall code at build time."
+              },
+              "fullDescription": {
+                "text": "Dependency Install Scripts Run at Build Time: Without --ignore-scripts, any compromised dependency publisher can execute postinstall code at build time."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-506",
+                "source": "config-scan"
+              }
+            },
+            {
+              "id": "T-064",
+              "name": "Tampering/unpinned-global-tool-installs-in-release",
+              "shortDescription": {
+                "text": "The release package job installs archiver unpinned and typescript and cyclonedx-npm by version range, outside the lockfile, then builds archives published to the release."
+              },
+              "fullDescription": {
+                "text": "The release package job installs archiver unpinned and typescript and cyclonedx-npm by version range, outside the lockfile, then builds archives published to the release. A malicious new version runs during packaging and can modify shipped artifacts. ci.yml smoke-test repeats the pattern."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "tampering"
+                ],
+                "stride": "Tampering",
+                "likelihood": "Low",
+                "impact": "High",
+                "risk": "Medium",
+                "cwe": "CWE-1357",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1357.html"
+            },
+            {
+              "id": "T-065",
+              "name": "Information Disclosure/unauthenticated-websocket-channel",
+              "shortDescription": {
+                "text": "An attacker opens a Socket.IO connection from any non-browser client; CORS is browser-only and no authentication runs."
+              },
+              "fullDescription": {
+                "text": "An attacker opens a Socket.IO connection from any non-browser client; CORS is browser-only and no authentication runs. The server replays every stored notification, including the CTF flag, to the new socket."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "Low",
+                "risk": "Medium",
+                "cwe": "CWE-306",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-066",
+              "name": "Information Disclosure/security-answers-hashed-with-hardcoded-h",
+              "shortDescription": {
+                "text": "SecurityAnswer setter uses security.hmac, which uses a fixed key embedded in source."
+              },
+              "fullDescription": {
+                "text": "SecurityAnswer setter uses security.hmac, which uses a fixed key embedded in source. Anyone with the source and a database copy can brute-force low-entropy answers offline to enable account recovery."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-798",
+                "source": "configuration-defect"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/798.html"
+            },
+            {
+              "id": "T-067",
+              "name": "Information Disclosure/user-listing-exposes-all-account-records",
+              "shortDescription": {
+                "text": "Any authenticated user can call the authentication-details endpoint and receive every user's data values, including emails, roles, and last login IPs."
+              },
+              "fullDescription": {
+                "text": "Any authenticated user can call the authentication-details endpoint and receive every user's data values, including emails, roles, and last login IPs. Only the credential and TOTP fields are masked."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-200",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/200.html"
+            },
+            {
+              "id": "T-068",
+              "name": "Information Disclosure/unauthenticated-access-to-server-log-fil",
+              "shortDescription": {
+                "text": "Anyone can list /support/logs and fetch log files via /support/logs/:file without credentials."
+              },
+              "fullDescription": {
+                "text": "Anyone can list /support/logs and fetch log files via /support/logs/:file without credentials. The logs can expose request data, user agents, IPs and internal errors."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-200",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/200.html"
+            },
+            {
+              "id": "T-069",
+              "name": "Information Disclosure/plain-http-listener-forwards-without-htt",
+              "shortDescription": {
+                "text": "The ALB listener on port 80 forwards cleartext HTTP straight to the Juice Shop target group instead of redirecting to HTTPS."
+              },
+              "fullDescription": {
+                "text": "The ALB listener on port 80 forwards cleartext HTTP straight to the Juice Shop target group instead of redirecting to HTTPS. A network-positioned attacker can read or alter session tokens and credentials sent by users who connect over HTTP."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-319",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/319.html"
+            },
+            {
+              "id": "T-070",
+              "name": "Information Disclosure/jsonp-on-whoami-exposes-session-user-cro",
+              "shortDescription": {
+                "text": "GET /rest/user/whoami responds with res.jsonp when a callback is supplied, using the cookie token for identity, and the fields parameter can include sensitive attributes."
+              },
+              "fullDescription": {
+                "text": "GET /rest/user/whoami responds with res.jsonp when a callback is supplied, using the cookie token for identity, and the fields parameter can include sensitive attributes. A third-party page can read the victim's data via a script tag."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-346",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-071",
+              "name": "Information Disclosure/compute-resource-with-a-public-ip-addres",
+              "shortDescription": {
+                "text": "Compute Resource With a Public IP Address: An EC2 instance or ECS task with a public IP address is reachable from the internet directly, bypassing the load balancer and whatever it enforces, as far as its security groups allow."
+              },
+              "fullDescription": {
+                "text": "Compute Resource With a Public IP Address: An EC2 instance or ECS task with a public IP address is reachable from the internet directly, bypassing the load balancer and whatever it enforces, as far as its security groups allow."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-668",
+                "source": "config-scan"
+              }
+            },
+            {
+              "id": "T-072",
+              "name": "Information Disclosure/passwords-sent-in-get-query-string-on-ch",
+              "shortDescription": {
+                "text": "changePassword puts current and new passwords in the URL query of a GET request."
+              },
+              "fullDescription": {
+                "text": "changePassword puts current and new passwords in the URL query of a GET request. They can be recorded in server and proxy logs, browser history and referrer data, exposing credentials to anyone with log access."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "information disclosure"
+                ],
+                "stride": "Information Disclosure",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-598",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/598.html"
+            },
+            {
+              "id": "T-073",
+              "name": "Denial of Service/unbounded-wallet-set-growth-from-unauthe",
+              "shortDescription": {
+                "text": "An attacker repeatedly POSTs distinct walletAddress values to /rest/web3/walletExploitAddress."
+              },
+              "fullDescription": {
+                "text": "An attacker repeatedly POSTs distinct walletAddress values to /rest/web3/walletExploitAddress. Each value is added to a process-wide Set with no validation, size cap or rate limit, so memory grows until the server degrades."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "denial of service"
+                ],
+                "stride": "Denial of Service",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-770",
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-074",
+              "name": "Denial of Service/unauthenticated-chat-endpoint-without-re",
+              "shortDescription": {
+                "text": "LLM10: POST /rest/chat has no isAuthorized and no rate limit in the served registration."
+              },
+              "fullDescription": {
+                "text": "LLM10: POST /rest/chat has no isAuthorized and no rate limit in the served registration. Request size and history are unbounded and each call can run up to 10 tool steps, so an attacker can drive provider cost and server load."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "denial of service",
+                  "owasp-llm:LLM10"
+                ],
+                "stride": "Denial of Service",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-770",
+                "owaspLlmIds": [
+                  "LLM10"
+                ],
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-075",
+              "name": "Elevation of Privilege/chatbot-coupon-tool-lacks-server-side-di",
+              "shortDescription": {
+                "text": "LLM06/ASI02: the generateCoupon tool accepts any number as discount."
+              },
+              "fullDescription": {
+                "text": "LLM06/ASI02: the generateCoupon tool accepts any number as discount. The 10% cap and damaged-order conditions exist only in the system prompt. An attacker prompts the bot to call the tool with a large discount and receives a valid coupon code."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege",
+                  "owasp-llm:LLM06",
+                  "owasp-asi:ASI02"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-863",
+                "owaspLlmIds": [
+                  "LLM06"
+                ],
+                "owaspAsiIds": [
+                  "ASI02"
+                ],
+                "source": "stride"
+              }
+            },
+            {
+              "id": "T-076",
+              "name": "Elevation of Privilege/review-update-without-ownership-routes-u",
+              "shortDescription": {
+                "text": "Any authenticated user PATCHes /rest/products/reviews with an id object such as {\"$ne\":-1}."
+              },
+              "fullDescription": {
+                "text": "Any authenticated user PATCHes /rest/products/reviews with an id object such as {\"$ne\":-1}. The raw body value is used as the filter with multi:true, so all reviews can be overwritten, including other users'."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "High",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-943",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/943.html"
+            },
+            {
+              "id": "T-077",
+              "name": "Elevation of Privilege/main-ci-workflow-lacks-explicit-token-pe",
+              "shortDescription": {
+                "text": "ci.yml has no permissions key at workflow or job level, so GITHUB_TOKEN gets the repository default scope."
+              },
+              "fullDescription": {
+                "text": "ci.yml has no permissions key at workflow or job level, so GITHUB_TOKEN gets the repository default scope. Jobs that run PR code and install dependencies hold that token and secrets such as the Cypress key. A compromised dependency or action could use broader write scope than needed."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "Low",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-250",
+                "source": "stride"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/250.html"
+            },
+            {
+              "id": "T-078",
+              "name": "Elevation of Privilege/container-runs-as-root-dockerfile-1",
+              "shortDescription": {
+                "text": "Container Runs as Root: Containers running as root expand container-escape blast radius."
+              },
+              "fullDescription": {
+                "text": "Container Runs as Root: Containers running as root expand container-escape blast radius."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-250",
+                "source": "config-scan"
+              }
+            },
+            {
+              "id": "T-079",
+              "name": "Elevation of Privilege/missing-workflow-permissions-block",
+              "shortDescription": {
+                "text": "Missing Workflow Permissions Block: Without an explicit permissions block at workflow or job level, the job inherits the repository default (commonly write-all) for GITHUB_TOKEN — any compromised step can push code, create releases, or approve PRs."
+              },
+              "fullDescription": {
+                "text": "Missing Workflow Permissions Block: Without an explicit permissions block at workflow or job level, the job inherits the repository default (commonly write-all) for GITHUB_TOKEN — any compromised step can push code, create releases, or approve PRs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "elevation of privilege"
+                ],
+                "stride": "Elevation of Privilege",
+                "likelihood": "Medium",
+                "impact": "Medium",
+                "risk": "Medium",
+                "cwe": "CWE-732",
+                "source": "config-scan"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "T-001",
+          "level": "error",
+          "message": {
+            "text": "An attacker submits feedback whose comment contains HTML or script handlers. The About page concatenates the comment into markup, marks it trusted, and renders it with innerHTML in the gallery, so the payload runs in every visitor's browser and can read the JWT from localStorage."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/about/about.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 120
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove sanitizer bypass and render comments as text"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-017"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-002",
+          "level": "error",
+          "message": {
+            "text": "The JWT is kept in localStorage and read by the HTTP interceptor for every outgoing request. Any XSS in the SPA (the app has no CSP in index.html) lets an attacker script read the token and take over the session."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/Services/request.interceptor.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Store session tokens in HttpOnly, Secure cookies"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-018"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-003",
+          "level": "error",
+          "message": {
+            "text": "The `PUT /api/BasketItems/:id` handler (server.ts:456) loads a resource by a request-supplied id and enforces authentication but no ownership predicate in the handler body, so any authenticated user can access another user's object."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 456
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Systemic IDOR Missing Ownership Checks at server.ts:456"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-001"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-004",
+          "level": "error",
+          "message": {
+            "text": "Basket routes require a valid JWT (isAuthorized and appendUserId on /rest/basket) but do not bind the basket id to the authenticated user. The finding covers five places. At routes/coupon.ts:18 applyCoupon loads the basket by path id and updates it without comparing to the caller, so any user can change another user's coupon (PUT /rest/basket/:id/coupon/:coupon, server.ts:642). At routes/order.ts:35 POST /rest/basket/:id/checkout loads the basket by path id and completes the order, so a logged-in attacker can check out or destroy another user's basket items (server.ts:641). GET /rest/basket/:id at server.ts:640 likewise loads a resource by request-supplied id with no ownership predicate, so any authenticated user can access another user's basket."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 640
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Check basket ownership before update"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-019"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-005",
+          "level": "warning",
+          "message": {
+            "text": "Several workflows rely on mutable or unlocked references. The finding holds further places beyond those cited (location_count is 8). At .github/workflows/ci.yml:198 the coverage-report job runs coverallsapp/github-action@v2, a movable tag, and passes it GITHUB_TOKEN. If the tag is re-pointed or the action is compromised, attacker code runs on pushes with the token and the coverage artifacts. Other actions in ci.yml are pinned to SHAs. At .github/workflows/image_actions.yml:33 the workflow runs calibreapp/image-actions@main, a branch ref, with GITHUB_TOKEN, plus unpinned create-pull-request@v8 and checkout@v6. A compromise could run attacker code with the token on pushes to master/develop and open or alter pull requests. An if condition limits it to the juice-shop repository and same-repo PRs. At .github/workflows/frontend-bundle-analysis.yml:42 the release bundle workflow installs playwright with no lockfile and then, in the same job, commits and pushes to master with the checked-out credentials. A malicious release or install script could run with push access to master. Triggers are limited to version tags and manual dispatch. At .github/workflows/floating-dependency-compatibility.yml:23 the weekly job installs with lockfile generation disabled, so each run resolves current registry versions and executes their install scripts. A poisoned release runs in CI with no diff signal, though the job produces no artifacts and no secrets are visible to the install step. Scanners flagged the unpinned tag-based references at ci.yml:198 and image_actions.yml:33 as mutable."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/frontend-bundle-analysis.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 42
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Pin third-party dependencies to immutable versions"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-020"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-006",
+          "level": "error",
+          "message": {
+            "text": "loginVerify computes verification.verified but calls issuePasskeySession unconditionally. An attacker who knows a victim's credential id, obtainable from login-options by email, submits a forged assertion and receives the victim's JWT."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/passkey.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 222
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Harden the authentication flow"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-021"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-007",
+          "level": "error",
+          "message": {
+            "text": "An unauthenticated attacker posts a crafted email value to /rest/user/login. The value is interpolated into a raw SQL string at routes/login.ts:34, so the attacker can comment out the credential check and log in as any user, including an administrator. The attacker sends a quote-terminated payload that comments out the credential condition, then receives a JWT for the first matching user and uses it on authenticated routes. The TOTP gate at lines 37-46 applies only to accounts with a TOTP secret. More generally, the injection could allow exfiltrating or modifying rows or escalating to full database control."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/login.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Use bound parameters in the login query"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-022"
+            ],
+            "trustBoundaries": [
+              {
+                "id": "tb-7",
+                "crossing": "component-7cfc77648a05464f → component-8e6c59541091630f",
+                "exposure": "internal",
+                "rationale": "Login values reach SQLite through string interpolation rather than bound parameters."
+              }
+            ]
+          }
+        },
+        {
+          "ruleId": "T-008",
+          "level": "error",
+          "message": {
+            "text": "An unauthenticated caller sends GET /rest/products/search?q= with a UNION payload. The value is interpolated into a raw SQL string at routes/search.ts:23, so the attacker can read other tables such as Users, including emails and password hashes. The only guard is truncation of q to 200 characters, and the route has no authentication. Altering the query could also allow modifying rows or escalating to full database control."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/search.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Use parameterized database queries (F-008)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-023"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-014",
+          "level": "error",
+          "message": {
+            "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/payment.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Insecure Direct Object Reference (Card) at payment.ts:21"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce object-level (ownership) authorization (F-014)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-002",
+              "M-024"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-015",
+          "level": "error",
+          "message": {
+            "text": "A signed-in attacker puts another user's ID into the owner field of the request (req.body.UserId and the like); the query trusts it instead of the session identity, so the attacker reads or changes every other user's records — horizontal privilege escalation across all accounts."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/wallet.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Broken authorization attacker-controlled owner ID in resource query…"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce object-level (ownership) authorization (F-014)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-003",
+              "M-024"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-016",
+          "level": "error",
+          "message": {
+            "text": "An authenticated user sets the username to #{...} via POST /profile. When GET /profile renders, the server eval()s the content at routes/userProfile.ts:65, giving server-side JavaScript execution. The attacker would log in, POST a username such as #{process.mainModule.require('child_process').execSync('id')}, request GET /profile with the same cookie, and use the executed code to read secrets or run commands. The scanner traced a persisted record read at routes/userProfile.ts:41 to this executable expression, and noted that attacker control, prerequisites and active configuration need verification. The username is not otherwise validated. The branch is gated by a challenge flag, which is not a security control."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/userProfile.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 65
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove eval and escape username in profile template"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-025"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-019",
+          "level": "error",
+          "message": {
+            "text": "Without an algorithm allowlist the token middleware that guards every authenticated route accepts tokens an attacker signs with a weaker or unintended algorithm, so a forged token passes as any user on every protected route."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "lib/insecurity.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 53
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Insecure JWT Verification at insecurity.ts:53"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce JWT signature and algorithm verification"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-004",
+              "M-026"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-020",
+          "level": "error",
+          "message": {
+            "text": "An unauthenticated attacker posts a victim's email and guessed security answers to the reset endpoint (routes/resetPassword.ts:41). The answer is checked with an HMAC under a hardcoded key, and no attempt limit is shown. The server.ts registration at line 635 has no rate limiter. By researching or guessing the answer (routes/resetPassword.ts:10), the attacker satisfies the recovery check, sets a new password and takes over the account without the original credential."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/resetPassword.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 41
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Add out-of-band reset and attempt limits"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-027"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-023",
+          "level": "error",
+          "message": {
+            "text": "The current password is verified only when supplied. An attacker holding a stolen bearer token can call the endpoint without the current parameter and set a new password, taking over the account permanently."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/changePassword.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Require current password"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-028"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-024",
+          "level": "error",
+          "message": {
+            "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/forgot-password/forgot-password.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 95
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Password reset accepts a security-question answer…"
+              }
+            },
+            {
+              "description": {
+                "text": "Replace security-question recovery with a CSPRNG reset token delivered…"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-005",
+              "M-029"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-025",
+          "level": "error",
+          "message": {
+            "text": "An attacker who can research or guess the answer can satisfy the recovery check and take over the account without the original credential."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/forgot-password/forgot-password.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 105
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Replace security-question recovery with a CSPRNG reset token delivered…"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-029"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-028",
+          "level": "error",
+          "message": {
+            "text": "For Google sign-in the client sets the account password to base64 of the reversed email and uses it to log in with oauth:true. Anyone who knows a victim's email can compute this password and log in to the account via the normal login endpoint."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/oauth/oauth.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Stop deriving passwords from public identifiers"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-030"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-029",
+          "level": "error",
+          "message": {
+            "text": "A request-controlled path with `../` can read arbitrary files (/etc/passwd, source, secrets) or write outside the intended root."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/dataErasure.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 104
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Path traversal filesystem access from request input"
+              }
+            },
+            {
+              "description": {
+                "text": "Constrain file paths to a safe base directory (F-029)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-006",
+              "M-031"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-030",
+          "level": "error",
+          "message": {
+            "text": "extractZipBuffer writes to 'uploads/complaints/' + entry name. The guard checks that the resolved path contains the cwd, which any traversal path satisfies, so an unauthenticated uploader can write files outside the target directory."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/fileUpload.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Contain zip entries to the upload directory"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-032"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-031",
+          "level": "error",
+          "message": {
+            "text": "The orderLinesData field from the request body is evaluated with notevil inside a vm context. An authenticated attacker can supply crafted expressions; the sandbox is the only barrier, and loops can occupy the server until the 2s timeout."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/b2bOrder.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove evaluation of request-supplied order data"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-033"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-032",
+          "level": "error",
+          "message": {
+            "text": "parseXmlString enables entity substitution, DTD loading and host filesystem input providers. Any caller that passes uploaded XML can read local files through external entities."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "lib/xml.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Disable XML external entity (XXE) resolution"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-034"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-033",
+          "level": "error",
+          "message": {
+            "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause. Admin-only routes are excluded via the counter-pattern allowlist."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/basketItems.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 68
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify IDOR resource lookup by URL parameter without ownership filter…"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce object-level (ownership) authorization (F-033)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-007",
+              "M-035"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-035",
+          "level": "error",
+          "message": {
+            "text": "Any authenticated user can substitute another user's resource ID in the URL and read or modify the target record because the query filter has no ownership clause. Admin-only routes are excluded via the counter-pattern allowlist."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/orderHistory.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 36
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify IDOR resource lookup by URL parameter without ownership filter…"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce object-level (ownership) authorization (F-033)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-008",
+              "M-035"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-036",
+          "level": "error",
+          "message": {
+            "text": "An unauthenticated caller sends GET /rest/track-order/:id with a crafted id. The id is embedded in a $where JavaScript expression at routes/trackOrder.ts:18, so the attacker can alter the predicate and read other orders or stall the database. The input is read at routes/trackOrder.ts:15. The only guard is truncation to 60 characters when the challenge flag is enabled, otherwise non-word characters are stripped. Likewise, GET /rest/products/:id/reviews concatenates the id into a $where expression at routes/showProductReviews.ts:36 (input read at line 31). This allows predicate manipulation and use of the blocking sleep helper, up to 2s per call, to stall the event loop. The guard there is truncation to 40 characters when the challenge is enabled, otherwise Number(). The scanner noted that attacker control and active configuration require verification."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/trackOrder.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Use typed query predicates instead of $where"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-036"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-037",
+          "level": "error",
+          "message": {
+            "text": "Persisted record read at routes/userProfile.ts:41 reaches an executable expression at routes/userProfile.ts:90. Observed path conditions: if (username) {. The unsafe path is observed; attacker control, access prerequisites, and active configuration require verification."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/userProfile.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 90
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove server-side evaluation of untrusted input (F-037)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-037"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-038",
+          "level": "error",
+          "message": {
+            "text": "The data export component writes the server-returned userData string into a new browser window via document.write without sanitization. If an attacker stored markup in fields that the export includes, it executes in the application origin when the victim exports data, exposing the localStorage JWT."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/data-export/data-export.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 72
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify DOM XSS risk from document.write of exported user data"
+              }
+            },
+            {
+              "description": {
+                "text": "Encode output instead of bypassing the framework sanitizer (F-038)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-009",
+              "M-038"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-039",
+          "level": "error",
+          "message": {
+            "text": "The User password setter at models/user.ts:73 stores the output of security.hash, and the shared hash helper at lib/insecurity.ts:41 uses unsalted MD5 with no work factor. The helper's output is also compared against stored credentials in the 2FA flows. An attacker who obtains the SQLite database or a hash can crack passwords quickly offline with precomputed tables or GPU brute force. The scanner finding at lib/insecurity.ts:41 adds that MD5/SHA-1 are collision-broken, so they are also forgeable when used for integrity of attacker-influenced data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "models/user.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 73
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Use modern cryptographic hash and KDF algorithms"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-039"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-040",
+          "level": "error",
+          "message": {
+            "text": "GET /rest/memories has no authentication and getMemories includes the whole UserModel in each result. An anonymous caller receives user attributes such as email and password hash fields for every memory author."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/memory.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Restrict user fields returned with memories"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-040"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-041",
+          "level": "error",
+          "message": {
+            "text": "/encryptionkeys is directory-indexed and its files are sent to any caller with no auth check. An attacker lists and downloads key material such as signing or premium keys."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/keyServer.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Encryption key files served without authentication"
+              }
+            },
+            {
+              "description": {
+                "text": "Remove key directory from public serving"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-010",
+              "M-041"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-042",
+          "level": "error",
+          "message": {
+            "text": "retrieveBasket queries the basket by the path id only. isAuthorized verifies a token but not that the basket belongs to the caller, so any authenticated user can read other users' baskets."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/basket.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Scope basket lookup to authenticated user"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-042"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-044",
+          "level": "error",
+          "message": {
+            "text": "The aws_iam_server_certificate resource embeds the load balancer TLS private key as a literal in infrastructure/terraform/networking.tf. Anyone with read access to the repository or its clones can extract the key, impersonate the HTTPS endpoint and decrypt or tamper with intercepted traffic."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infrastructure/terraform/networking.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 171
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Load TLS private key from a secret store"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-043"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-045",
+          "level": "error",
+          "message": {
+            "text": "An authenticated user submits imageUrl, which is passed straight to fetch. The server can be pointed at internal hosts or cloud metadata, and the response body is saved to a publicly served uploads folder, exposing its content."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/profileImageUrlUpload.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate and allowlist outbound request targets"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-044"
+            ],
+            "trustBoundaries": [
+              {
+                "id": "tb-8",
+                "crossing": "component-9279397d3e1cba09 → external",
+                "exposure": "outbound",
+                "rationale": "The finding's evidence line is the interface this boundary cites; CWE-918 breaks its egress-destination condition."
+              }
+            ]
+          }
+        },
+        {
+          "ruleId": "T-046",
+          "level": "error",
+          "message": {
+            "text": "The RS256 private key used to sign session tokens is embedded in source code. Anyone with read access to the repository can sign tokens with arbitrary claims, such as an admin role, which the server accepts through the matching public key."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "lib/insecurity.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Load signing key from secret storage"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-045"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-047",
+          "level": "error",
+          "message": {
+            "text": "registerVerify finds an existing passkey by credentialID and replaces its publicKey without checking that it belongs to the caller. An authenticated attacker registers a credential with the victim's credential id and then signs in as the victim."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/passkey.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 142
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Reject registration of credentials owned by others"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-046"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-048",
+          "level": "error",
+          "message": {
+            "text": "The route registration carries no authentication marker, so an anonymous attacker may call this state-changing operation on a sensitive resource directly, unless a downstream check the scanner cannot see stops it."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 340
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Manual review: verify Sensitive Routes Registered Without Authentication Middleware"
+              }
+            },
+            {
+              "description": {
+                "text": "Enforce server-side authorization on every endpoint (F-048)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-011",
+              "M-047"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-049",
+          "level": "error",
+          "message": {
+            "text": "The isAuthorized middleware for PUT /api/Products/:id is commented out while the generated Product resource exposes PUT. An unauthenticated attacker can modify any product's name, description or price."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 400
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Re-enable isAuthorized on product PUT route"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-048"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-051",
+          "level": "warning",
+          "message": {
+            "text": "An unauthenticated caller reads a minter address from public chain data and POSTs it as walletAddress to /rest/web3/walletNFTVerify. The server only checks set membership, so the attacker is credited with the mint challenge without proving key control."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/nftMint.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 42
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Verify token signatures before trusting claims"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-049"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-052",
+          "level": "warning",
+          "message": {
+            "text": "The Google authorize request uses response_type=token and carries no state or nonce, so an attacker can forge a callback with their own token (login CSRF) or leak the access token in the URL fragment."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/login/login.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 173
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Add anti-CSRF protection to state-changing requests"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-050"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-053",
+          "level": "warning",
+          "message": {
+            "text": "The login component embeds a test username and password in the shipped bundle. Anyone reading the bundle can try them against the login endpoint."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/login/login.component.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 73
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove embedded credentials from frontend bundle"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-051"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-054",
+          "level": "warning",
+          "message": {
+            "text": "When persistedXssUserChallenge is enabled, the email setter skips sanitization and username uses sanitizeLegacy. An attacker registering with script payloads stores HTML that may execute when rendered; the Product description setter has the same bypass."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "models/user.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 60
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Always sanitize user fields with sanitizeSecure"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-052"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-055",
+          "level": "warning",
+          "message": {
+            "text": "An authenticated user PUTs /rest/wallet/balance with any balance value. The amount is incremented directly, with no type, range or payment check, so negative or arbitrary credit can be applied."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/wallet.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate top-up amount and charge the card"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-053"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-056",
+          "level": "warning",
+          "message": {
+            "text": "POST /dataerasure spreads req.body, including layout, into res.render. A logged-in user sets layout to a server path; only a substring denylist blocks ftp, ctf.key and encryptionkeys, so other files are rendered and partially returned."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/dataErasure.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 107
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Stop passing request body to render options"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-054"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-057",
+          "level": "warning",
+          "message": {
+            "text": "servePublicFiles validates the .md/.pdf extension and then strips a poison null byte before sendFile. A name like secret.bak%00.md passes the check and serves a disallowed file from ftp/."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/fileServer.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Reject null bytes before extension check"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-055"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-058",
+          "level": "warning",
+          "message": {
+            "text": "upgradeToDeluxe only validates paymentMode values wallet and card. Any other value skips payment and still updates the role to deluxe, so an authenticated customer upgrades for free."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/deluxe.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 43
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Reject unsupported payment modes"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-056"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-059",
+          "level": "warning",
+          "message": {
+            "text": "An authenticated user posts a JSON body whose id is an object such as a not-equal operator. The value is used directly as the _id selector in findOne and update, so one request can increment likes or rewrite likedBy on many reviews."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/likeProductReviews.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate review id as a string before querying"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-057"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-060",
+          "level": "warning",
+          "message": {
+            "text": "LLM01/ASI01: req.body.messages goes straight into streamText. An unauthenticated caller can supply fabricated assistant, system or tool-role entries, overriding the server's system rules and steering tool calls."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/chat.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 207
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate message roles and content schema"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-058"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-061",
+          "level": "warning",
+          "message": {
+            "text": "Missing Container Image Signing: Unsigned container images cannot be verified for provenance — any registry intermediary could substitute them."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/ci.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/codeql-analysis.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/floating-dependency-compatibility.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/frontend-bundle-analysis.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/image_actions.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/issue-compliance.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/lint-fixer.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/lock.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/pr-compliance.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            },
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/rebase.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Sign and verify release artifacts"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-012"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-062",
+          "level": "warning",
+          "message": {
+            "text": "The heroku job downloads and executes the Heroku CLI install script directly from a URL. A compromised or substituted script runs on the runner in the job that deploys the production and staging apps."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/ci.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 352
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Remove curl-to-shell install from deploy job"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-059"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-063",
+          "level": "warning",
+          "message": {
+            "text": "Dependency Install Scripts Run at Build Time: Without --ignore-scripts, any compromised dependency publisher can execute postinstall code at build time."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Disable untrusted package install scripts"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-013"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-064",
+          "level": "warning",
+          "message": {
+            "text": "The release package job installs archiver unpinned and typescript and cyclonedx-npm by version range, outside the lockfile, then builds archives published to the release. A malicious new version runs during packaging and can modify shipped artifacts. ci.yml smoke-test repeats the pattern."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 58
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Use only pinned, verified third-party components"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-060"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-065",
+          "level": "warning",
+          "message": {
+            "text": "An attacker opens a Socket.IO connection from any non-browser client; CORS is browser-only and no authentication runs. The server replays every stored notification, including the CTF flag, to the new socket."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "lib/startup/registerWebsocketEvents.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 29
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Require authentication on every exposed endpoint"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-061"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-066",
+          "level": "warning",
+          "message": {
+            "text": "SecurityAnswer setter uses security.hmac, which uses a fixed key embedded in source. Anyone with the source and a database copy can brute-force low-entropy answers offline to enable account recovery."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "models/securityAnswer.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 45
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Move secrets to a managed secret store (F-066)"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-062"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-067",
+          "level": "warning",
+          "message": {
+            "text": "Any authenticated user can call the authentication-details endpoint and receive every user's data values, including emails, roles, and last login IPs. Only the credential and TOTP fields are masked."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/authenticatedUsers.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Restrict and minimize user listing"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-063"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-068",
+          "level": "warning",
+          "message": {
+            "text": "Anyone can list /support/logs and fetch log files via /support/logs/:file without credentials. The logs can expose request data, user agents, IPs and internal errors."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 306
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Require admin authentication for log access"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-064"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-069",
+          "level": "warning",
+          "message": {
+            "text": "The ALB listener on port 80 forwards cleartext HTTP straight to the Juice Shop target group instead of redirecting to HTTPS. A network-positioned attacker can read or alter session tokens and credentials sent by users who connect over HTTP."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infrastructure/terraform/networking.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 160
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Redirect HTTP listener to HTTPS"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-065"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-070",
+          "level": "warning",
+          "message": {
+            "text": "GET /rest/user/whoami responds with res.jsonp when a callback is supplied, using the cookie token for identity, and the fields parameter can include sensitive attributes. A third-party page can read the victim's data via a script tag."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/currentUser.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 58
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Restrict CORS to trusted origins"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-066"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-071",
+          "level": "warning",
+          "message": {
+            "text": "Compute Resource With a Public IP Address: An EC2 instance or ECS task with a public IP address is reachable from the internet directly, bypassing the load balancer and whatever it enforces, as far as its security groups allow."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infrastructure/terraform/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 109
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Bind services only to the networks they need"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-014"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-072",
+          "level": "warning",
+          "message": {
+            "text": "changePassword puts current and new passwords in the URL query of a GET request. They can be recorded in server and proxy logs, browser history and referrer data, exposing credentials to anyone with log access."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/app/Services/user.service.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 54
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Send password change as POST body"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-067"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-073",
+          "level": "warning",
+          "message": {
+            "text": "An attacker repeatedly POSTs distinct walletAddress values to /rest/web3/walletExploitAddress. Each value is added to a process-wide Set with no validation, size cap or rate limit, so memory grows until the server degrades."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/web3Wallet.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate addresses and bound the connected set"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-068"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-074",
+          "level": "warning",
+          "message": {
+            "text": "LLM10: POST /rest/chat has no isAuthorized and no rate limit in the served registration. Request size and history are unbounded and each call can run up to 10 tool steps, so an attacker can drive provider cost and server load."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 676
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Rate-limit and lock out repeated authentication attempts"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-069"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-075",
+          "level": "warning",
+          "message": {
+            "text": "LLM06/ASI02: the generateCoupon tool accepts any number as discount. The 10% cap and damaged-order conditions exist only in the system prompt. An attacker prompts the bot to call the tool with a large discount and receives a valid coupon code."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/chat.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 185
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Enforce correct server-side authorization"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-070"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-076",
+          "level": "warning",
+          "message": {
+            "text": "Any authenticated user PATCHes /rest/products/reviews with an id object such as {\"$ne\":-1}. The raw body value is used as the filter with multi:true, so all reviews can be overwritten, including other users'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/updateProductReviews.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Validate review id type and enforce author match"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-071"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-077",
+          "level": "warning",
+          "message": {
+            "text": "ci.yml has no permissions key at workflow or job level, so GITHUB_TOKEN gets the repository default scope. Jobs that run PR code and install dependencies hold that token and secrets such as the Cypress key. A compromised dependency or action could use broader write scope than needed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/ci.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Add least-privilege permissions to CI workflow"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-072"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-078",
+          "level": "warning",
+          "message": {
+            "text": "Container Runs as Root: Containers running as root expand container-escape blast radius."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "test/smoke/Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Dockerfile USER directive"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-015"
+            ]
+          }
+        },
+        {
+          "ruleId": "T-079",
+          "level": "warning",
+          "message": {
+            "text": "Missing Workflow Permissions Block: Without an explicit permissions block at workflow or job level, the job inherits the repository default (commonly write-all) for GITHUB_TOKEN — any compromised step can push code, create releases, or approve PRs."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/ci.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "Apply least-privilege permissions"
+              }
+            }
+          ],
+          "properties": {
+            "mitigationIds": [
+              "M-016"
+            ]
+          }
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "properties": {
+        "trustBoundaries": [
+          {
+            "id": "tb-7",
+            "crossing": "component-7cfc77648a05464f → component-8e6c59541091630f",
+            "exposure": "internal"
+          },
+          {
+            "id": "tb-9",
+            "crossing": "component-775f1dc0a93a66f1 → external",
+            "exposure": "outbound"
+          },
+          {
+            "id": "tb-8",
+            "crossing": "component-9279397d3e1cba09 → external",
+            "exposure": "outbound"
+          },
+          {
+            "id": "tb-2",
+            "crossing": "external → component-33d8ca8a3b258cd5",
+            "exposure": "internet-facing"
+          },
+          {
+            "id": "tb-5",
+            "crossing": "external → component-775f1dc0a93a66f1",
+            "exposure": "inferred"
+          },
+          {
+            "id": "tb-3",
+            "crossing": "external → component-7cfc77648a05464f",
+            "exposure": "internet-facing"
+          },
+          {
+            "id": "tb-4",
+            "crossing": "external → component-9279397d3e1cba09",
+            "exposure": "internet-facing"
+          },
+          {
+            "id": "tb-6",
+            "crossing": "external → component-a6efccf3e9ce1bc9",
+            "exposure": "inferred"
+          },
+          {
+            "id": "tb-1",
+            "crossing": "external → external",
+            "exposure": "review required"
+          }
+        ]
+      }
+    }
+  ]
+}
