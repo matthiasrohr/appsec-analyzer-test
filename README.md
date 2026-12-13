@@ -15,12 +15,13 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 
 ## Schnellstart
 
-Alle Aufrufe im Verzeichnis dieses Repos (`cd /home/mrohr/appsec-analyzer-test`). Ein Make-Ziel hat die Form `make <ziel>-<was>`, dazu optional drei Variablen:
+Alle Aufrufe im Verzeichnis dieses Repos (`cd /home/mrohr/appsec-analyzer-test`). Ein Make-Ziel hat die Form `make <ziel>-<was>`, dazu optional vier Variablen:
 
 | Variable   | Bedeutung                                              | Default    |
 |------------|--------------------------------------------------------|------------|
 | `ANALYZER` | Branch des Analyzers aus `/home/mrohr/appsec-analyzer` | `dev`      |
 | `DEPTH`    | Tiefe: `quick`, `standard` oder `thorough`             | `standard` |
+| `PROFILE`  | Modellprofil des Analyzers, etwa `codex` für GPT       | `claude`   |
 | `ARGS`     | weitere Optionen für `run-suite.py`, etwa `--commit`   | leer       |
 
 Die häufigsten Aufrufe:
@@ -37,6 +38,9 @@ make juice-shop-assess ANALYZER=feat/analyzer-module-boundaries DEPTH=quick ARGS
 
 # den Feature-Branch-Lauf mit dem neuesten dev-Lauf derselben Tiefe vergleichen
 ./compare-runs.py juice-shop feat/analyzer-module-boundaries --depth quick
+
+# Juice Shop mit GPT über die OpenAI API scannen, nach results/ (braucht OPENAI_API_KEY)
+make juice-shop-assess DEPTH=quick PROFILE=codex ARGS=--commit
 
 # welche Feature-Branches es gibt und welcher einen Test braucht
 make branches
@@ -62,6 +66,8 @@ Alle Optionen von `run-suite.py`, das die Make-Ziele aufrufen:
 ./run-suite.py --list                            # vordefinierte Ziele anzeigen
 ./run-suite.py                                   # Default: juice-shop, standard, Analyzer dev
 ./run-suite.py --analyzer main                   # dasselbe mit dem Analyzer-Branch main
+./run-suite.py --container --profile codex        # GPT über die OpenAI API statt Claude
+./run-suite.py --profile codex-cli juice-shop     # GPT über die Codex CLI, nur ohne --container
 ./run-suite.py juice-shop dvwa --depth quick     # Ziele und Tiefe wählen
 ./run-suite.py '*goat' --depth all               # Muster; all = quick, standard, thorough
 ./run-suite.py --dry-run '*'                     # nur Preflight, keine Modellaufrufe
@@ -181,6 +187,27 @@ make juice-shop-assess ANALYZER=feature/x DEPTH=quick ARGS=--commit  # Assessmen
 
 Für den Vergleich braucht es einen veröffentlichten Lauf von `dev` mit derselben Tiefe; fehlt er, nennt `compare-runs.py` den Befehl dafür. Es stellt Ziel-Commit, Befunde, Risiken, Maßnahmen, Kosten, Dauer und das Ergebnis der Verifikation der beiden Läufe nebeneinander und listet die Befunde, die nur in einem der beiden vorkommen. Gleich ist ein Befund, wenn Regel, Datei und Zeile in der SARIF-Datei übereinstimmen. Das trägt nur, wenn beide Läufe denselben Commit des Ziels gescannt haben; sonst weist die Ausgabe darauf hin. Der Analyzer klont immer den neuesten Commit, Läufe kurz hintereinander treffen deshalb meist denselben. `--base main` vergleicht gegen `main` statt `dev`.
 
+## Andere Modelle (GPT)
+
+Standardmäßig arbeitet der Analyzer mit dem Profil aus `suite.toml`, also `claude`. `--profile` bzw. `PROFILE=` wählt ein anderes Profil des Analyzers. Für GPT-Modelle gibt es zwei, beide im Analyzer als experimentell markiert:
+
+| Profil      | Zugang                                                  | im Container |
+|-------------|---------------------------------------------------------|--------------|
+| `codex`     | OpenAI API, `OPENAI_API_KEY`                            | ja           |
+| `codex-cli` | Codex CLI ab 0.163.0 mit ChatGPT-Login (`codex login`)  | nein         |
+
+```sh
+make juice-shop-assess DEPTH=quick PROFILE=codex                    # erst ohne Commit ausprobieren
+make juice-shop-assess DEPTH=quick PROFILE=codex ARGS=--commit      # nach results/
+./compare-runs.py juice-shop dev --profile codex --depth quick      # gegen den neuesten dev-Lauf mit Claude
+./run-suite.py --profile codex-cli --depth quick juice-shop         # Codex CLI, lokal statt im Container
+./run-suite.py --dry-run --profile codex juice-shop                 # nur Preflight, keine Modellaufrufe
+```
+
+Im Container bekommt der Analyzer nur die Zugangsdaten seines Profils, bei `codex` also `OPENAI_API_KEY` und keinen Claude-Token. Fehlt der Key, bricht die Suite mit Exit-Code 2 ab, bevor etwas startet. Das Image des Analyzers enthält weder Codex CLI noch Copilot CLI. `codex-cli` und `copilot-cli` lehnt die Suite deshalb zusammen mit `--container` ab, und die Make-Ziele `-assess` und `-full-test` gehen mit ihnen nicht. Der Verifier behält sein eigenes Profil aus `[verifier]` in `suite.toml` und läuft weiter mit Claude.
+
+Ein Lauf mit einem anderen Profil als `claude` bekommt in `results/` das Suffix `_<profil>`, etwa `20261213-100000_dev_83f6210a_codex`, und sein Commit nennt das Profil (`juice-shop quick (dev 83f6210a, codex): …`). `--resume` und `--verify-only` nehmen nur Läufe desselben Profils, ohne `--profile` also nur die von Claude. `compare-runs.py` vergleicht mit `--profile` und `--base-profile` auch zwei Profile desselben Branches. Das Budget gilt bei `codex` in USD wie bei Claude. Für `codex-cli` zählt der Analyzer Modellaufrufe statt USD. `run-suite.py` kennt `--max-calls` nicht; ein solches Limit gehört in `args` unter `[analyzer]` in `suite.toml`.
+
 ## Kompatibilitätslauf
 
 Ein Kompatibilitätslauf prüft schnell und günstig, ob der Analyzer bei den gewählten Zielen sauber bis zum Ende der Phase `controls` kommt. Die teure Bedrohungsanalyse danach läuft nicht. Er ist kein Standardmodus: Er läuft nur über die beiden Targets oder die Flags unten.
@@ -269,7 +296,7 @@ Was nur in `.work/` liegt, ist nicht gesichert: `.work` ist per `.gitignore` aus
 
 ## Ablage
 
-Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tiefe>/<zeit>_<branch>_<commit>/`. Die Zeit ist die des Laufverzeichnisses in `.work/runs`, Branch und Commit sind die des Analyzers; `feature/x` wird zu `feature+x`. Frühere Läufe bleiben neben dem neuesten liegen, auch die anderer Branches, und nichts überschreibt sich. Ein zweites Veröffentlichen desselben Laufs schreibt in dasselbe Verzeichnis.
+Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tiefe>/<zeit>_<branch>_<commit>/`. Die Zeit ist die des Laufverzeichnisses in `.work/runs`, Branch und Commit sind die des Analyzers; `feature/x` wird zu `feature+x`. Läufe mit einem anderen Modellprofil als `claude` bekommen `_<profil>` angehängt, siehe [Andere Modelle (GPT)](#andere-modelle-gpt). Frühere Läufe bleiben neben dem neuesten liegen, auch die anderer Branches, und nichts überschreibt sich. Ein zweites Veröffentlichen desselben Laufs schreibt in dasselbe Verzeichnis.
 
 ```
 results/juice-shop/standard/20261206-125000_dev_743fa223/
@@ -312,7 +339,7 @@ Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<zie
 
 `--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur das Verzeichnis seines Laufs, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
 
-Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` durch, wenn eine der Variablen gesetzt ist. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
+Ein `claude login` gilt im Container nicht. Die Suite reicht `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` durch, wenn eine der Variablen gesetzt ist, mit `--profile codex` stattdessen nur `OPENAI_API_KEY`. Den Wert nicht in die Kommandozeile schreiben, sondern etwa mit `read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN` setzen.
 
 Ist keine der beiden gesetzt, liest die Suite `CLAUDE_CODE_OAUTH_TOKEN` aus `~/.config/appsec-suite/oauth-token`. Dann laufen `--container`, `--verify` und die Make-Ziele aus jeder Shell, auch aus Claude Code heraus. Den Token erzeugt `claude setup-token`; er läuft über die Claude-Subscription, nicht über die API. Einmal ablegen, ohne dass er in Kommandozeile oder Shell-History landet (Token einfügen, Enter):
 

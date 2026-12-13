@@ -1,8 +1,10 @@
 # Shortcuts for run-suite.py, see README.md.
 #
-# Form: make <target>-<action> [ANALYZER=branch] [DEPTH=depth] [ARGS=options]
+# Form: make <target>-<action> [ANALYZER=branch] [DEPTH=depth] [PROFILE=name] [ARGS=options]
 #   ANALYZER  analyzer branch of /home/mrohr/appsec-analyzer   default dev
 #   DEPTH     quick, standard or thorough                      default standard
+#   PROFILE   analyzer model profile, e.g. codex               default claude (suite.toml)
+#             (GPT via OpenAI API, needs OPENAI_API_KEY); results get the suffix _codex
 #   ARGS      more run-suite.py options; --commit puts the run into results/ and
 #             commits it, --resume continues an interrupted run
 #
@@ -14,6 +16,10 @@
 #                                                      the same with a feature branch of the analyzer
 #   ./compare-runs.py juice-shop feat/analyzer-module-boundaries --depth quick
 #                                                      that run against the newest dev run, quick
+#   make juice-shop-assess DEPTH=quick PROFILE=codex ARGS=--commit
+#                                                      the same with GPT through the OpenAI API
+#   ./compare-runs.py juice-shop dev --profile codex --depth quick
+#                                                      that run against the newest dev run with Claude
 #   make branches                                      feature branches and which to test next
 #   make publish-all                                   every finished run in .work/runs not yet in
 #                                                      results/: copied there and committed; then git push
@@ -106,6 +112,10 @@
 
 DEPTH ?= standard
 ANALYZER ?= dev
+# Empty: the profile from suite.toml. codex-cli and copilot-cli need their CLI login and do not
+# run in the container that -assess and -full-test use; start them with ./run-suite.py, see README.md.
+PROFILE ?=
+PROFILE_ARG = $(if $(PROFILE),--profile $(PROFILE))
 VERIFIER ?= main
 # Extra run-suite.py options, as the GitHub workflow passes them.
 ARGS ?=
@@ -131,7 +141,7 @@ COMPAT_ALL = \
 	spring-petclinic jhipster-sample-app eshop lobsters miniflux linkding umami \
 	saleor ory-kratos github-mcp-server online-boutique wagtail strapi ghost \
 	wordpress bookstack
-COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) --depth $(COMPAT_DEPTH) --budget $(COMPAT_BUDGET) $(ARGS)
+COMPAT_RUN = ./run-suite.py --container --compact --pause-after $(PAUSE_AFTER) --analyzer $(ANALYZER) $(PROFILE_ARG) --depth $(COMPAT_DEPTH) --budget $(COMPAT_BUDGET) $(ARGS)
 
 # appsec-tools branch for the security score.
 TOOLS ?= main
@@ -175,25 +185,25 @@ score-pin:
 	@./score-suite.py --tools $(TOOLS) $(ARGS) $* $(SCORE_OK)
 
 %-full-test:
-	./run-suite.py --container --verify --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --container --verify --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-assess:
-	./run-suite.py --container --analyzer $(ANALYZER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --container --analyzer $(ANALYZER) $(PROFILE_ARG) --depth $(DEPTH) $(ARGS) $*
 
 %-verify:
-	./run-suite.py --verify-only --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-check:
-	./run-suite.py --verify-only --dry-run --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --dry-run --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-full-test-browser:
-	./run-suite.py --container --verify --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --container --verify --local-verifier --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-verify-browser:
-	./run-suite.py --verify-only --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --local-verifier --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-check-browser:
-	./run-suite.py --verify-only --dry-run --local-verifier --analyzer $(ANALYZER) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
+	./run-suite.py --verify-only --dry-run --local-verifier --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*
 
 %-publish:
 	./run-suite.py --publish --depth $(DEPTH) $*

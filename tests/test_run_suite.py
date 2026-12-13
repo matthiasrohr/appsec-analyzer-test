@@ -165,6 +165,7 @@ class ConsoleColours(unittest.TestCase):
     def test_containers_get_only_force_color(self):
         runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
         runner.cfg, runner.image, runner.user = {"python": "python3"}, "img", "1000:0"
+        runner.profile = "claude"
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
             command = runner.command(["assess"])
         self.assertIn("FORCE_COLOR=1", command)
@@ -342,6 +343,14 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(suite.latest_run("juice-shop", "standard", "dev"), dev)
         self.assertEqual(suite.latest_run("juice-shop", "standard", "main"), main)
 
+    def test_resume_takes_the_latest_run_of_the_same_profile(self):
+        claude = self.run_of("20261206-100000", "dev")  # older runs have no profile file: Claude's
+        codex = self.run_of("20261206-110000", "dev")
+        (codex / suite.PROFILE_FILE).write_text("codex\n")
+        self.assertEqual(suite.latest_run("juice-shop", "standard", "dev"), claude)
+        self.assertEqual(suite.latest_run("juice-shop", "standard", "dev", "codex"), codex)
+        self.assertIsNone(suite.latest_run("juice-shop", "standard", "dev", "codex-cli"))
+
     def test_no_run_to_resume(self):
         self.run_of("20261206-100000", "main")
         self.assertIsNone(suite.latest_run("juice-shop", "standard", "dev"))
@@ -366,6 +375,7 @@ class RunDirs(unittest.TestCase):
         runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
         runner.suite = suite.load_suite()
         runner.cfg, runner.branch, runner.image, runner.user = runner.suite["analyzer"], "dev", "img", "1000:0"
+        runner.profile = "claude"
         runner.clone, runner.env, runner.rerun = Path("/clone"), {}, "./run-suite.py"
         with mock.patch.object(suite.subprocess, "Popen") as popen, \
                 contextlib.redirect_stdout(io.StringIO()):
@@ -466,7 +476,7 @@ class Publish(unittest.TestCase):
                               stdout=subprocess.PIPE).stdout.strip()
 
     def run_of(self, stamp, assessment=True, verification=False, branch="dev",
-               tested="results/x.yaml"):
+               tested="results/x.yaml", profile="claude"):
         run = self.root / ".work" / "runs" / "juice-shop" / "standard" / stamp
         if assessment:
             outdir = run / "assessment"
@@ -480,7 +490,7 @@ class Publish(unittest.TestCase):
             suite.manifests(run, self.SLUG)[0].write_text(json.dumps({
                 "target": {"repo": "https://example.invalid/juice-shop.git", "commit": "c" * 40},
                 "analyzer": {"branch": branch, "commit": "a" * 40, "version": "appsec-analyzer 1"},
-                "budget_usd": 20, "profile": "claude", "deliverables": names,
+                "budget_usd": 20, "profile": profile, "deliverables": names,
                 "summary": ["Security assessment of juice-shop", "Findings: 114 · Critical 4 · High 52"]}))
         if verification:
             outdir = run / "verification"
@@ -605,6 +615,25 @@ class Publish(unittest.TestCase):
         self.assertEqual(suite.published_assessment("juice-shop", "standard", "dev"), new / model)
         self.assertEqual(suite.published_assessment("juice-shop", "standard", "feature/x"), feature / model)
         self.assertIsNone(suite.published_assessment("juice-shop", "standard", "main"))
+
+    def test_another_profile_gets_its_own_directory_and_names_it_in_the_commit(self):
+        _, _, dest = suite.publish_run(self.run_of("20261206-100000", profile="codex"), "juice-shop", "standard")
+        self.assertEqual(dest, self.root / (self.DEV_DIR + "_codex"))
+        self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard \(dev aaaaaaaa, codex\): ")
+
+    def test_a_run_with_an_invalid_profile_is_not_published(self):
+        for profile in ("../x", "Codex", "", None):
+            with self.subTest(profile=profile), self.assertRaises(ValueError):
+                suite.result_dir("juice-shop", "standard", Path("20261206-100000"),
+                                 {"branch": "dev", "commit": "a" * 40}, profile)
+
+    def test_verify_only_takes_the_newest_assessment_of_the_branch_and_profile(self):
+        model = f"appsec-assessment-{self.SLUG}.yaml"
+        claude = suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")[2]
+        codex = suite.publish_run(self.run_of("20261206-110000", profile="codex"), "juice-shop", "standard")[2]
+        self.assertEqual(suite.published_assessment("juice-shop", "standard", "dev"), claude / model)
+        self.assertEqual(suite.published_assessment("juice-shop", "standard", "dev", "codex"), codex / model)
+        self.assertIsNone(suite.published_assessment("juice-shop", "standard", "dev", "codex-cli"))
 
     def test_the_newest_complete_run_is_published(self):
         self.assertIsNone(suite.publishable_run("juice-shop", "standard"))
@@ -1039,6 +1068,7 @@ class PauseAfter(unittest.TestCase):
         self.runner = suite.Suite.__new__(suite.Suite)
         self.runner.suite = suite.load_suite()
         self.runner.cfg, self.runner.branch, self.runner.image = self.runner.suite["analyzer"], "dev", None
+        self.runner.profile = "claude"
         self.runner.clone, self.runner.env, self.runner.rerun = Path("/clone"), {}, "./run-suite.py"
 
     def run_with(self, code, console, pause_after="controls", quiet=False):
@@ -1110,6 +1140,83 @@ class PauseAfter(unittest.TestCase):
             with self.subTest(args=args), mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
                     contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 suite.main()
+
+
+class Profile(unittest.TestCase):
+    """--profile: the analyzer's model profile, its credentials in the container and nothing more."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        for patch in (mock.patch.object(suite, "WORK", self.work), mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in (*suite.CREDENTIALS, "OPENAI_API_KEY"):
+            os.environ.pop(name, None)
+
+    def main(self, *args):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.object(suite, "TOKEN_FILE", self.work / "no-token"), \
+                mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "Verifier"), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            runner.return_value.rerun = "./run-suite.py"
+            runner.return_value.run.return_value = suite.Outcome("juice-shop", "quick", "dry run")
+            try:
+                code = suite.main()
+            except SystemExit as exit:
+                code = exit.code
+        return code, runner, suite.ANSI.sub("", out.getvalue())
+
+    def test_the_profile_goes_to_the_analyzer(self):
+        code, runner, out = self.main("--dry-run", "--profile", "codex-cli", "--depth", "quick", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertEqual(runner.call_args.args[4], "codex-cli")
+        self.assertIn("profile codex-cli", out)
+
+    def test_without_it_the_profile_of_suite_toml_counts(self):
+        code, runner, _ = self.main("--dry-run", "--depth", "quick", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertEqual(runner.call_args.args[4], suite.load_suite()["analyzer"]["profile"])
+
+    def test_a_cli_profile_does_not_run_in_the_container(self):
+        for profile in ("codex-cli", "copilot-cli"):
+            with self.subTest(profile=profile):
+                code, runner, out = self.main("--container", "--profile", profile, "juice-shop")
+                self.assertEqual(code, 2)
+                runner.assert_not_called()
+                self.assertIn("leave out --container", out)
+
+    def test_codex_in_the_container_needs_its_key_and_no_claude_token(self):
+        os.environ["ANTHROPIC_API_KEY"] = "synthetic-anthropic-not-valid"
+        code, runner, out = self.main("--container", "--dry-run", "--profile", "codex", "juice-shop")
+        self.assertEqual(code, 2)
+        runner.assert_not_called()
+        self.assertIn("needs OPENAI_API_KEY", out)
+        os.environ["OPENAI_API_KEY"] = "synthetic-openai-not-valid"
+        code, _, out = self.main("--container", "--dry-run", "--profile", "codex", "juice-shop")
+        self.assertEqual(code, 0)
+        self.assertIn("OPENAI_API_KEY from the environment", out)
+        self.assertNotIn("synthetic", out)
+
+    def test_the_container_gets_only_the_key_of_its_profile(self):
+        os.environ.update(ANTHROPIC_API_KEY="synthetic-a", CLAUDE_CODE_OAUTH_TOKEN="synthetic-c",
+                          OPENAI_API_KEY="synthetic-o")
+        runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
+        runner.cfg, runner.image, runner.user = {"python": "python3"}, "img", "1000:0"
+        for profile, given in (("codex", ["--env=OPENAI_API_KEY"]),
+                               ("claude", ["--env=ANTHROPIC_API_KEY", "--env=CLAUDE_CODE_OAUTH_TOKEN"])):
+            with self.subTest(profile=profile):
+                runner.profile = profile
+                command = runner.command(["assess"])
+                self.assertEqual([part for part in command if part.startswith("--env=")], given)
+                self.assertFalse(any("synthetic" in part for part in command))
+
+    def test_a_profile_name_is_checked(self):
+        for name in ("../x", "Codex", "codex;id", "-x"):
+            with self.subTest(name=name):
+                self.assertEqual(self.main("--profile", name, "juice-shop")[0], 2)
 
 
 class Budget(unittest.TestCase):

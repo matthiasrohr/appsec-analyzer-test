@@ -36,13 +36,13 @@ class CompareRuns(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def publish(self, name, branch, target_commit, results, verified=None):
+    def publish(self, name, branch, target_commit, results, verified=None, profile=None):
         directory = self.results / "juice-shop" / "quick" / name
         directory.mkdir(parents=True)
         (directory / f"appsec-assessment-{SLUG}.yaml").write_text("meta: {}\n")
         (directory / f"run-{SLUG}.json").write_text(json.dumps({
             "target": {"commit": target_commit}, "analyzer": {"branch": branch, "commit": "a" * 40},
-            "duration_seconds": 1260,
+            "duration_seconds": 1260, **({"profile": profile} if profile else {}),
             "summary": ["Findings: 3 · High 3", "Cost: ≈ USD 8.40 at API prices · 90 model calls"]}))
         rules = [{"id": "TC-A", "shortDescription": {"text": "Rule A"}}]
         (directory / f"appsec-assessment-{SLUG}.sarif.json").write_text(json.dumps(
@@ -100,9 +100,25 @@ class CompareRuns(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("make juice-shop-assess ANALYZER=feature/x DEPTH=quick ARGS=--commit", err)
 
+    def test_the_same_branch_with_another_profile(self):
+        self.publish("20261213-100000_dev_aaaaaaaa", "dev", "c" * 40, [result("TC-A", "a.ts", 1)])
+        self.publish("20261213-110000_dev_aaaaaaaa_codex", "dev", "c" * 40, [result("TC-B", "b.ts", 2)],
+                     profile="codex")
+        code, out, _ = self.main("juice-shop", "dev", "--profile", "codex", "--depth", "quick")
+        self.assertEqual(code, 0)
+        self.assertIn("20261213-110000_dev_aaaaaaaa_codex", out)
+        self.assertIn("0 in both · 1 only in dev · claude · 1 only in dev · codex", out)
+
+    def test_a_missing_run_of_a_profile_names_the_command_that_makes_it(self):
+        self.publish("20261213-100000_dev_aaaaaaaa", "dev", "c" * 40, [])
+        code, _, err = self.main("juice-shop", "dev", "--profile", "codex", "--depth", "quick")
+        self.assertEqual(code, 1)
+        self.assertIn("make juice-shop-assess ANALYZER=dev DEPTH=quick PROFILE=codex ARGS=--commit", err)
+
     def test_bad_arguments_are_refused(self):
         for args in (("juice-shop", "x;id"), ("juice-shop", "dev"), ("no-such-target", "feature/x"),
-                     ("juice-shop", "feature/x", "--base", "../dev")):
+                     ("juice-shop", "feature/x", "--base", "../dev"),
+                     ("juice-shop", "dev", "--profile", "claude"), ("juice-shop", "dev", "--profile", "../x")):
             with self.subTest(args=args):
                 self.assertEqual(self.main(*args)[0], 2)
 

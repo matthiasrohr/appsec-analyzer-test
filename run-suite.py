@@ -50,6 +50,14 @@ WORK = ROOT / ".work"
 RESULTS = ROOT / "results"
 # In each run directory: the analyzer branch that started it, so --resume picks a run of the same branch.
 BRANCH_FILE = "analyzer-branch"
+# Next to it: the model profile, so --resume picks a run of the same profile; a run without it is Claude's.
+PROFILE_FILE = "analyzer-profile"
+# --profile: an analyzer model profile such as claude, codex or codex-cli. Only these characters,
+# since the name reaches a directory name under results/.
+PROFILE_NAME = re.compile(r"[a-z][a-z0-9-]*")
+# Results of this profile keep the directory name <run>_<branch>_<commit>; every other profile
+# appends _<profile>, so runs of different models never pass for each other.
+PLAIN_PROFILE = "claude"
 # --analyzer: dev, main or a feature branch. Only these characters, since the name reaches
 # a shell through make, a git command line and a directory name; no leading '-', no '..'.
 BRANCH_NAME = re.compile(r"(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+")
@@ -80,6 +88,10 @@ GIT_META = re.compile(r"^  git:\n    commit_sha: ([0-9a-f]{7,40})\n(?:    branch
 # Model credentials the container receives when they are set; a Claude login on
 # this machine does not carry into it.
 CREDENTIALS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+# The credentials of each profile that runs in the analyzer's container; the container gets only
+# those of its profile. The CLI profiles (codex-cli, copilot-cli) need their CLI and its login,
+# which the image does not have.
+CONTAINER_CREDENTIALS = {"claude": CREDENTIALS, "codex": ("OPENAI_API_KEY",)}
 # When neither is set, a container run takes CLAUDE_CODE_OAUTH_TOKEN from this
 # file: the token from claude setup-token, which bills the Claude subscription.
 TOKEN_FILE = Path.home() / ".config" / "appsec-suite" / "oauth-token"
@@ -416,10 +428,18 @@ def new_run_dir(name: str, depth: str) -> Path:
     return WORK / "runs" / name / depth / now().strftime("%Y%m%d-%H%M%S")
 
 
-def latest_run(name: str, depth: str, branch: str) -> Path | None:
-    """The newest run of this scan whose assessment the analyzer branch started, for --resume."""
+def run_profile(run: Path) -> str:
+    """The model profile that started the assessment of a run under .work/runs."""
+    mark = run / PROFILE_FILE
+    return mark.read_text().strip() if mark.is_file() else PLAIN_PROFILE
+
+
+def latest_run(name: str, depth: str, branch: str, profile: str = PLAIN_PROFILE) -> Path | None:
+    """The newest run of this scan whose assessment the analyzer branch started with this
+    profile, for --resume."""
     marks = sorted((WORK / "runs" / name / depth).glob(f"*/{BRANCH_FILE}"), reverse=True)
-    return next((mark.parent for mark in marks if mark.read_text().strip() == branch), None)
+    return next((mark.parent for mark in marks if mark.read_text().strip() == branch
+                 and run_profile(mark.parent) == profile), None)
 
 
 def verification_dir(run: Path | None, name: str, depth: str) -> Path:
@@ -428,6 +448,13 @@ def verification_dir(run: Path | None, name: str, depth: str) -> Path:
     if not run or (run / "verification").exists():
         run = new_run_dir(name, depth)
     return run / "verification"
+
+
+def profile_name(value: str) -> str:
+    """--profile: a profile name made only of PROFILE_NAME's characters."""
+    if not PROFILE_NAME.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"not a profile name: {value!r} (lowercase letters, digits, '-')")
+    return value
 
 
 def branch_name(value: str) -> str:
@@ -542,23 +569,36 @@ def assessment_analyzer(directory: Path, slug: str) -> str:
         return ""
 
 
-def result_dir(name: str, depth: str, run: Path, analyzer: dict) -> Path:
+def result_dir(name: str, depth: str, run: Path, analyzer: dict, profile: str = PLAIN_PROFILE) -> Path:
     """results/<target>/<depth>/<run>_<branch>_<commit>/: one directory per published run;
-    feature/x is feature+x, as its clone."""
+    feature/x is feature+x, as its clone. A profile other than PLAIN_PROFILE adds _<profile>."""
     branch, commit = analyzer.get("branch"), analyzer.get("commit")
     if not (isinstance(branch, str) and BRANCH_NAME.fullmatch(branch)
-            and isinstance(commit, str) and COMMIT.fullmatch(commit) and RUN_NAME.fullmatch(run.name)):
-        raise ValueError(f"{shown(run)}: no valid run time, analyzer branch and commit for results/")
-    return RESULTS / name / depth / f"{run.name}_{branch.replace('/', '+')}_{commit[:8]}"
+            and isinstance(commit, str) and COMMIT.fullmatch(commit) and RUN_NAME.fullmatch(run.name)
+            and isinstance(profile, str) and PROFILE_NAME.fullmatch(profile)):
+        raise ValueError(f"{shown(run)}: no valid run time, analyzer branch, commit and profile for results/")
+    suffix = "" if profile == PLAIN_PROFILE else f"_{profile}"
+    return RESULTS / name / depth / f"{run.name}_{branch.replace('/', '+')}_{commit[:8]}{suffix}"
 
 
-def published_assessment(name: str, depth: str, branch: str) -> Path | None:
-    """The newest assessment of the analyzer branch in results/<target>/<depth>/, for --verify-only."""
+def profile_of(directory: Path, slug: str) -> str:
+    """The model profile of the assessment in a results directory, from its run-<slug>.json."""
+    try:
+        profile = json.loads((directory / f"run-{slug}.json").read_text(encoding="utf-8")).get("profile")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return profile if isinstance(profile, str) else PLAIN_PROFILE
+
+
+def published_assessment(name: str, depth: str, branch: str, profile: str = PLAIN_PROFILE) -> Path | None:
+    """The newest assessment of the analyzer branch with this profile in results/<target>/<depth>/,
+    for --verify-only."""
     base, slug = RESULTS / name / depth, f"{name}-{depth}"
     runs = sorted((p for p in base.iterdir() if p.is_dir()), reverse=True) if base.is_dir() else []
     for run in runs:
         model = run / f"appsec-assessment-{slug}.yaml"
-        if model.is_file() and analyzer_of(run, slug).get("branch") == branch:
+        if model.is_file() and analyzer_of(run, slug).get("branch") == branch \
+                and profile_of(run, slug) == profile:
             return model
     return None
 
@@ -890,7 +930,8 @@ def tested_assessment(verification: Path, name: str, depth: str) -> tuple[Path |
         run = path.parent.parent
         manifest = manifests(run, slug)[0]
         if manifest.is_file():
-            return manifest, result_dir(name, depth, run, json.loads(manifest.read_text())["analyzer"])
+            data = json.loads(manifest.read_text())
+            return manifest, result_dir(name, depth, run, data["analyzer"], data.get("profile", PLAIN_PROFILE))
     base = RESULTS / name / depth
     if not path or path.parent.parent != base or not (path.parent / f"run-{slug}.json").is_file():
         raise ValueError(f"{shown(verification)} tested no complete assessment in {shown(WORK / 'runs')}/ "
@@ -913,7 +954,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
     subject, body, count = "", [], 0
     if assessment.is_file():
         manifest = json.loads(assessment.read_text())
-        dest = result_dir(name, depth, run, manifest["analyzer"])
+        dest = result_dir(name, depth, run, manifest["analyzer"], manifest.get("profile", PLAIN_PROFILE))
     elif verification.is_file():
         tested, dest = tested_assessment(verification, name, depth)
         if tested:  # a verification after --resume: its assessment is in the run before it
@@ -925,7 +966,9 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
         count += len(publish(assessment.parent, dest, slug, manifest["deliverables"], full)) + 1
         shutil.copyfile(assessment, dest / assessment.name)
         analyzer, target = manifest["analyzer"], manifest["target"]
-        subject = (f"{name} {depth} ({analyzer['branch']} {analyzer['commit'][:8]}): "
+        profile = manifest.get("profile", PLAIN_PROFILE)
+        subject = (f"{name} {depth} ({analyzer['branch']} {analyzer['commit'][:8]}"
+                   f"{'' if profile == PLAIN_PROFILE else ', ' + profile}): "
                    f"{summary_value(manifest['summary'], 'Findings') or 'complete'}")
         body += [*manifest["summary"], "",
                  f"Analyzer: {analyzer['version']} ({analyzer['commit']})",
@@ -960,10 +1003,12 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
 
 
 class Suite:
-    def __init__(self, suite: dict, branch: str, container: bool, steps: Steps) -> None:
+    def __init__(self, suite: dict, branch: str, container: bool, steps: Steps,
+                 profile: str | None = None) -> None:
         self.suite = suite
         self.cfg = suite["analyzer"]
         self.branch = branch
+        self.profile = profile or self.cfg["profile"]
         steps.begin("Analyzer", f"{branch}: fetching the branch from {self.cfg['checkout']}")
         isolate_work_dir()
         self.clone = prepare_clone("analyzer", self.cfg, branch)
@@ -973,7 +1018,8 @@ class Suite:
                          "the first build takes a few minutes")
         self.image = build_image(self.clone, self.commit) if container else None
         self.user = container_user() if container else None
-        self.rerun = f"./run-suite.py{' --container' if container else ''} --analyzer {branch}"
+        self.rerun = (f"./run-suite.py{' --container' if container else ''} --analyzer {branch}"
+                      + (f" --profile {self.profile}" if self.profile != self.cfg["profile"] else ""))
         # FORCE_COLOR keeps the colours in console.log when stdout is no terminal. NO_COLOR
         # would win over it and leave the published log without colours, so it stays out.
         self.env = {**{k: v for k, v in os.environ.items() if k != "NO_COLOR"},
@@ -992,7 +1038,8 @@ class Suite:
         # the directory of its run, under the same path, so paths in args hold.
         run = ["docker", "run", "--rm", "--user", self.user, "--cap-drop", "ALL",
                "--security-opt", "no-new-privileges", "--env", "FORCE_COLOR=1",
-               *(f"--env={name}" for name in CREDENTIALS if os.environ.get(name))]
+               *(f"--env={name}" for name in CONTAINER_CREDENTIALS.get(self.profile, ())
+                 if os.environ.get(name))]
         if mount:
             run += ["--volume", f"{mount}:{mount}"]
         if network:
@@ -1018,7 +1065,7 @@ class Suite:
         limit = budget(self.suite, name, depth)
         slug = f"{name}-{depth}"
 
-        run_dir = latest_run(name, depth, self.branch) if resume else new_run_dir(name, depth)
+        run_dir = latest_run(name, depth, self.branch, self.profile) if resume else new_run_dir(name, depth)
         if not run_dir:
             steps.begin("Assessment")
             steps.end(False, "no earlier run to resume")
@@ -1026,7 +1073,7 @@ class Suite:
         outdir = run_dir / "assessment"
         # The analyzer clones the latest commit of the default branch itself.
         args = ["assess", "--repo", target["repo"], "--output", str(outdir),
-                "--profile", self.cfg["profile"], "--assessment-depth", depth,
+                "--profile", self.profile, "--assessment-depth", depth,
                 "--budget", str(limit), "--non-interactive", "--console-log", "color",
                 "--slug", slug, *self.cfg.get("args", []), *target.get("args", [])]
         if app:
@@ -1045,7 +1092,7 @@ class Suite:
             say(f"  {' ' * LABEL_WIDTH} {command}")
             say()
             check = self.analyzer("preflight", "--repo", target["repo"],
-                                  "--profile", self.cfg["profile"],
+                                  "--profile", self.profile,
                                   "--assessment-depth", depth, "--budget", str(limit))
             say()
             steps.end(check.returncode == 0, f"exit {check.returncode}")
@@ -1068,6 +1115,7 @@ class Suite:
             say()
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / BRANCH_FILE).write_text(self.branch + "\n")
+        (run_dir / PROFILE_FILE).write_text(self.profile + "\n")
         started = now()
         minutes = scan_minutes(self.suite, name, depth)
         container = f"appsec-suite-{secrets.token_hex(4)}" if self.image else None
@@ -1136,7 +1184,7 @@ class Suite:
                          "version": self.version, "image": self.image},
             "app": {"compose": app.cfg["compose"], "image": app.image} if app else None,
             "budget_usd": limit,
-            "profile": self.cfg["profile"],
+            "profile": self.profile,
             "command": ["appsec-analyzer", *args],
             "started": started.isoformat(timespec="seconds"),
             "finished": finished.isoformat(timespec="seconds"),
@@ -1370,7 +1418,8 @@ class Verifier:
         return ""
 
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
-            app: App | None = None, run_dir: Path | None = None, analyzer: str = "dev") -> Outcome:
+            app: App | None = None, run_dir: Path | None = None, analyzer: str = "dev",
+            profile: str = PLAIN_PROFILE) -> Outcome:
         target = self.suite["targets"][name]
         cfg = target.get("app")
         if not cfg:
@@ -1380,13 +1429,15 @@ class Verifier:
         # With --verify the run's own assessment, with --verify-only the newest one the analyzer
         # branch published in results/.
         assessment = (run_dir / "assessment" / f"appsec-assessment-{slug}.yaml" if run_dir
-                      else published_assessment(name, depth, analyzer))
+                      else published_assessment(name, depth, analyzer, profile))
         limit = cost_limit(self.suite, name)
         if not assessment or not assessment.is_file():
             steps.begin("Source")
             steps.end(False, f"no assessment yet; run one first, e.g. make {name}-full-test" if run_dir else
-                      f"no assessment of analyzer {analyzer} in {shown(RESULTS / name / depth)}/; "
-                      f"publish one first, e.g. make {name}-full-test ARGS=--commit")
+                      f"no assessment of analyzer {analyzer}"
+                      + (f" with profile {profile}" if profile != PLAIN_PROFILE else "")
+                      + f" in {shown(RESULTS / name / depth)}/; publish one first, e.g. make {name}-full-test "
+                      + (f"PROFILE={profile} " if profile != PLAIN_PROFILE else "") + "ARGS=--commit")
             return Outcome(name, depth, "skipped", "(no assessment)", kind="verification")
         commit, _ = scanned_commit(assessment)
 
@@ -2009,6 +2060,9 @@ def compact_header(suite: dict, scans: list[tuple[str, str]], depths: list[str],
     limits = sorted({budget(suite, n, d) for n, d in scans})
     each = f"USD {limits[0]:g}" if len(limits) == 1 else f"USD {limits[0]:g} to {limits[-1]:g}"
     field("Depth", f"{', '.join(depths)} · budget {each} per app")
+    profile = getattr(opts, "profile", None)
+    if profile and profile != suite["analyzer"]["profile"]:
+        field("Profile", profile)
     if opts.resume:
         field("Mode", paint("resume the latest run of each app", YELLOW))
     field("Runs", f"{shown(WORK / 'runs')}/<app>/<depth>/<time>/")
@@ -2224,7 +2278,7 @@ def run_compact(scans: list[tuple[str, str]], runner: Suite, opts: argparse.Name
                                  pause_after=opts.pause_after, quiet=True, tick=view.tick)
         except KeyboardInterrupt:
             # The analyzer got the interrupt too, stopped on its own and kept its finished steps.
-            run = latest_run(name, depth, runner.branch)
+            run = latest_run(name, depth, runner.branch, runner.profile)
             stopped = Outcome(name, depth, "interrupted", run_dir=run,
                               seconds=round(time.monotonic() - view.scan_started),
                               cost=spent_text(run / "assessment" / "console.log") if run else "",
@@ -2267,7 +2321,12 @@ def main() -> int:
                              "(default: dev)")
     parser.add_argument("--container", action="store_true",
                         help="run the analyzer in its own container image, built from the branch; "
-                             f"needs Docker and {' or '.join(CREDENTIALS)} (or {TOKEN_FILE})")
+                             f"needs Docker and {' or '.join(CREDENTIALS)} (or {TOKEN_FILE}), "
+                             "with --profile codex OPENAI_API_KEY")
+    parser.add_argument("--profile", type=profile_name, metavar="NAME",
+                        help="analyzer model profile, such as codex (OpenAI API) or codex-cli (Codex CLI "
+                             "with a ChatGPT login, not with --container); the verifier keeps its own "
+                             "(default: [analyzer] profile in suite.toml)")
     parser.add_argument("--checkout", type=Path,
                         help="analyzer checkout to clone (default: [analyzer] checkout in suite.toml)")
     parser.add_argument("--list", action="store_true", help="list the predefined targets")
@@ -2343,6 +2402,11 @@ def main() -> int:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:
         suite["verifier"]["checkout"] = str(opts.verifier_checkout.resolve())
+    opts.profile = opts.profile or suite["analyzer"]["profile"]
+    if opts.container and opts.profile not in CONTAINER_CREDENTIALS:
+        parser.error(f"profile {opts.profile} does not run in the analyzer's container, which has only "
+                     f"the credentials of {', '.join(CONTAINER_CREDENTIALS)} and no Codex or Copilot CLI; "
+                     "leave out --container")
     if opts.list:
         list_targets(suite)
         return 0
@@ -2381,8 +2445,9 @@ def main() -> int:
         field("Depths", ", ".join(depths))
         if not opts.verify_only:
             place = "in its container image" if opts.container else "from its local clone"
-            field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, {place}: reads each "
-                                        "target's code and writes a report with its findings"))
+            field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, profile {opts.profile}, "
+                                        f"{place}: reads each target's code and writes a report "
+                                        "with its findings"))
         if verifying:
             how = ("from a venv on this machine, with the proof browser; SSRF and out-of-band findings "
                    "stay unconfirmed, the app cannot reach its callback" if opts.local_verifier
@@ -2400,8 +2465,8 @@ def main() -> int:
         elif opts.resume:
             field("Mode", paint("resume the latest run of each scan", YELLOW))
         elif opts.verify_only:
-            field("Mode", paint(f"verify only: the newest assessments of analyzer {opts.analyzer} "
-                                "in results/", YELLOW))
+            field("Mode", paint(f"verify only: the newest assessments of analyzer {opts.analyzer}, "
+                                f"profile {opts.profile}, in results/", YELLOW))
         field("Results", f"{shown(WORK / 'runs')}/<target>/<depth>/<time>/; "
               + ("copied to results/ and committed after each scan" if opts.commit and not opts.dry_run
                  else "--publish copies them to results/ and commits them"))
@@ -2409,15 +2474,23 @@ def main() -> int:
     if not opts.compact:
         rule("Preparation")
     # A local verifier uses this machine's claude login, as the local analyzer does.
-    needs_token = opts.container or (verifying and not opts.local_verifier)
+    analyzer_keys = CONTAINER_CREDENTIALS[opts.profile] if opts.container and not opts.verify_only else ()
+    # The verifier in its container always uses Claude; the analyzer's container only with that profile.
+    needs_claude = analyzer_keys is CREDENTIALS or (verifying and not opts.local_verifier)
+    other_keys = () if analyzer_keys is CREDENTIALS else analyzer_keys
+    needs_token = needs_claude or bool(other_keys)
     plan = [(title, "") for title, needed in (
         ("Credentials", needs_token), ("Analyzer", not opts.verify_only),
         ("Verifier", verifying)) if needed]
     prep = CompactSteps(plan, view) if opts.compact else Steps(plan)
     if needs_token:
         prep.begin("Credentials")
+        found = [n for n in other_keys if os.environ.get(n)]
+        problem = (f"profile {opts.profile} in the analyzer's container needs {' or '.join(other_keys)}"
+                   if other_keys and not found else "")
         given = next((n for n in CREDENTIALS if os.environ.get(n)), "")
-        problem = load_token_file()
+        if needs_claude and not problem:
+            problem = load_token_file()
         # Also for a dry run: the verifier's preflight checks the model first, and a JSON login
         # the assessment names costs one model call for its field names.
         if not problem and verifying and not opts.local_verifier \
@@ -2428,11 +2501,16 @@ def main() -> int:
         if problem:
             prep.end(False, paint(problem, RED))
             return 2
-        prep.end(True, f"{given} from the environment" if given else
-                 f"CLAUDE_CODE_OAUTH_TOKEN from {TOKEN_FILE}" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
-                 else paint("none set; a claude login does not carry into the container", YELLOW))
+        shown_keys = [f"{n} from the environment" for n in found]
+        if needs_claude:
+            shown_keys.append(
+                f"{given} from the environment" if given else
+                f"CLAUDE_CODE_OAUTH_TOKEN from {TOKEN_FILE}" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
+                else paint("none set; a claude login does not carry into the container", YELLOW))
+        prep.end(True, " · ".join(shown_keys))
     try:
-        runner = None if opts.verify_only else Suite(suite, opts.analyzer, opts.container, prep)
+        runner = None if opts.verify_only else Suite(suite, opts.analyzer, opts.container, prep,
+                                                     opts.profile)
         verifier = Verifier(suite, opts.verifier, prep, opts.local_verifier) if verifying else None
     except subprocess.CalledProcessError as err:
         prep.end(False, paint(f"{shlex.join(err.cmd)} failed with exit {err.returncode}", RED))
@@ -2486,7 +2564,8 @@ def main() -> int:
                 run_dir = outcomes[-1].run_dir
             if verifier and (not runner or outcomes[-1].ok):
                 kind = "verification"
-                report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir, opts.analyzer), steps)
+                report(verifier.run(name, depth, opts.dry_run, steps, app, run_dir, opts.analyzer,
+                                            opts.profile), steps)
             # Not after a failure; a verification skipped for want of an app does not count as one.
             complete = [o for o in outcomes[first:] if o.status == "complete"]
             if opts.commit and complete and not any(o.status in ("failed", "timed out") for o in outcomes[first:]):

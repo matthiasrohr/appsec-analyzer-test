@@ -3,8 +3,9 @@
 
   ./compare-runs.py juice-shop feature/x                  feature/x against dev, standard
   ./compare-runs.py juice-shop feature/x --depth quick --base main
+  ./compare-runs.py juice-shop dev --profile codex        dev with codex against dev with claude
 
-Reads results/<target>/<depth>/<time>_<branch>_<commit>/: the key figures from run-<slug>.json,
+Reads results/<target>/<depth>/<time>_<branch>_<commit>[_<profile>]/: the key figures from run-<slug>.json,
 the findings from the SARIF file and the verified findings from run-verification-<slug>.json.
 A finding counts as the same in both runs when its rule, file and line match, so the comparison
 holds only when both runs scanned the same target commit; the output says when they did not.
@@ -72,24 +73,32 @@ def main() -> int:
     parser.add_argument("branch", type=suite.branch_name, help="analyzer branch to compare")
     parser.add_argument("--base", type=suite.branch_name, default="dev", help="branch to compare with (dev)")
     parser.add_argument("--depth", choices=suite.DEPTHS, default="standard")
+    parser.add_argument("--profile", type=suite.profile_name, default=suite.PLAIN_PROFILE,
+                        help=f"model profile of the branch's run ({suite.PLAIN_PROFILE})")
+    parser.add_argument("--base-profile", type=suite.profile_name, default=suite.PLAIN_PROFILE,
+                        help=f"model profile of the base's run ({suite.PLAIN_PROFILE})")
     opts = parser.parse_args()
     if opts.target not in suite.load_suite()["targets"]:
         parser.error(f"unknown target {opts.target}; ./run-suite.py --list shows them")
-    if opts.branch == opts.base:
-        parser.error(f"{opts.branch} is the base already; name another branch or --base")
+    if (opts.branch, opts.profile) == (opts.base, opts.base_profile):
+        parser.error(f"{opts.branch} is the base already; name another branch, --base or --profile")
     slug = f"{opts.target}-{opts.depth}"
 
     runs = []
-    for branch in (opts.base, opts.branch):
-        model = suite.published_assessment(opts.target, opts.depth, branch)
+    for branch, profile in ((opts.base, opts.base_profile), (opts.branch, opts.profile)):
+        model = suite.published_assessment(opts.target, opts.depth, branch, profile)
+        plain = profile == suite.PLAIN_PROFILE
         if not model:
-            print(f"No published run of analyzer {branch} in "
+            print(f"No published run of analyzer {branch}{'' if plain else ' with profile ' + profile} in "
                   f"{suite.shown(suite.RESULTS / opts.target / opts.depth)}/. Run and publish one with:\n"
-                  f"  make {opts.target}-assess ANALYZER={branch} DEPTH={opts.depth} ARGS=--commit",
+                  f"  make {opts.target}-assess ANALYZER={branch} DEPTH={opts.depth} "
+                  f"{'' if plain else 'PROFILE=' + profile + ' '}ARGS=--commit",
                   file=sys.stderr)
             return 1
         directory = model.parent
-        runs.append((branch, directory, load(directory / f"run-{slug}.json"),
+        # A column per run: the branch, and its profile when the two runs differ in it.
+        label = branch if opts.profile == opts.base_profile else f"{branch} · {profile}"
+        runs.append((label, directory, load(directory / f"run-{slug}.json"),
                      load(directory / f"run-verification-{slug}.json")))
 
     print(f"{opts.target} · {opts.depth}")
