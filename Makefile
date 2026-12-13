@@ -1,6 +1,24 @@
 # Shortcuts for run-suite.py, see README.md.
 #
-#   make list                          the targets; ✓ under App: verifiable
+# Form: make <target>-<action> [ANALYZER=branch] [DEPTH=depth] [ARGS=options]
+#   ANALYZER  analyzer branch of /home/mrohr/appsec-analyzer   default dev
+#   DEPTH     quick, standard or thorough                      default standard
+#   ARGS      more run-suite.py options; --commit puts the run into results/ and
+#             commits it, --resume continues an interrupted run
+#
+# Most used:
+#
+#   make juice-shop-assess DEPTH=quick                 Juice Shop with dev, quick; stays in .work/runs
+#   make juice-shop-assess DEPTH=quick ARGS=--commit   the same, then into results/ and committed
+#   make juice-shop-assess ANALYZER=feat/analyzer-module-boundaries DEPTH=quick ARGS=--commit
+#                                                      the same with a feature branch of the analyzer
+#   ./compare-runs.py juice-shop feat/analyzer-module-boundaries --depth quick
+#                                                      that run against the newest dev run, quick
+#   make branches                                      feature branches and which to test next
+#
+# All shortcuts:
+#
+#   make list                         the targets; ✓ under App: verifiable
 #   make branches                      the analyzer's feature branches and which to test next
 #   make juice-shop-full               full-test, then the Claude review; local only
 #   make juice-shop-review             the Claude review of the latest complete run

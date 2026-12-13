@@ -13,7 +13,46 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - für `--verify` zusätzlich den Verifier-Checkout, siehe [Verifikation gegen die laufende App](#verifikation-gegen-die-laufende-app)
 - für `--local-verifier` Google Chrome, `unshare` und unprivilegierte User-Namespaces, siehe [Lokaler Verifier mit Proof-Browser](#lokaler-verifier-mit-proof-browser)
 
+## Schnellstart
+
+Alle Aufrufe im Verzeichnis dieses Repos (`cd /home/mrohr/appsec-analyzer-test`). Ein Make-Ziel hat die Form `make <ziel>-<was>`, dazu optional drei Variablen:
+
+| Variable   | Bedeutung                                              | Default    |
+|------------|--------------------------------------------------------|------------|
+| `ANALYZER` | Branch des Analyzers aus `/home/mrohr/appsec-analyzer` | `dev`      |
+| `DEPTH`    | Tiefe: `quick`, `standard` oder `thorough`             | `standard` |
+| `ARGS`     | weitere Optionen für `run-suite.py`, etwa `--commit`   | leer       |
+
+Die häufigsten Aufrufe:
+
+```sh
+# Juice Shop mit dev scannen, Tiefe quick; Ergebnis bleibt in .work/runs/
+make juice-shop-assess DEPTH=quick
+
+# dasselbe, Ergebnis gleich nach results/ legen und committen
+make juice-shop-assess DEPTH=quick ARGS=--commit
+
+# Juice Shop mit einem Feature-Branch des Analyzers scannen, quick, nach results/
+make juice-shop-assess ANALYZER=feat/analyzer-module-boundaries DEPTH=quick ARGS=--commit
+
+# den Feature-Branch-Lauf mit dem neuesten dev-Lauf derselben Tiefe vergleichen
+./compare-runs.py juice-shop feat/analyzer-module-boundaries --depth quick
+
+# welche Feature-Branches es gibt und welcher einen Test braucht
+make branches
+
+# Assessment und danach Verifikation gegen die laufende App
+make juice-shop-full-test DEPTH=quick ARGS=--commit
+
+# einen fertigen Lauf aus .work/runs/ nachträglich nach results/ legen
+make juice-shop-publish DEPTH=quick
+```
+
+`-assess` startet nur den Analyzer, im Docker-Container. `-full-test` startet zusätzlich die App und den Verifier, das geht nur bei Zielen mit ✓ in `make list`. Ein Feature-Branch muss im Analyzer-Checkout als lokaler Branch existieren, siehe [Feature-Branches testen](#feature-branches-testen). Abbrechen mit Strg-C; mit `ARGS=--resume` geht ein abgebrochener Lauf weiter.
+
 ## Aufruf
+
+Alle Optionen von `run-suite.py`, das die Make-Ziele aufrufen:
 
 ```sh
 ./run-suite.py --list                            # vordefinierte Ziele anzeigen
