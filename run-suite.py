@@ -729,6 +729,9 @@ def failure(err: subprocess.CalledProcessError, words: int | None = None) -> str
     if "429 Too Many Requests" in (err.stderr or "") or "toomanyrequests" in (err.stderr or ""):
         text += ("; Docker Hub refused the image pull (429, rate limit for this IP address);"
                  " try again later or on another runner")
+    elif "401 Unauthorized: incorrect username or password" in (err.stderr or ""):
+        text += ("; Docker Hub refused the credentials in the Docker config (401);"
+                 " log in again or run docker logout to pull anonymously")
     return text
 
 

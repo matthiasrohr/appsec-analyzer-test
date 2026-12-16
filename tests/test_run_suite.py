@@ -1276,6 +1276,14 @@ class FailureText(unittest.TestCase):
                          "the image pull (429, rate limit for this IP address); try again later or "
                          "on another runner")
 
+    def test_refused_docker_hub_credentials_are_named(self):
+        err = subprocess.CalledProcessError(1, self.CMD, "", (
+            "failed to fetch oauth token: unexpected status from GET request to "
+            "https://auth.docker.io/token: 401 Unauthorized: incorrect username or password"))
+        self.assertEqual(suite.failure(err, 2), "docker build failed with exit 1; Docker Hub refused "
+                         "the credentials in the Docker config (401); log in again or run docker "
+                         "logout to pull anonymously")
+
     def test_any_other_failure_shows_only_the_command_and_its_exit(self):
         err = subprocess.CalledProcessError(1, self.CMD, "", "no space left on device")
         self.assertEqual(suite.failure(err), "docker build --quiet --tag x:1 /clone failed with exit 1")

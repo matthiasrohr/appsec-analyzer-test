@@ -180,6 +180,14 @@ jobs:
         run: |
           if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
             echo "No DOCKERHUB_USERNAME and DOCKERHUB_TOKEN; images are pulled anonymously."
+            # Credentials for Docker Hub already in the runner's Docker config would be sent
+            # instead, and Docker Hub refuses stale ones with 401 even for public images.
+            config="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+            if [ -f "$config" ]; then
+              echo "Registries in $config: $(jq -c '[(.auths // {} | keys[]), (.credHelpers // {} | keys[])] + [.credsStore // empty]' "$config")"
+            fi
+            docker logout || true
+            docker logout https://index.docker.io/v1/ || true
             exit 0
           fi
           printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
