@@ -722,6 +722,16 @@ def checked(*command: str) -> subprocess.CompletedProcess:
     return done
 
 
+def failure(err: subprocess.CalledProcessError, words: int | None = None) -> str:
+    """What a failed command shows: the command, its exit status and, where its output names a
+    cause the reader can act on, that cause."""
+    text = f"{shlex.join(err.cmd[:words])} failed with exit {err.returncode}"
+    if "429 Too Many Requests" in (err.stderr or "") or "toomanyrequests" in (err.stderr or ""):
+        text += ("; Docker Hub refused the image pull (429, rate limit for this IP address);"
+                 " try again later or on another runner")
+    return text
+
+
 def checkout_source(repo: str, commit: str, name: str) -> Path:
     """The target's source at the scanned commit, for the verifier's --source."""
     dest = WORK / "sources" / name / commit
@@ -2520,7 +2530,7 @@ def main() -> int:
                                                      opts.profile)
         verifier = Verifier(suite, opts.verifier, prep, opts.local_verifier) if verifying else None
     except subprocess.CalledProcessError as err:
-        prep.end(False, paint(f"{shlex.join(err.cmd)} failed with exit {err.returncode}", RED))
+        prep.end(False, paint(failure(err), RED))
         return 2
     except FileNotFoundError as err:
         prep.end(False, paint(f"{err.filename} not found", RED))
@@ -2594,7 +2604,7 @@ def main() -> int:
             return 130
         except subprocess.CalledProcessError as err:
             if steps.running:
-                steps.end(False, f"{shlex.join(err.cmd[:2])} failed with exit {err.returncode}")
+                steps.end(False, failure(err, 2))
             report(Outcome(name, depth, "failed",
                            f"({shlex.join(err.cmd[:2])} exit {err.returncode})", kind=kind), steps)
         finally:

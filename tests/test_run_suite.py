@@ -1265,6 +1265,24 @@ class ExitText(unittest.TestCase):
         self.assertEqual(suite.exit_text(255), "exit 255 · signal 127, no stop message")
 
 
+class FailureText(unittest.TestCase):
+    CMD = ["docker", "build", "--quiet", "--tag", "x:1", "/clone"]
+
+    def test_a_docker_hub_rate_limit_is_named(self):
+        err = subprocess.CalledProcessError(1, self.CMD, "", (
+            "failed to fetch oauth token: unexpected status from POST request to "
+            "https://auth.docker.io/token: 429 Too Many Requests: too many failed login attempts"))
+        self.assertEqual(suite.failure(err, 2), "docker build failed with exit 1; Docker Hub refused "
+                         "the image pull (429, rate limit for this IP address); try again later or "
+                         "on another runner")
+
+    def test_any_other_failure_shows_only_the_command_and_its_exit(self):
+        err = subprocess.CalledProcessError(1, self.CMD, "", "no space left on device")
+        self.assertEqual(suite.failure(err), "docker build --quiet --tag x:1 /clone failed with exit 1")
+        self.assertEqual(suite.failure(subprocess.CalledProcessError(2, ["git", "fetch"])),
+                         "git fetch failed with exit 2")
+
+
 class ScanMinutes(unittest.TestCase):
     def test_a_target_overrides_single_depths_of_suite_toml(self):
         loaded = suite.load_suite()

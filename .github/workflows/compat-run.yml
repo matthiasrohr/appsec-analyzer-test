@@ -116,6 +116,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Anonymous pulls count against the runner's shared IP address, which Docker Hub may
+      # refuse (429); with a login they count against the account. Skipped without the secrets.
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "No DOCKERHUB_USERNAME and DOCKERHUB_TOKEN; images are pulled anonymously."
+            exit 0
+          fi
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
       # Inputs reach the shell only as environment variables, never as expanded text.
       - name: Run the compatibility check
         env:
