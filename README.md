@@ -8,7 +8,7 @@ Startet vollständige Assessments mit dem lokalen Checkout von appsec-analyzer (
 - der Analyzer-Checkout mit `.venv` (PyYAML, jsonschema, Jinja2); beide Pfade stehen in `suite.toml`
 - `claude` CLI mit Login für das Profil `claude`
 - Zugriff auf GitHub; der Analyzer klont die Zielrepos selbst
-- für den HTML-Report Pandoc, für gerenderte Mermaid-Diagramme Mermaid CLI und Chrome
+- optional Mermaid CLI und Chrome für die Diagramme im HTML-Report; ohne sie zeichnet der Analyzer sie selbst als SVG
 - für `--container` statt der drei vorigen Punkte Docker und ein Token, siehe [Im Container](#im-container)
 - für `--verify` zusätzlich den Verifier-Checkout, siehe [Verifikation gegen die laufende App](#verifikation-gegen-die-laufende-app)
 - für `--local-verifier` Google Chrome, `unshare` und unprivilegierte User-Namespaces, siehe [Lokaler Verifier mit Proof-Browser](#lokaler-verifier-mit-proof-browser)
@@ -354,7 +354,7 @@ Die Datei muss dir gehören und darf nur für dich lesbar sein, sonst bricht die
 ./run-suite.py --container juice-shop --depth quick
 ```
 
-Unterschied zum lokalen Lauf: Das Image enthält weder Mermaid CLI noch Chrome, Mermaid-Blöcke bleiben im HTML-Report deshalb als Code stehen. `run-*.json` nennt unter `analyzer.image` das verwendete Image.
+Das Image enthält weder Mermaid CLI noch Chrome; die Diagramme im HTML-Report zeichnet der Analyzer selbst als SVG. Nur in Läufen mit einem Analyzer-Stand vor diesem Renderer (Analyzer-Commit bf8f96f), etwa dev 743fa223, stehen sie dort noch als Code. `run-*.json` nennt unter `analyzer.image` das verwendete Image.
 
 ## Verifikation gegen die laufende App
 
