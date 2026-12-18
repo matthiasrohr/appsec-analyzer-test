@@ -196,12 +196,20 @@ class Plan(unittest.TestCase):
     ASSESS = ["Assessment", "Check results"]
 
     def titles(self, name="juice-shop", container=True, verify=True, assess=True, dry_run=False,
-               commit=False):
+               commit=False, with_base_url=False):
         runner = types.SimpleNamespace(image="img" if container else None) if assess else None
         verifier = types.SimpleNamespace(intrusive=lambda name: True) if verify else None
         plan = suite.scan_plan(suite.load_suite(), name, "standard", runner, verifier, dry_run, False,
-                               commit)
+                               commit, with_base_url)
         return [title for title, _ in plan]
+
+    def test_with_base_url_starts_the_app_and_runs_no_verifier(self):
+        self.assertEqual(self.titles(verify=False, with_base_url=True), ["App", *self.ASSESS])
+        self.assertEqual(self.titles(verify=False, with_base_url=True, commit=True),
+                         ["App", *self.ASSESS, "Publish"])
+
+    def test_with_base_url_and_no_app_is_an_assessment_only(self):
+        self.assertEqual(self.titles(name="webgoat", verify=False, with_base_url=True), self.ASSESS)
 
     def test_full_test_starts_the_app_once_before_the_assessment(self):
         self.assertEqual(self.titles(), ["App", *self.ASSESS, "Source", "Setup", "Verification"])
@@ -271,6 +279,72 @@ class AppStart(unittest.TestCase):
             self.assertEqual(app.start(mock.Mock()), "")
         up.assert_not_called()
         probe.assert_not_called()
+
+
+class WithBaseUrl(unittest.TestCase):
+    """--with-base-url: the app starts for the analyzer's --base-url, and no verifier runs."""
+
+    def main(self, *args):
+        out = io.StringIO()
+        outcome = suite.Outcome("juice-shop", "standard", "complete")
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": "test-token"}), \
+                mock.patch.object(suite, "Suite") as runner, mock.patch.object(suite, "App") as app, \
+                mock.patch.object(suite, "Verifier") as verifier, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            runner.return_value.rerun = "./run-suite.py --container"
+            runner.return_value.image = "img"
+            runner.return_value.run.return_value = outcome
+            try:
+                code = suite.main()
+            except SystemExit as exit:
+                code = exit.code
+        return code, runner.return_value, app, verifier, out.getvalue()
+
+    def test_the_assessment_gets_the_app_and_no_verifier_runs(self):
+        code, runner, app, verifier, out = self.main("--container", "--with-base-url", "juice-shop")
+        self.assertEqual(code, 0)
+        verifier.assert_not_called()
+        app.assert_called_once()
+        name, depth, resume, dry_run, steps, given_verifier, given_app = runner.run.call_args.args[:7]
+        self.assertIsNone(given_verifier)
+        self.assertIs(given_app, app.return_value)
+        app.return_value.down.assert_called_once()
+        self.assertIn("--base-url http://app:3000", suite.ANSI.sub("", out))
+        self.assertTrue(runner.rerun.endswith(" --with-base-url"))
+
+    def test_a_target_without_an_app_runs_without_base_url(self):
+        code, runner, app, _, out = self.main("--container", "--with-base-url", "webgoat")
+        self.assertEqual(code, 0)
+        app.assert_not_called()
+        self.assertIsNone(runner.run.call_args.args[6])
+        self.assertIn("no app, no --base-url", suite.ANSI.sub("", out))
+
+    def test_it_needs_the_container(self):
+        code, runner, app, _, out = self.main("--with-base-url", "juice-shop")
+        self.assertEqual(code, 2)
+        runner.run.assert_not_called()
+        self.assertIn("--with-base-url needs --container", out)
+
+    def test_it_runs_no_verifier(self):
+        for flag in ("--verify", "--verify-only", "--compact"):
+            with self.subTest(flag):
+                code, runner, _, verifier, _ = self.main("--container", "--with-base-url", flag, "juice-shop")
+                self.assertEqual(code, 2)
+                runner.run.assert_not_called()
+                verifier.assert_not_called()
+
+    def test_the_analyzer_image_probes_the_app(self):
+        analyzer = types.SimpleNamespace(local=False, image="appsec-analyzer-suite:abc", user="1000:1000")
+        app = suite.App("juice-shop", {"compose": "apps/juice-shop/compose.yaml", "service": "app",
+                                       "port": 3000})
+        app.container = "c1"
+        with mock.patch.object(suite, "docker") as docker:
+            app.probe(analyzer, "wait", "http://127.0.0.1:3000/", "300")
+        args = docker.call_args.args
+        self.assertIn("container:c1", args)
+        self.assertIn("appsec-analyzer-suite:abc", args)
+        self.assertEqual(args[args.index("--entrypoint") + 1], "python3")
 
 
 class Summary(unittest.TestCase):

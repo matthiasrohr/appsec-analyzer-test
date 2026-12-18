@@ -33,6 +33,8 @@
 #   make juice-shop-full-test          assessment, app and verifier, all in Docker
 #   make dvwa-full-test DEPTH=quick
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
+#   make juice-shop-assess-base-url    only the assessment, against the app in Docker:
+#                                      the analyzer gets --base-url; no verifier
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-check              app, setup and logins; tests no finding
 #   make juice-shop-full-test-browser  as full-test, the verifier from a venv with its proof
@@ -189,6 +191,9 @@ score-pin:
 
 %-assess:
 	./run-suite.py --container --analyzer $(ANALYZER) $(PROFILE_ARG) --depth $(DEPTH) $(ARGS) $*
+
+%-assess-base-url:
+	./run-suite.py --container --with-base-url --analyzer $(ANALYZER) $(PROFILE_ARG) --depth $(DEPTH) $(ARGS) $*
 
 %-verify:
 	./run-suite.py --verify-only --analyzer $(ANALYZER) $(PROFILE_ARG) --verifier $(VERIFIER) --depth $(DEPTH) $(ARGS) $*

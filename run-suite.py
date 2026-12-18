@@ -9,6 +9,7 @@
   ./run-suite.py --resume juice-shop --depth thorough
   ./run-suite.py --container juice-shop       # analyzer in its own container image
   ./run-suite.py --container --verify juice-shop   # then the verifier against the app in Docker
+  ./run-suite.py --container --with-base-url juice-shop  # assessment only, --base-url of the app in Docker
   ./run-suite.py --verify-only juice-shop     # verifier only, against the assessment in results/
   ./run-suite.py --verify-only --local-verifier juice-shop  # verifier from a venv, with the proof browser
   ./run-suite.py --publish juice-shop         # copy the latest complete run to results/ and commit it
@@ -1031,6 +1032,7 @@ class Suite:
                          "the first build takes a few minutes")
         self.image = build_image(self.clone, self.commit) if container else None
         self.user = container_user() if container else None
+        self.local = False  # App.probe: without a verifier, the analyzer's image probes the app
         self.rerun = (f"./run-suite.py{' --container' if container else ''} --analyzer {branch}"
                       + (f" --profile {self.profile}" if self.profile != self.cfg["profile"] else ""))
         # FORCE_COLOR keeps the colours in console.log when stdout is no terminal. NO_COLOR
@@ -1122,7 +1124,7 @@ class Suite:
             if problem := app.check():
                 steps.end(False, problem)
                 return Outcome(name, depth, "failed", "(compose file)")
-            status = app.start(verifier)
+            status = app.start(verifier or self)
             steps.end(True, f"{app.short_image} · answered {status} · the analyzer reaches it at "
                             f"{app.service_url} · {steps.elapsed()}")
         verb = "resuming" if resume else "running"
@@ -1322,7 +1324,7 @@ class App:
             address = docker(*self.compose, "port", self.cfg["service"], str(self.cfg["port"])).stdout
             self.url = f"http://127.0.0.1:{address.split()[0].rpartition(':')[2]}"
 
-    def start(self, verifier: Verifier) -> str:
+    def start(self, verifier: Verifier | Suite) -> str:
         """Start the app and wait until its ready path answers; the HTTP status it answered with,
         or '' when it runs already."""
         if self.container:
@@ -1335,9 +1337,10 @@ class App:
         subprocess.run(["docker", *self.compose, "down", "--volumes", "--remove-orphans",
                         "--timeout", "5"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def probe(self, verifier: Verifier, *args: str) -> subprocess.CompletedProcess:
+    def probe(self, verifier: Verifier | Suite, *args: str) -> subprocess.CompletedProcess:
         """apps/probe.py with the verifier image's Python, in the app's network namespace;
-        for a local verifier with this Python, against the published port."""
+        for a local verifier with this Python, against the published port. With --with-base-url
+        no verifier runs, and the analyzer's image, which has Python too, takes its place."""
         if verifier.local:
             return checked(sys.executable, "-I", str(APPS / "probe.py"), *args)
         return docker("run", "--rm", "--network", f"container:{self.container}",
@@ -1750,9 +1753,10 @@ def list_targets(suite: dict) -> None:
 
 
 def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier: Verifier | None,
-              dry_run: bool, resume: bool, commit: bool = False) -> list[tuple[str, str]]:
+              dry_run: bool, resume: bool, commit: bool = False,
+              with_base_url: bool = False) -> list[tuple[str, str]]:
     """The steps of one scan in the order they run, each with what it does."""
-    app = suite["targets"][name].get("app") if verifier else None
+    app = suite["targets"][name].get("app") if verifier or with_base_url else None
     plan = []
     if runner and dry_run:
         plan.append(("Preflight", "appsec-analyzer preflight: repository access and provider "
@@ -1764,7 +1768,7 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
         plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
                                 "appsec-analyzer reads the code and writes the report with its findings"),
                  ("Check results", f"the run is complete and wrote *-{name}-{depth}.*")]
-    if app:
+    if app and verifier:
         plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
         if not (runner and runner.image and not dry_run):  # else it runs since the assessment
             plan.append(("App", f"start {app['compose']} and wait until {app.get('ready', '/')} answers"))
@@ -1788,10 +1792,10 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
 
 
 def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
-                dry_run: bool, local: bool = False) -> None:
+                dry_run: bool, local: bool = False, with_base_url: bool = False) -> None:
     """What one scan tests: code, app, budget and where the results go."""
     target = suite["targets"][name]
-    app = target.get("app") if verify else None
+    app = target.get("app") if verify or with_base_url else None
     field("Target", f"{paint(name, BOLD, CYAN)}  {paint(target['about'], DIM)}")
     field("Code", target["repo"] + paint(", latest commit of the default branch" if assess else
                                          ", the commit the assessment in results/ scanned", DIM))
@@ -1801,12 +1805,18 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
         if app.get("admin"):
             logins.append("an admin")
         port = "port published on 127.0.0.1 only" if local else "no published port"
-        field("App", wrapped(f"{app['compose']} in Docker, {port}"
-                             + (f" · logins: {' and '.join(logins)}" if logins else "")))
+        if verify:
+            field("App", wrapped(f"{app['compose']} in Docker, {port}"
+                                 + (f" · logins: {' and '.join(logins)}" if logins else "")))
+        else:
+            field("App", wrapped(f"{app['compose']} in Docker, {port} · the analyzer gets "
+                                 f"--base-url http://{app['service']}:{app['port']}"))
     elif verify:
         field("App", paint("none in suite.toml, so no verification", YELLOW))
+    elif with_base_url:
+        field("App", paint("none in suite.toml, so no --base-url", YELLOW))
     budgets = ([f"assessment USD {budget(suite, name, depth):g}"] if assess else []) + \
-              ([f"verification USD {cost_limit(suite, name):g}"] if app else [])
+              ([f"verification USD {cost_limit(suite, name):g}"] if app and verify else [])
     if budgets and not dry_run:
         field("Budget", " · ".join(budgets))
     field("Results", f"{shown(WORK / 'runs' / name / depth)}/<time>/")
@@ -2363,6 +2373,10 @@ def main() -> int:
                              f"and {' or '.join(CREDENTIALS)} (or {TOKEN_FILE})")
     parser.add_argument("--verify-only", action="store_true",
                         help="run only the verifier, against the assessments already in results/")
+    parser.add_argument("--with-base-url", action="store_true",
+                        help="with --container: start the target app in Docker before the assessment "
+                             "and pass the analyzer its --base-url, as --verify does, but run no "
+                             "verifier; needs [targets.<name>.app] in suite.toml")
     parser.add_argument("--verifier", default="main", metavar="BRANCH",
                         help="verifier branch of the local checkout (default: main)")
     parser.add_argument("--verifier-checkout", type=Path, metavar="PATH",
@@ -2392,11 +2406,13 @@ def main() -> int:
                         help="run nothing; open appsec-analyzer review with Claude on the newest complete "
                              "assessment of one target and depth in .work/runs")
     opts = parser.parse_args()
-    if opts.review and (opts.publish or opts.commit or opts.verify or opts.verify_only or opts.resume
+    if opts.review and (opts.publish or opts.commit or opts.verify or opts.verify_only
+                        or opts.with_base_url or opts.resume
                         or opts.dry_run or opts.container or opts.local_verifier or opts.pause_after
                         or opts.compact):
         parser.error("--review runs nothing; it takes only one target and --depth")
-    if opts.publish and (opts.commit or opts.verify or opts.verify_only or opts.resume
+    if opts.publish and (opts.commit or opts.verify or opts.verify_only or opts.with_base_url
+                         or opts.resume
                          or opts.dry_run or opts.container or opts.local_verifier):
         parser.error("--publish runs nothing; it takes only targets and --depth")
     if opts.all_runs and not opts.publish:
@@ -2405,12 +2421,17 @@ def main() -> int:
         parser.error("--local-verifier needs --verify or --verify-only")
     if opts.verify and opts.verify_only:
         parser.error("--verify and --verify-only exclude each other")
+    if opts.with_base_url and (opts.verify or opts.verify_only):
+        parser.error("--with-base-url runs no verifier; --verify starts the app for the analyzer already")
+    if opts.with_base_url and not opts.container:
+        parser.error("--with-base-url needs --container: the analyzer's HTTPS check refuses loopback "
+                     "addresses, so only its container reaches the app, on the app's network")
     if opts.verify_only and (opts.resume or opts.container):
         parser.error("--verify-only runs no analyzer; --resume and --container apply to the analyzer")
     if (opts.pause_after or opts.compact) and (opts.verify or opts.verify_only or opts.dry_run
-                                               or opts.publish):
+                                               or opts.publish or opts.with_base_url):
         parser.error("--pause-after and --compact apply to assessments only; not with --verify, "
-                     "--verify-only, --dry-run or --publish")
+                     "--verify-only, --with-base-url, --dry-run or --publish")
     verifying = opts.verify or opts.verify_only
 
     suite = load_suite()
@@ -2460,6 +2481,8 @@ def main() -> int:
             row = f"{paint(name.ljust(size), BOLD)}  {paint(suite['targets'][name]['about'], DIM)}"
             if verifying and "app" not in suite["targets"][name]:
                 row += paint(" · no app, not verified", YELLOW)
+            elif opts.with_base_url and "app" not in suite["targets"][name]:
+                row += paint(" · no app, no --base-url", YELLOW)
             rows.append(row)
         field("Targets", ("\n" + " " * (LABEL_WIDTH + 3)).join(rows))
         field("Depths", ", ".join(depths))
@@ -2467,7 +2490,9 @@ def main() -> int:
             place = "in its container image" if opts.container else "from its local clone"
             field("Assessment", wrapped(f"appsec-analyzer {opts.analyzer}, profile {opts.profile}, "
                                         f"{place}: reads each target's code and writes a report "
-                                        "with its findings"))
+                                        "with its findings"
+                                        + ("; checks the headers of the target's app, started in "
+                                           "Docker, through --base-url" if opts.with_base_url else "")))
         if verifying:
             how = ("from a venv on this machine, with the proof browser; SSRF and out-of-band findings "
                    "stay unconfirmed, the app cannot reach its callback" if opts.local_verifier
@@ -2544,6 +2569,8 @@ def main() -> int:
     if runner and verifier:
         runner.rerun += (f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
                          + (" --local-verifier" if opts.local_verifier else ""))
+    if runner and opts.with_base_url:
+        runner.rerun += " --with-base-url"  # a resumed run keeps its HTTPS check
 
     if opts.compact or opts.pause_after:
         runner.rerun += (" --compact" if opts.compact else "") \
@@ -2567,11 +2594,13 @@ def main() -> int:
         kind = "assessment"
         # One app for both runs: started by the first that needs it, removed after both.
         target = suite["targets"][name]
-        app = App(name, target["app"], opts.local_verifier) if verifier and "app" in target else None
+        app = (App(name, target["app"], opts.local_verifier)
+               if (verifier or opts.with_base_url) and "app" in target else None)
         steps = Steps(scan_plan(suite, name, depth, runner, verifier, opts.dry_run, opts.resume,
-                                opts.commit))
+                                opts.commit, opts.with_base_url))
         first = len(outcomes)
-        scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run, opts.local_verifier)
+        scan_header(suite, name, depth, bool(runner), bool(verifier), opts.dry_run, opts.local_verifier,
+                    opts.with_base_url)
         if steps.plan:
             say()
             steps.show()
