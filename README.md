@@ -93,7 +93,7 @@ Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen �
 
 Wie lange ein Scan laufen darf, steht unter `[minutes]` je Tiefe (60, 180 und 360 Minuten); ein Ziel kann einzelne Tiefen mit `minutes = { standard = 300 }` überschreiben. Läuft ein Scan danach noch, bekommt der Analyzer einen Interrupt wie bei Strg-C und behält seine fertigen Schritte; endet er nicht binnen 90 Sekunden, beendet die Suite ihn hart, einen Container über `docker kill` mit seinem Namen. Der Scan zählt dann als `timed out` und hält den restlichen Lauf nicht auf. Endet der Analyzer durch ein Signal, nennt die Suite es beim Exit-Code, etwa `exit 139 · SIGSEGV, no stop message`: Das ist ein Absturz oder ein Abbruch von außen, keine Fehlermeldung des Analyzers.
 
-Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs` und `--sarif`. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
+Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--html`. Nach einem vollständigen Assessment schreibt `appsec-analyzer export` zusätzlich die SVG-Diagramme (`--formats svg`) und den PDF-Report (`--formats pdf`), je Format ein eigener Aufruf, mit dem Slug im Namen nach `<lauf>/exports/`. Scheitert ein Export, etwa das PDF ohne WeasyPrint im Analyzer-Image, zeigt der Schritt *Exports* das mit ✗ an; das Assessment bleibt vollständig und wird veröffentlicht. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
 
 ## Konsolenausgabe
 
@@ -120,22 +120,24 @@ Jeder Scan nennt zuerst Ziel, Code, App, Budget und Ablage und listet dann alle 
                      headers it sets
    2  Assessment     appsec-analyzer reads the code and writes the report with its findings
    3  Check results  the run is complete and wrote *-juice-shop-standard.*
-   4  Source         check out the scanned commit, read-only for the verifier
-   5  Setup          place a marker file for path-traversal proofs
-   6  Verification   appsec-verifier sends requests to the app to confirm or refute each finding,
+   4  Exports        appsec-analyzer export writes the SVG diagrams and the PDF report
+   5  Source         check out the scanned commit, read-only for the verifier
+   6  Setup          place a marker file for path-traversal proofs
+   7  Verification   appsec-verifier sends requests to the app to confirm or refute each finding,
                      with marked write requests where only a write shows it
 
-  ✓ 1/6  App            bkimminich/juice-shop:v20.5.0 · answered 200 · the analyzer reaches it at http://app:3000 · 25s
-  ▸ 2/6  Assessment     running, working files in .work/runs/juice-shop/standard/…/assessment
+  ✓ 1/7  App            bkimminich/juice-shop:v20.5.0 · answered 200 · the analyzer reaches it at http://app:3000 · 25s
+  ▸ 2/7  Assessment     running, working files in .work/runs/juice-shop/standard/…/assessment
   … Ausgabe des Analyzers …
-  ✓ 2/6  Assessment     exit 0 after 33m 12s
-  ✓ 3/6  Check results  complete · 9 deliverables · bbcf26970885 (master)
+  ✓ 2/7  Assessment     exit 0 after 33m 12s
+  ✓ 3/7  Check results  complete · 9 deliverables · bbcf26970885 (master)
+  ✓ 4/7  Exports        52 files
 
   ✓ complete · 114 findings (Critical 4 · High 52 · Medium 58) · USD 17.39 · 33m 12s
 
-  ✓ 4/6  Source         .work/sources/juice-shop/bbcf26970885… @ bbcf26970885
-  ✓ 5/6  Setup          marker /juice-shop/verifier-marker.txt
-  ▸ 6/6  Verification   running in its container, working files in .work/runs/juice-shop/standard/…/verification
+  ✓ 5/7  Source         .work/sources/juice-shop/bbcf26970885… @ bbcf26970885
+  ✓ 6/7  Setup          marker /juice-shop/verifier-marker.txt
+  ▸ 7/7  Verification   running in its container, working files in .work/runs/juice-shop/standard/…/verification
   … Ausgabe des Verifiers …
 ```
 
@@ -303,13 +305,16 @@ Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tie
 results/juice-shop/standard/20261206-125000_dev_743fa223/
   appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
   appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
+  appsec-assessment-juice-shop-standard.data-flow-*.svg     Datenfluss je Befund, aus export --formats svg
+  appsec-assessment-juice-shop-standard.abuse-case-*.svg    Abuse Cases, aus export --formats svg
+  appsec-assessment-juice-shop-standard.pdf                 PDF-Report, aus export --formats pdf
   appsec-assessment-juice-shop-standard.sarif.json
   console-juice-shop-standard.log                           Konsolenausgabe in Farbe
   run-issues-juice-shop-standard.json                       optionale Prüfungen ohne Ergebnis
   run-juice-shop-standard.json                              Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
 ```
 
-Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Läufe anderer Analyzer-Branches als `dev` und `main` legen nur Daten ab: keine `.html`-, `.md`- und `.svg`-Dateien, auch nicht die annotierten Reports. Bei Juice Shop standard sind das etwa 1,2 MB für ein Assessment und 2,7 MB mit Verifikation statt 8,6 MB. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
+Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Läufe anderer Analyzer-Branches als `dev` und `main` legen nur Daten ab: keine `.html`-, `.md`-, `.svg`- und `.pdf`-Dateien, auch nicht die annotierten Reports. Bei Juice Shop standard sind das etwa 1,2 MB für ein Assessment und 2,7 MB mit Verifikation statt 8,6 MB. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
 
 Dort bekommt jeder Lauf ein eigenes Verzeichnis, in dem Assessment und Verifikation nebeneinander liegen:
 

@@ -70,9 +70,13 @@ PUBLISHED_FILE = "published"
 # results/<target>/<depth>/<run>_<branch>_<commit>/: the run is the time its .work directory has.
 RUN_NAME = re.compile(r"[0-9]{8}-[0-9]{6}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
-# Runs of other analyzer branches publish only data: no HTML, Markdown or diagrams.
+# Runs of other analyzer branches publish only data: no HTML, Markdown, PDF or diagrams.
 FULL_BRANCHES = ("dev", "main")
-REPORT_SUFFIXES = (".html", ".md", ".svg")
+REPORT_SUFFIXES = (".html", ".md", ".svg", ".pdf")
+# After a complete assessment, appsec-analyzer export writes these formats, one call each,
+# so a PDF that fails keeps the diagrams. The run keeps them in EXPORT_DIR, named with the slug.
+EXPORT_FORMATS = ("svg", "pdf")
+EXPORT_DIR = "exports"
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
 # output and the list of optional checks that failed. Other private working
@@ -709,6 +713,20 @@ def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str], full: 
     return written
 
 
+def publish_exports(exports: Path, dest: Path, slug: str, names: list[str], full: bool = True) -> list[str]:
+    """Copy the run's exports to dest after publish() replaced the slug's files there; without
+    full, none: all of them are reports."""
+    written = []
+    for name in names:
+        src = exports / name
+        if f"-{slug}." not in name or "/" in name or (not full and name.endswith(REPORT_SUFFIXES)):
+            continue
+        if src.is_file() and not src.is_symlink():
+            shutil.copyfile(src, dest / name)
+            written.append(name)
+    return written
+
+
 def docker(*args: str) -> subprocess.CompletedProcess:
     """A docker command whose output is shown only when it fails."""
     return checked("docker", *args)
@@ -978,6 +996,8 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
     full = analyzer_of(assessment.parent if assessment.is_file() else dest, slug).get("branch") in FULL_BRANCHES
     if assessment.is_file():
         count += len(publish(assessment.parent, dest, slug, manifest["deliverables"], full)) + 1
+        count += len(publish_exports(assessment.parent.parent / EXPORT_DIR, dest, slug,
+                                     manifest.get("exports", []), full))
         shutil.copyfile(assessment, dest / assessment.name)
         analyzer, target = manifest["analyzer"], manifest["target"]
         profile = manifest.get("profile", PLAIN_PROFILE)
@@ -1071,6 +1091,41 @@ class Suite:
                  mount: Path | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(self.command(args, mount), cwd=self.clone, env=self.env, text=True,
                               stdout=subprocess.PIPE if capture else None)
+
+    def export(self, outdir: Path, run_dir: Path, slug: str) -> tuple[list[str], list[str]]:
+        """EXPORT_FORMATS of the complete assessment in outdir, into run_dir/EXPORT_DIR, each file
+        named with the slug as the deliverables are; (file names, one line per failed format).
+
+        export writes only to a new directory outside Git checkouts. The container sees only
+        run_dir, so it writes there; locally .work is a Git repository, so a temporary directory
+        takes it."""
+        exports = run_dir / EXPORT_DIR
+        shutil.rmtree(exports, ignore_errors=True)  # of an earlier export of a resumed run
+        exports.mkdir()
+        names, failures = [], []
+        with tempfile.TemporaryDirectory(prefix="appsec-suite-export-") as tmp:
+            parent = run_dir if self.image else Path(tmp)
+            for fmt in EXPORT_FORMATS:
+                work = parent / f".export-{fmt}"
+                shutil.rmtree(work, ignore_errors=True)
+                done = subprocess.run(
+                    self.command(["export", "--assessment", str(outdir), "--output", str(work),
+                                  "--formats", fmt], run_dir),
+                    cwd=self.clone, env=self.env, text=True, capture_output=True)
+                if done.returncode:
+                    last = (done.stderr.strip().splitlines() or [exit_text(done.returncode)])[-1]
+                    failures.append(f"{fmt}: {CONTROL.sub('', ANSI.sub('', last))}")
+                    shutil.rmtree(work, ignore_errors=True)
+                    continue
+                for path in sorted(work.iterdir()):
+                    name = path.name
+                    if f"-{slug}." not in name:
+                        rest = name.removeprefix("appsec-assessment.")
+                        name = f"appsec-assessment-{slug}.{rest}"
+                    shutil.move(path, exports / name)
+                    names.append(name)
+                shutil.rmtree(work, ignore_errors=True)
+        return names, failures
 
     def run(self, name: str, depth: str, resume: bool, dry_run: bool, steps: Steps,
             verifier: Verifier | None = None, app: App | None = None, pause_after: str | None = None,
@@ -1194,6 +1249,11 @@ class Suite:
         on = f" · {commit[:12]} ({branch or 'default branch'})" if commit else ""
         steps.end(True, f"complete · {len(slugged)} deliverables{on}")
 
+        steps.begin("Exports", ", ".join(EXPORT_FORMATS))
+        exports, failures = self.export(outdir, run_dir, slug)
+        # A failed export leaves the assessment complete: it is shown, not a failed scan.
+        steps.end(not failures, " · ".join([f"{len(exports)} files", *failures]))
+
         summary = closing_summary(outdir / "console.log")
         phases = analyzer_phases(outdir / "console.log")
         manifest = {
@@ -1212,6 +1272,7 @@ class Suite:
             "summary": summary,
             "phases": phases,
             "deliverables": deliverables,
+            "exports": exports,
         }
         # Written last: it marks the assessment as complete for --publish.
         manifests(run_dir, slug)[0].write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
@@ -1767,7 +1828,8 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
                                 "answers; the analyzer's HTTPS check reads the headers it sets"))
         plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
                                 "appsec-analyzer reads the code and writes the report with its findings"),
-                 ("Check results", f"the run is complete and wrote *-{name}-{depth}.*")]
+                 ("Check results", f"the run is complete and wrote *-{name}-{depth}.*"),
+                 ("Exports", "appsec-analyzer export writes the SVG diagrams and the PDF report")]
     if app and verifier:
         plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
         if not (runner and runner.image and not dry_run):  # else it runs since the assessment

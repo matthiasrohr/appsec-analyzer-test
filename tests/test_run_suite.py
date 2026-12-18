@@ -193,7 +193,7 @@ class ConsoleColours(unittest.TestCase):
 class Plan(unittest.TestCase):
     """The steps a scan lists up front are those it runs, in that order."""
 
-    ASSESS = ["Assessment", "Check results"]
+    ASSESS = ["Assessment", "Check results", "Exports"]
 
     def titles(self, name="juice-shop", container=True, verify=True, assess=True, dry_run=False,
                commit=False, with_base_url=False):
@@ -483,6 +483,52 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
 
+    def export_with(self, image):
+        """export() with an analyzer whose svg export writes two diagrams and whose pdf fails."""
+        run = self.run_of("20261206-100000", "dev")
+        (run / "assessment").mkdir()
+        runner = suite.Suite.__new__(suite.Suite)
+        runner.cfg, runner.image, runner.user, runner.profile = {"python": "py"}, image, "1000:0", "claude"
+        runner.clone, runner.env = Path("/clone"), {}
+        calls = []
+
+        def fake(command, **kwargs):
+            calls.append(command)
+            output = Path(command[command.index("--output") + 1])
+            fmt = command[command.index("--formats") + 1]
+            output.mkdir()  # export makes its destination before it converts
+            if fmt == "pdf":
+                return subprocess.CompletedProcess(command, 1, "", "\x1b[31mappsec-analyzer: error: "
+                                                                   "export conversion failed\x1b[0m\n")
+            for name in ("data-flow-F-001.svg", "abuse-case-AC-1.svg"):
+                (output / name).write_text("<svg/>")
+            return subprocess.CompletedProcess(command, 0, "{}", "")
+
+        with mock.patch.object(suite.subprocess, "run", side_effect=fake):
+            names, failures = runner.export(run / "assessment", run, "juice-shop-standard")
+        return run, calls, names, failures
+
+    def test_exports_are_named_with_the_slug_and_a_failed_pdf_keeps_the_diagrams(self):
+        run, calls, names, failures = self.export_with("img")
+        self.assertEqual([c[c.index("--formats") + 1] for c in calls], ["svg", "pdf"])
+        self.assertEqual(names, ["appsec-assessment-juice-shop-standard.abuse-case-AC-1.svg",
+                                 "appsec-assessment-juice-shop-standard.data-flow-F-001.svg"])
+        self.assertEqual(sorted(p.name for p in (run / suite.EXPORT_DIR).iterdir()), names)
+        self.assertEqual(failures, ["pdf: appsec-analyzer: error: export conversion failed"])
+        self.assertEqual(sorted(p.name for p in run.iterdir() if p.name.startswith(".export")), [])
+
+    def test_the_container_exports_into_its_run_and_a_local_analyzer_outside_git(self):
+        run, calls, _, _ = self.export_with("img")
+        volumes = [calls[0][i + 1] for i, part in enumerate(calls[0]) if part == "--volume"]
+        self.assertEqual(volumes, [f"{run}:{run}"])
+        self.assertEqual(Path(calls[0][calls[0].index("--output") + 1]).parent, run)
+        shutil.rmtree(run)
+        run, calls, names, _ = self.export_with(None)
+        self.assertEqual(calls[0][:4], ["py", "-m", "appsec_analyzer", "export"])
+        output = Path(calls[0][calls[0].index("--output") + 1])
+        self.assertNotIn(suite.WORK, output.parents)
+        self.assertEqual(len(names), 2)
+
 
 CONSOLE = """\
 \x1b[90m12:51:34\x1b[0m  1/8 Reconnaissance    done   planning       1m    ~39m  1m07s · 1 repository · ≈ USD 0.16 · 107k tokens · USD 0.16 of 20.00 used at API prices
@@ -631,6 +677,31 @@ class Publish(unittest.TestCase):
             f"console-{self.SLUG}.log", f"run-{self.SLUG}.json", f"run-verification-{self.SLUG}.json",
             f"verification-{self.SLUG}.yaml"])
         self.assertEqual(count, 6)
+
+    def with_exports(self, run):
+        names = [f"appsec-assessment-{self.SLUG}.pdf", f"appsec-assessment-{self.SLUG}.data-flow-F-001.svg"]
+        (run / suite.EXPORT_DIR).mkdir()
+        for name in names:
+            (run / suite.EXPORT_DIR / name).write_text("export\n")
+        manifest = suite.manifests(run, self.SLUG)[0]
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "exports": names}))
+        return names
+
+    def test_the_exports_are_published_with_the_reports(self):
+        run = self.run_of("20261206-100000")
+        names = self.with_exports(run)
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, count, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(count, 4 + 1 + 1 + 2)  # deliverables, console, manifest, exports
+        for name in names:
+            self.assertEqual((dest / name).read_text(), "export\n")
+
+    def test_a_feature_branch_publishes_no_exports(self):
+        run = self.run_of("20261206-100000", branch="feature/x")
+        names = self.with_exports(run)
+        _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        for name in names:
+            self.assertFalse((dest / name).exists())
 
     def test_a_run_without_a_valid_branch_commit_or_time_is_not_published(self):
         for stamp, analyzer in (("20261206-100000", {"branch": "../x", "commit": "a" * 40}),
