@@ -358,6 +358,11 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def container_tz() -> list[str]:
+    """The host's TZ for a container, whose console shows local times; without it, UTC."""
+    return ["--env=TZ"] if os.environ.get("TZ") else []
+
+
 def load_suite() -> dict:
     with open(ROOT / "suite.toml", "rb") as fh:
         suite = tomllib.load(fh)
@@ -1083,7 +1088,7 @@ class Suite:
         # The rights from the analyzer's docs/container.md. The container sees only
         # the directory of its run, under the same path, so paths in args hold.
         run = ["docker", "run", "--rm", "--user", self.user, "--cap-drop", "ALL",
-               "--security-opt", "no-new-privileges", "--env", "FORCE_COLOR=1",
+               "--security-opt", "no-new-privileges", "--env", "FORCE_COLOR=1", *container_tz(),
                *(f"--env={name}" for name in CONTAINER_CREDENTIALS.get(self.profile, ())
                  if os.environ.get(name))]
         if mount:
@@ -1479,7 +1484,7 @@ class Verifier:
         names = [n for n in CREDENTIALS if os.environ.get(n)] + env_names
         run = ["docker", "run", "--rm", "--network", f"container:{app.container}",
                "--user", self.user, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-               "--env", "FORCE_COLOR=1", *(f"--env={name}" for name in names)]
+               "--env", "FORCE_COLOR=1", *container_tz(), *(f"--env={name}" for name in names)]
         for path, read_only in mounts:
             run += ["--volume", f"{path}:{path}{':ro' if read_only else ''}"]
         if tty:
