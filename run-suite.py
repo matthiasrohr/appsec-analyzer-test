@@ -77,6 +77,8 @@ REPORT_SUFFIXES = (".html", ".md", ".svg", ".pdf")
 # HTML report comes from assess --html. The run keeps them in EXPORT_DIR, named with the slug.
 EXPORT_FORMATS = ("svg",)
 EXPORT_DIR = "exports"
+# Published exported diagrams go into this subfolder of the result, apart from the reports.
+DIAGRAM_DIR = "diagrams"
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
 # output and the list of optional checks that failed. Other private working
@@ -714,15 +716,22 @@ def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str], full: 
 
 
 def publish_exports(exports: Path, dest: Path, slug: str, names: list[str], full: bool = True) -> list[str]:
-    """Copy the run's exports to dest after publish() replaced the slug's files there; without
-    full, none: all of them are reports."""
+    """Copy the run's exports to dest after publish() replaced the slug's files there, diagrams
+    into dest/DIAGRAM_DIR in place of the slug's earlier ones; without full, none: all of them
+    are reports."""
+    diagrams = dest / DIAGRAM_DIR
+    for old in diagrams.glob(f"*-{slug}.*"):
+        if old.is_file():
+            old.unlink()
     written = []
     for name in names:
         src = exports / name
         if f"-{slug}." not in name or "/" in name or (not full and name.endswith(REPORT_SUFFIXES)):
             continue
         if src.is_file() and not src.is_symlink():
-            shutil.copyfile(src, dest / name)
+            target = diagrams if name.endswith(".svg") else dest
+            target.mkdir(exist_ok=True)
+            shutil.copyfile(src, target / name)
             written.append(name)
     return written
 
@@ -1026,7 +1035,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
             f"Assessment: {manifest['assessment']}, target @ {manifest['target']['commit'] or 'unknown commit'}",
             f"Cost limit USD {manifest['cost_limit_usd']:g}, profile {manifest['profile']}"]
     body += ["", f"Results: {shown(dest)}/"]
-    files = f":(glob){dest.relative_to(ROOT)}/*-{slug}.*"
+    files = f":(glob){dest.relative_to(ROOT)}/**/*-{slug}.*"  # with DIAGRAM_DIR
     git("add", "--all", "--", files, cwd=ROOT)
     sha = ""
     if subprocess.run(["git", "diff", "--cached", "--quiet", "--", files], cwd=ROOT).returncode:

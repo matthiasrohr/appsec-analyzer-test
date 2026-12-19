@@ -699,8 +699,23 @@ class Publish(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             _, count, dest = suite.publish_run(run, "juice-shop", "standard")
         self.assertEqual(count, 4 + 1 + 1 + 2)  # deliverables, console, manifest, exports
-        for name in names:
-            self.assertEqual((dest / name).read_text(), "export\n")
+        pdf, svg = names
+        self.assertEqual((dest / pdf).read_text(), "export\n")
+        self.assertEqual((dest / suite.DIAGRAM_DIR / svg).read_text(), "export\n")
+        self.assertFalse((dest / svg).exists())
+        committed = self.git("show", "--name-only", "--format=", "HEAD").split()
+        self.assertIn(str((dest / suite.DIAGRAM_DIR / svg).relative_to(self.root)), committed)
+
+    def test_republishing_replaces_the_earlier_diagrams(self):
+        run = self.run_of("20261206-100000")
+        self.with_exports(run)
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        stale = dest / suite.DIAGRAM_DIR / f"appsec-assessment-{self.SLUG}.abuse-case-AC-9.svg"
+        stale.write_text("old\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.publish_run(run, "juice-shop", "standard")
+        self.assertFalse(stale.exists())
 
     def test_a_feature_branch_publishes_no_exports(self):
         run = self.run_of("20261206-100000", branch="feature/x")
@@ -708,6 +723,7 @@ class Publish(unittest.TestCase):
         _, _, dest = suite.publish_run(run, "juice-shop", "standard")
         for name in names:
             self.assertFalse((dest / name).exists())
+        self.assertFalse((dest / suite.DIAGRAM_DIR).exists())
 
     def test_a_run_without_a_valid_branch_commit_or_time_is_not_published(self):
         for stamp, analyzer in (("20261206-100000", {"branch": "../x", "commit": "a" * 40}),

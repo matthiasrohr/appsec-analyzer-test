@@ -93,7 +93,7 @@ Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen �
 
 Wie lange ein Scan laufen darf, steht unter `[minutes]` je Tiefe (60, 180 und 360 Minuten); ein Ziel kann einzelne Tiefen mit `minutes = { standard = 300 }` überschreiben. Läuft ein Scan danach noch, bekommt der Analyzer einen Interrupt wie bei Strg-C und behält seine fertigen Schritte; endet er nicht binnen 90 Sekunden, beendet die Suite ihn hart, einen Container über `docker kill` mit seinem Namen. Der Scan zählt dann als `timed out` und hält den restlichen Lauf nicht auf. Endet der Analyzer durch ein Signal, nennt die Suite es beim Exit-Code, etwa `exit 139 · SIGSEGV, no stop message`: Das ist ein Absturz oder ein Abbruch von außen, keine Fehlermeldung des Analyzers.
 
-Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--html`. Standardformate sind damit der HTML-Report (`--html`) und der SVG-Export: Nach einem vollständigen Assessment schreibt `appsec-analyzer export --formats svg` die Datenfluss- und Abuse-Case-Diagramme mit dem Slug im Namen nach `<lauf>/exports/`. Ein PDF schreibt die Suite nicht. Scheitert der Export, zeigt der Schritt *Exports* das mit ✗ an; das Assessment bleibt vollständig und wird veröffentlicht. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
+Jeder Aufruf bekommt `--non-interactive`, `--console-log color`, `--slug <ziel>-<tiefe>` und aus `[analyzer] args` `--show-costs`, `--sarif` und `--html`. Standardformate sind damit der HTML-Report (`--html`) und der SVG-Export: Nach einem vollständigen Assessment schreibt `appsec-analyzer export --formats svg` die Datenfluss- und Abuse-Case-Diagramme mit dem Slug im Namen nach `<lauf>/exports/`; veröffentlicht landen sie im Unterordner `diagrams/` des Ergebnisses. Ein PDF schreibt die Suite nicht. Scheitert der Export, zeigt der Schritt *Exports* das mit ✗ an; das Assessment bleibt vollständig und wird veröffentlicht. `FORCE_COLOR=1` sorgt dafür, dass `console.log` die Farben auch dann enthält, wenn die Ausgabe nicht auf ein Terminal geht; ein gesetztes `NO_COLOR` gibt die Suite nicht weiter, weil es im Analyzer Vorrang hätte. Anzeigen mit `less -R`.
 
 ## Konsolenausgabe
 
@@ -305,12 +305,13 @@ Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tie
 results/juice-shop/standard/20261206-125000_dev_743fa223/
   appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
   appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
-  appsec-assessment-juice-shop-standard.data-flow-*.svg     Datenfluss je Befund, aus export --formats svg
-  appsec-assessment-juice-shop-standard.abuse-case-*.svg    Abuse Cases, aus export --formats svg
   appsec-assessment-juice-shop-standard.sarif.json
   console-juice-shop-standard.log                           Konsolenausgabe in Farbe
   run-issues-juice-shop-standard.json                       optionale Prüfungen ohne Ergebnis
   run-juice-shop-standard.json                              Analyzer- und Ziel-Commit, Befehl, Zeiten, Zusammenfassung
+  diagrams/
+    appsec-assessment-juice-shop-standard.data-flow-*.svg   Datenfluss je Befund, aus export --formats svg
+    appsec-assessment-juice-shop-standard.abuse-case-*.svg  Abuse Cases, aus export --formats svg
 ```
 
 Die Report-Dateien sind die Kopien, die der Analyzer mit `--slug` selbst anlegt; die Verweise auf Diagramme in der Markdown-Datei zeigen auf die Dateien mit Slug. Läufe anderer Analyzer-Branches als `dev` und `main` legen nur Daten ab: keine `.html`-, `.md`-, `.svg`- und `.pdf`-Dateien, auch nicht die annotierten Reports. Bei Juice Shop standard sind das etwa 1,2 MB für ein Assessment und 2,7 MB mit Verifikation statt 8,6 MB. Die übrigen privaten Arbeitsdateien (`.assessment-work` mit Diagnosen und `failed-jobs.json`) bleiben in `.work/` und sind per `.gitignore` ausgeschlossen.
