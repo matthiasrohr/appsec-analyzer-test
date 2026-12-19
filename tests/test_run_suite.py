@@ -483,9 +483,10 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
 
-    def export_with(self, image, fail=False):
-        """export() with an analyzer whose svg export writes two diagrams, or fails with fail."""
-        run = self.run_of("20261206-100000", "dev")
+    def export_with(self, image, fail=False, folder="", stamp="20261206-100000"):
+        """export() with an analyzer whose svg export writes two diagrams into folder of its
+        output, or fails with fail."""
+        run = self.run_of(stamp, "dev")
         (run / "assessment").mkdir()
         runner = suite.Suite.__new__(suite.Suite)
         runner.cfg, runner.image, runner.user, runner.profile = {"python": "py"}, image, "1000:0", "claude"
@@ -500,8 +501,9 @@ class RunDirs(unittest.TestCase):
             if fail:
                 return subprocess.CompletedProcess(command, 1, "", "\x1b[31mappsec-analyzer: error: "
                                                                    "export conversion failed\x1b[0m\n")
+            (output / folder).mkdir(exist_ok=True)
             for name in ("data-flow-F-001.svg", "abuse-case-AC-1.svg"):
-                (output / name).write_text("<svg/>")
+                (output / folder / name).write_text("<svg/>")
             return subprocess.CompletedProcess(command, 0, "{}", "")
 
         with mock.patch.object(suite.subprocess, "run", side_effect=fake):
@@ -509,7 +511,11 @@ class RunDirs(unittest.TestCase):
         return run, calls, names, failures
 
     def test_exports_are_svg_only_and_named_with_the_slug(self):
-        run, calls, names, failures = self.export_with("img")
+        for stamp, folder in (("20261206-100000", ""), ("20261206-110000", suite.DIAGRAM_DIR)):
+            with self.subTest(folder=folder):  # older analyzers write the diagrams flat
+                self.check_svg_export(*self.export_with("img", folder=folder, stamp=stamp))
+
+    def check_svg_export(self, run, calls, names, failures):
         self.assertEqual([c[c.index("--formats") + 1] for c in calls], ["svg"])
         self.assertEqual(names, ["appsec-assessment-juice-shop-standard.abuse-case-AC-1.svg",
                                  "appsec-assessment-juice-shop-standard.data-flow-F-001.svg"])

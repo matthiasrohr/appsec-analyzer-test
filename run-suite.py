@@ -1126,7 +1126,9 @@ class Suite:
                     failures.append(f"{fmt}: {CONTROL.sub('', ANSI.sub('', last))}")
                     shutil.rmtree(work, ignore_errors=True)
                     continue
-                for path in sorted(work.iterdir()):
+                # Newer analyzers put the diagrams into the export's DIAGRAM_DIR, older ones next to the rest.
+                found = [*work.iterdir(), *(work / DIAGRAM_DIR).glob("*")]
+                for path in sorted((p for p in found if p.is_file() and not p.is_symlink()), key=lambda p: p.name):
                     name = path.name
                     if f"-{slug}." not in name:
                         rest = name.removeprefix("appsec-assessment.")
