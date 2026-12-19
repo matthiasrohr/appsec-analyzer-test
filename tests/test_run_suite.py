@@ -483,8 +483,8 @@ class RunDirs(unittest.TestCase):
         self.assertEqual(command[command.index("--output") + 1], str(run / "assessment"))
         self.assertEqual((run / suite.BRANCH_FILE).read_text(), "dev\n")
 
-    def export_with(self, image):
-        """export() with an analyzer whose svg export writes two diagrams and whose pdf fails."""
+    def export_with(self, image, fail=False):
+        """export() with an analyzer whose svg export writes two diagrams, or fails with fail."""
         run = self.run_of("20261206-100000", "dev")
         (run / "assessment").mkdir()
         runner = suite.Suite.__new__(suite.Suite)
@@ -497,7 +497,7 @@ class RunDirs(unittest.TestCase):
             output = Path(command[command.index("--output") + 1])
             fmt = command[command.index("--formats") + 1]
             output.mkdir()  # export makes its destination before it converts
-            if fmt == "pdf":
+            if fail:
                 return subprocess.CompletedProcess(command, 1, "", "\x1b[31mappsec-analyzer: error: "
                                                                    "export conversion failed\x1b[0m\n")
             for name in ("data-flow-F-001.svg", "abuse-case-AC-1.svg"):
@@ -508,13 +508,19 @@ class RunDirs(unittest.TestCase):
             names, failures = runner.export(run / "assessment", run, "juice-shop-standard")
         return run, calls, names, failures
 
-    def test_exports_are_named_with_the_slug_and_a_failed_pdf_keeps_the_diagrams(self):
+    def test_exports_are_svg_only_and_named_with_the_slug(self):
         run, calls, names, failures = self.export_with("img")
-        self.assertEqual([c[c.index("--formats") + 1] for c in calls], ["svg", "pdf"])
+        self.assertEqual([c[c.index("--formats") + 1] for c in calls], ["svg"])
         self.assertEqual(names, ["appsec-assessment-juice-shop-standard.abuse-case-AC-1.svg",
                                  "appsec-assessment-juice-shop-standard.data-flow-F-001.svg"])
         self.assertEqual(sorted(p.name for p in (run / suite.EXPORT_DIR).iterdir()), names)
-        self.assertEqual(failures, ["pdf: appsec-analyzer: error: export conversion failed"])
+        self.assertEqual(failures, [])
+        self.assertEqual(sorted(p.name for p in run.iterdir() if p.name.startswith(".export")), [])
+
+    def test_a_failed_export_is_reported_and_leaves_no_files(self):
+        run, calls, names, failures = self.export_with("img", fail=True)
+        self.assertEqual(names, [])
+        self.assertEqual(failures, ["svg: appsec-analyzer: error: export conversion failed"])
         self.assertEqual(sorted(p.name for p in run.iterdir() if p.name.startswith(".export")), [])
 
     def test_the_container_exports_into_its_run_and_a_local_analyzer_outside_git(self):

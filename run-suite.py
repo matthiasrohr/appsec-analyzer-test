@@ -73,9 +73,9 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 # Runs of other analyzer branches publish only data: no HTML, Markdown, PDF or diagrams.
 FULL_BRANCHES = ("dev", "main")
 REPORT_SUFFIXES = (".html", ".md", ".svg", ".pdf")
-# After a complete assessment, appsec-analyzer export writes these formats, one call each,
-# so a PDF that fails keeps the diagrams. The run keeps them in EXPORT_DIR, named with the slug.
-EXPORT_FORMATS = ("svg", "pdf")
+# After a complete assessment, appsec-analyzer export writes these formats, one call each; the
+# HTML report comes from assess --html. The run keeps them in EXPORT_DIR, named with the slug.
+EXPORT_FORMATS = ("svg",)
 EXPORT_DIR = "exports"
 DEPTHS = ("quick", "standard", "thorough")
 # Published next to the slugged deliverables, renamed with the slug: the console
@@ -1829,7 +1829,7 @@ def scan_plan(suite: dict, name: str, depth: str, runner: Suite | None, verifier
         plan += [("Assessment", "appsec-analyzer continues the latest run" if resume else
                                 "appsec-analyzer reads the code and writes the report with its findings"),
                  ("Check results", f"the run is complete and wrote *-{name}-{depth}.*"),
-                 ("Exports", "appsec-analyzer export writes the SVG diagrams and the PDF report")]
+                 ("Exports", "appsec-analyzer export writes the SVG diagrams")]
     if app and verifier:
         plan.append(("Source", "check out the scanned commit, read-only for the verifier"))
         if not (runner and runner.image and not dry_run):  # else it runs since the assessment
