@@ -189,6 +189,23 @@ class ConsoleColours(unittest.TestCase):
         command = verifier.command(["verify"], app, [], [], tty=True)
         self.assertLess(command.index("--tty"), command.index("vimg"))
 
+    def test_containers_take_the_hosts_time_zone_only_when_set(self):
+        runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
+        runner.cfg, runner.image, runner.user = {"python": "python3"}, "img", "1000:0"
+        runner.profile = "claude"
+        verifier = suite.Verifier.__new__(suite.Verifier)
+        verifier.local, verifier.image, verifier.user = False, "vimg", "1000:0"
+        app = mock.Mock(container="abc")
+        for tz, expected in (("CET-1CEST,M3.5.0,M10.5.0/3", True), ("", False), (None, False)):
+            env = {k: v for k, v in os.environ.items() if k != "TZ"}
+            if tz is not None:
+                env["TZ"] = tz
+            with mock.patch.dict(os.environ, env, clear=True):
+                for command in (runner.command(["assess"]), verifier.command(["verify"], app, [], [])):
+                    # By name only: the value comes from the environment, not the command line.
+                    self.assertIs("--env=TZ" in command, expected, tz)
+                    self.assertFalse(any(part.startswith("--env=TZ=") for part in command))
+
 
 class Plan(unittest.TestCase):
     """The steps a scan lists up front are those it runs, in that order."""
@@ -1401,7 +1418,8 @@ class Profile(unittest.TestCase):
             with self.subTest(profile=profile):
                 runner.profile = profile
                 command = runner.command(["assess"])
-                self.assertEqual([part for part in command if part.startswith("--env=")], given)
+                self.assertEqual([part for part in command
+                                  if part.startswith("--env=") and part != "--env=TZ"], given)
                 self.assertFalse(any("synthetic" in part for part in command))
 
     def test_a_profile_name_is_checked(self):
