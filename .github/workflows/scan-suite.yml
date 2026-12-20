@@ -6,8 +6,10 @@
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser
 #   gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser -f verify_minutes=100
+#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_category=xss
+#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-026,T-068
 name: Scan suite
-run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
@@ -95,6 +97,25 @@ on:
         description: "Time limit of the verification in minutes, for full-test and verify targets; 30 is the verifier's default"
         type: string
         default: "30"
+      verify_category:
+        description: "Verify only one class of findings, for full-test and verify targets; quick is XSS and SQL or NoSQL injection a read can reach"
+        type: choice
+        default: all
+        options:
+          - all
+          - quick
+          - xss
+          - injection
+          - sqli
+          - nosqli
+          - access-control
+          - path-traversal
+          - open-redirect
+          - ssrf
+      verify_findings:
+        description: "Verify only these findings, e.g. T-026,T-068; overrides the class. The result goes beside the full verification"
+        type: string
+        default: ""
       dry_run:
         description: "Preflight only, no model calls"
         type: boolean
@@ -139,6 +160,21 @@ jobs:
         run: |
           if [[ ! "$VERIFY_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]] || (( VERIFY_MINUTES > 300 )); then
             echo "::error::verify_minutes takes whole minutes from 1 to 300"
+            exit 1
+          fi
+
+      # Both reach a shell and the verifier's command line, so only the forms the verifier takes.
+      - name: Check the selection of findings
+        env:
+          VERIFY_CATEGORY: ${{ inputs.verify_category }}
+          VERIFY_FINDINGS: ${{ inputs.verify_findings }}
+        run: |
+          if [[ ! "$VERIFY_CATEGORY" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            echo "::error::verify_category takes one class name such as xss"
+            exit 1
+          fi
+          if [[ -n "$VERIFY_FINDINGS" && ! "$VERIFY_FINDINGS" =~ ^T-[0-9]+(,T-[0-9]+)*$ ]]; then
+            echo "::error::verify_findings takes finding numbers such as T-026,T-068, without spaces"
             exit 1
           fi
 
@@ -221,6 +257,8 @@ jobs:
           ANALYZER: ${{ inputs.analyzer }}
           DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_MINUTES: ${{ inputs.verify_minutes }}
+          VERIFY_CATEGORY: ${{ inputs.verify_category }}
+          VERIFY_FINDINGS: ${{ inputs.verify_findings }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -235,6 +273,14 @@ jobs:
           # Only where a verification runs, and only when it differs from the verifier's default.
           if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]] && [ "$VERIFY_MINUTES" != 30 ]; then
             args+=" --verify-minutes $VERIFY_MINUTES"
+          fi
+          # A selection of findings, checked above; the numbers override the class.
+          if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]]; then
+            if [ -n "$VERIFY_FINDINGS" ]; then
+              args+=" --verify-findings $VERIFY_FINDINGS"
+            elif [ "$VERIFY_CATEGORY" != all ]; then
+              args+=" --verify-category $VERIFY_CATEGORY"
+            fi
           fi
           make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
 

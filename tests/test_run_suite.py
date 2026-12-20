@@ -783,6 +783,27 @@ class Publish(unittest.TestCase):
                          ["20261206-100000_dev_aaaaaaaa"])
         self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard verification \(main ")
 
+    def test_a_verification_of_selected_findings_leaves_the_full_one_in_place(self):
+        suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
+        tested = f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.yaml"
+        full = self.run_of("20261206-120000", assessment=False, verification=True, tested=tested)
+        suite.publish_run(full, "juice-shop", "standard")
+        run = self.run_of("20261206-140000", assessment=False, verification=True, tested=tested)
+        (run / "verification" / "verification.md").write_text("selected\n")
+        manifest = suite.manifests(run, self.SLUG)[1]
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "selection": "findings T-026,T-068"}))
+        _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(dest, self.root / self.DEV_DIR / "verify-20261206-140000")
+        self.assertEqual((dest / f"verification-{self.SLUG}.md").read_text(), "selected\n")
+        self.assertTrue((dest / f"run-verification-{self.SLUG}.json").is_file())
+        self.assertEqual((dest.parent / f"verification-{self.SLUG}.md").read_text(), "report\n")
+        self.assertEqual(sorted(p.name for p in (self.results / "standard").iterdir()),
+                         ["20261206-100000_dev_aaaaaaaa"])
+        self.assertRegex(self.git("log", "-1", "--format=%s"),
+                         r"^juice-shop standard verification of findings T-026,T-068 \(main ")
+        committed = self.git("show", "--name-only", "--format=", "HEAD").split()
+        self.assertIn(str((dest / f"verification-{self.SLUG}.md").relative_to(self.root)), committed)
+
     def test_a_verification_after_resume_publishes_the_assessment_of_the_run_before_it(self):
         self.run_of("20261206-100000", branch="feature/x")
         tested = f".work/runs/juice-shop/standard/20261206-100000/assessment/appsec-assessment-{self.SLUG}.yaml"
@@ -1508,6 +1529,36 @@ class VerifyMinutes(unittest.TestCase):
                 suite.main()
 
 
+class VerifySelection(unittest.TestCase):
+    def test_without_the_options_the_verifier_tests_every_finding(self):
+        self.assertEqual(suite.verify_selection({}), [])
+        self.assertEqual(suite.selection_label({}), "")
+
+    def test_a_category_and_findings_go_to_the_verifier(self):
+        self.assertEqual(suite.verify_selection({"verify_category": "xss,sqli"}), ["--category", "xss,sqli"])
+        self.assertEqual(suite.verify_selection({"verify_findings": "T-026,T-068"}), ["--only", "T-026,T-068"])
+        self.assertEqual(suite.selection_label({"verify_category": "xss"}), "category xss")
+
+    def test_findings_override_the_category(self):
+        both = {"verify_category": "xss", "verify_findings": "T-026"}
+        self.assertEqual(suite.verify_selection(both), ["--only", "T-026"])
+        self.assertEqual(suite.selection_label(both), "findings T-026")
+
+    def test_it_needs_a_verification_and_the_form_the_verifier_takes(self):
+        for argv in (["--verify-findings", "T-026", "juice-shop"],
+                     ["--verify-category", "xss", "juice-shop"],
+                     ["--verify", "--verify-findings", "T-026;id", "juice-shop"],
+                     ["--verify", "--verify-findings", "26", "juice-shop"],
+                     ["--verify", "--verify-findings", "T-026, T-068", "juice-shop"],
+                     ["--verify", "--verify-findings", "", "juice-shop"],
+                     ["--verify", "--verify-category", "xss --allow-intrusive", "juice-shop"],
+                     ["--verify", "--verify-category", "--yes", "juice-shop"],
+                     ["--verify", "--verify-category=-x", "juice-shop"]):
+            with self.subTest(argv=argv), mock.patch.object(sys, "argv", ["run-suite.py", *argv]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                suite.main()
+
+
 class ExitText(unittest.TestCase):
     def test_an_end_by_signal_is_named_whichever_way_it_is_reported(self):
         self.assertEqual(suite.exit_text(1), "exit 1")
@@ -1647,6 +1698,21 @@ class CompatWorkflow(unittest.TestCase):
                 check = text.index("Check the analyzer branch name")
                 self.assertLess(check, text.index("ref: ${{ inputs.analyzer }}"))
                 self.assertLess(check, text.index("ANALYZER: ${{ inputs.analyzer }}", check + 1))
+
+    def test_the_selection_of_findings_is_checked_before_anything_uses_it(self):
+        text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+        check = text.index("Check the selection of findings")
+        self.assertLess(check, text.index("actions/checkout@"))
+        # Each input reaches a script only through an environment variable, never as text of the script.
+        for name in ("verify_category", "verify_findings"):
+            uses = [line.strip() for line in text.splitlines() if "inputs." + name + " " in line]
+            self.assertEqual({u for u in uses if not u.startswith("run-name:")},
+                             {f"{name.upper()}: ${{{{ inputs.{name} }}}}"})
+        options = text.split("      verify_category:\n", 1)[1].split("      verify_findings:", 1)[0]
+        names = [line.split("- ", 1)[1] for line in options.splitlines() if line.startswith("          - ")]
+        self.assertIn("all", names)
+        for option in names:
+            self.assertTrue(option == "all" or suite.CATEGORIES.fullmatch(option), option)
 
     def test_the_workflow_check_takes_the_same_names_as_run_suite(self):
         for workflow in self.BRANCH_WORKFLOWS:
