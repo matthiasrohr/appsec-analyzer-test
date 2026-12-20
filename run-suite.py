@@ -12,6 +12,7 @@
   ./run-suite.py --container --with-base-url juice-shop  # assessment only, --base-url of the app in Docker
   ./run-suite.py --verify-only juice-shop     # verifier only, against the assessment in results/
   ./run-suite.py --verify-only --local-verifier juice-shop  # verifier from a venv, with the proof browser
+  ./run-suite.py --verify-only --verify-findings T-026,T-068 juice-shop  # only these findings
   ./run-suite.py --publish juice-shop         # copy the latest complete run to results/ and commit it
   ./run-suite.py --commit juice-shop          # publish and commit each complete run right away
 """
@@ -443,6 +444,59 @@ def verify_limits(suite: dict) -> list[str]:
     if minutes > VERIFY_MINUTES:
         limits += ["--max-calls", str(math.ceil(VERIFY_CALLS * minutes / VERIFY_MINUTES))]
     return limits
+
+
+# The values the verifier's --category takes: each class and technique of its catalog
+# (data/verifiable-cwes.yaml, loader.list_categories) and quick (planning.quick).
+VERIFY_CATEGORIES = (
+    "access-control", "authz-bypass", "code-evaluation", "command-injection", "cookie-httponly",
+    "cookie-samesite", "cookie-secure", "idor", "information-exposure", "injection", "ldap-injection",
+    "missing-authn", "missing-authz", "nosqli", "open-redirect", "path-traversal", "quick", "session",
+    "sqli", "ssrf", "template-injection", "xpath-injection", "xss")
+FINDING_IDS = re.compile(r"T-\d+(,T-\d+)*")
+# A verification of selected findings is published here, inside the directory of the assessment
+# it tested, so it never replaces the complete verification there.
+PARTIAL_DIR = "verify-{run}"
+
+
+def verify_category(value: str) -> list[str]:
+    """--verify-category: categories the verifier's --category takes, comma-separated."""
+    names = [v.strip().lower() for v in value.split(",")]
+    unknown = [n for n in names if n not in VERIFY_CATEGORIES]
+    if not names or unknown:
+        raise argparse.ArgumentTypeError(
+            f"not a category of the verifier: {', '.join(repr(n) for n in unknown) or repr(value)}; "
+            f"one or more of {', '.join(VERIFY_CATEGORIES)}, comma-separated")
+    return list(dict.fromkeys(names))
+
+
+def verify_findings(value: str) -> list[str]:
+    """--verify-findings: finding ids such as T-026,T-068, without spaces."""
+    if not FINDING_IDS.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"not a list of finding ids: {value!r}; e.g. T-026,T-068")
+    return list(dict.fromkeys(value.split(",")))
+
+
+def verify_selection(suite: dict) -> list[str]:
+    """The verifier's --category or --only from --verify-category or --verify-findings;
+    nothing without them, so it tests every finding it can."""
+    selection = suite.get("verify_selection") or {}
+    args = []
+    if selection.get("category"):
+        args += ["--category", ",".join(selection["category"])]
+    if selection.get("findings"):
+        args += ["--only", ",".join(selection["findings"])]
+    return args
+
+
+def selection_text(selection: dict) -> str:
+    """A selection as the header and the commit message show it."""
+    parts = []
+    if selection.get("category"):
+        parts.append("categories " + ", ".join(selection["category"]))
+    if selection.get("findings"):
+        parts.append(f"{len(selection['findings'])} findings " + ", ".join(selection["findings"]))
+    return "; ".join(parts)
 
 
 def isolate_work_dir() -> None:
@@ -1047,17 +1101,25 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
                  f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
     if verification.is_file():
         manifest = json.loads(verification.read_text())
-        count += len(publish_verification(verification.parent, dest, slug, full)) + 1
-        shutil.copyfile(verification, dest / verification.name)
+        selection = manifest.get("selection")
+        target_dir = dest
+        if selection:  # selected findings: next to the complete verification, never over it
+            if not RUN_NAME.fullmatch(run.name):
+                raise ValueError(f"{shown(run)}: no valid run time for {PARTIAL_DIR}/")
+            target_dir = dest / PARTIAL_DIR.format(run=run.name)
+        count += len(publish_verification(verification.parent, target_dir, slug, full)) + 1
+        shutil.copyfile(verification, target_dir / verification.name)
         verifier = manifest["verifier"]
         verdicts = summary_value(manifest["summary"], "Verdicts")
+        kind = "partial verification" if selection else "verification"
         if subject:
             subject += f" · {verdicts.split(' · ')[0]}" if verdicts else ""
         else:
-            subject = (f"{name} {depth} verification ({verifier['branch']} {verifier['commit'][:8]}): "
+            subject = (f"{name} {depth} {kind} ({verifier['branch']} {verifier['commit'][:8]}): "
                        f"{verdicts or 'complete'}")
         body += ([""] if body else []) + [
             *manifest["summary"], "",
+            *([f"Selection: {selection_text(selection)}; in {shown(target_dir)}/"] if selection else []),
             f"Verifier: {verifier['version']} ({verifier['commit']}), {verifier['mode']}",
             f"App: {manifest['app']['image']}",
             f"Assessment: {manifest['assessment']}, target @ {manifest['target']['commit'] or 'unknown commit'}",
@@ -1642,7 +1704,8 @@ class Verifier:
                 args = ["preflight", *common]
             else:
                 args = ["verify", *common, "--output", str(outdir), "--cost-limit", f"{limit:g}",
-                        *verify_limits(self.suite), "--console-log", "color", "--overwrite",
+                        *verify_limits(self.suite), *verify_selection(self.suite),
+                        "--console-log", "color", "--overwrite",
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
             mounts = [(assessment.parent, True), (outdir, False)] + ([(source, True)] if source else [])
@@ -1703,6 +1766,8 @@ class Verifier:
             "admin": cfg.get("admin", {}).get("user"),
             "cost_limit_usd": limit,
             "time_limit_minutes": self.suite.get("verify_minutes", VERIFY_MINUTES),
+            # Only for selected findings: --publish then keeps the complete verification.
+            **({"selection": self.suite["verify_selection"]} if self.suite.get("verify_selection") else {}),
             "profile": self.cfg["profile"],
             "command": ["appsec-verifier", *args],
             "started": started.isoformat(timespec="seconds"),
@@ -2536,6 +2601,13 @@ def main() -> int:
                         help="time limit of each verification instead of the verifier's "
                              f"{VERIFY_MINUTES} minutes; above them its limit of model calls grows in "
                              "proportion, the cost limit stays")
+    parser.add_argument("--verify-category", type=verify_category, metavar="LIST",
+                        help="test only the findings of these categories, comma-separated, e.g. xss,sqli "
+                             "(the verifier's --category); the results go to verify-<time>/ in the "
+                             "assessment's directory under results/")
+    parser.add_argument("--verify-findings", type=verify_findings, metavar="IDS",
+                        help="test only these findings, e.g. T-026,T-068 (the verifier's --only); "
+                             "published as --verify-category is")
     parser.add_argument("--compact", action="store_true",
                         help="one line per scan with its phase, cost and time; the analyzer's output "
                              "goes to its run directory and shows only when a scan fails")
@@ -2576,6 +2648,11 @@ def main() -> int:
         parser.error("--verify-minutes needs --verify or --verify-only")
     if opts.verify_minutes is not None and opts.verify_minutes <= 0:
         parser.error("--verify-minutes takes a time above 0")
+    if (opts.verify_category or opts.verify_findings) and not verifying:
+        parser.error("--verify-category and --verify-findings need --verify or --verify-only")
+    if opts.verify_category and opts.verify_findings:
+        parser.error("--verify-findings overrides any other selection in the verifier; give it "
+                     "without --verify-category")
 
     suite = load_suite()
     if opts.budget is not None:
@@ -2584,6 +2661,10 @@ def main() -> int:
         suite["budget_override"] = opts.budget
     if opts.verify_minutes is not None:
         suite["verify_minutes"] = opts.verify_minutes
+    if opts.verify_category:
+        suite["verify_selection"] = {"category": opts.verify_category}
+    if opts.verify_findings:
+        suite["verify_selection"] = {"findings": opts.verify_findings}
     if opts.checkout:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:
@@ -2644,6 +2725,10 @@ def main() -> int:
                    else "in its container image, without the proof browser: no images, no XSS proofs")
             field("Verification", wrapped(f"appsec-verifier {opts.verifier}: starts each target's app "
                                           f"in Docker and tests the findings against it; {how}"))
+            if suite.get("verify_selection"):
+                field("Selection", wrapped(f"{selection_text(suite['verify_selection'])} · published to "
+                                           f"{PARTIAL_DIR.format(run='<time>')}/ in the assessment's directory, "
+                                           "next to its complete verification"))
         assess = 0 if opts.verify_only else sum(budget(suite, n, d) for n, d in scans)
         verify = sum(cost_limit(suite, n) for n, _ in scans) if verifying else 0
         split = f" (assessment {assess:g} + verification {verify:g})" if assess and verify else ""
@@ -2713,7 +2798,11 @@ def main() -> int:
         return 130
     if runner and verifier:
         runner.rerun += (f" --verify --verifier {opts.verifier}"  # a resumed run keeps its HTTPS check
-                         + (" --local-verifier" if opts.local_verifier else ""))
+                         + (" --local-verifier" if opts.local_verifier else "")
+                         # and its selection, or the resumed run would verify every finding
+                         + "".join(f" {flag} {','.join(values)}" for flag, values in (
+                             ("--verify-category", opts.verify_category),
+                             ("--verify-findings", opts.verify_findings)) if values))
     if runner and opts.with_base_url:
         runner.rerun += " --with-base-url"  # a resumed run keeps its HTTPS check
 

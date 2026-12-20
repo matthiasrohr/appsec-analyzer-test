@@ -6,8 +6,10 @@
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser
 #   gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser -f verify_minutes=100
+#   gh workflow run scan-suite.yml -f target=juice-shop-verify -f verify_category=xss
+#   gh workflow run scan-suite.yml -f target=juice-shop-verify -f verify_findings=T-026,T-068
 name: Scan suite
-run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_category != 'all' && format(' · category {0}', inputs.verify_category) || '' }}${{ inputs.verify_findings != '' && format(' · findings {0}', inputs.verify_findings) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
@@ -95,6 +97,39 @@ on:
         description: "Time limit of the verification in minutes, for full-test and verify targets; 30 is the verifier's default"
         type: string
         default: "30"
+      verify_category:
+        description: "Verify only the findings of this category, for full-test and verify targets; published to verify-<time>/ next to the complete verification"
+        type: choice
+        default: all
+        options:
+          - all
+          - access-control
+          - authz-bypass
+          - code-evaluation
+          - command-injection
+          - cookie-httponly
+          - cookie-samesite
+          - cookie-secure
+          - idor
+          - information-exposure
+          - injection
+          - ldap-injection
+          - missing-authn
+          - missing-authz
+          - nosqli
+          - open-redirect
+          - path-traversal
+          - quick
+          - session
+          - sqli
+          - ssrf
+          - template-injection
+          - xpath-injection
+          - xss
+      verify_findings:
+        description: "Verify only these findings, e.g. T-026,T-068, for full-test and verify targets; not with verify_category; published as verify_category is"
+        type: string
+        default: ""
       dry_run:
         description: "Preflight only, no model calls"
         type: boolean
@@ -139,6 +174,25 @@ jobs:
         run: |
           if [[ ! "$VERIFY_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]] || (( VERIFY_MINUTES > 300 )); then
             echo "::error::verify_minutes takes whole minutes from 1 to 300"
+            exit 1
+          fi
+
+      # The categories run-suite.py takes (VERIFY_CATEGORIES), finding ids as T-<number>, comma-separated.
+      - name: Check the verification selection
+        env:
+          VERIFY_CATEGORY: ${{ inputs.verify_category }}
+          VERIFY_FINDINGS: ${{ inputs.verify_findings }}
+        run: |
+          if [[ ! "$VERIFY_CATEGORY" =~ ^(all|[a-z]+(-[a-z]+)*)$ ]]; then
+            echo "::error::verify_category takes all or one category of the verifier"
+            exit 1
+          fi
+          if [[ -n "$VERIFY_FINDINGS" && ! "$VERIFY_FINDINGS" =~ ^T-[0-9]+(,T-[0-9]+)*$ ]]; then
+            echo "::error::verify_findings takes finding ids such as T-026,T-068, without spaces"
+            exit 1
+          fi
+          if [[ "$VERIFY_CATEGORY" != all && -n "$VERIFY_FINDINGS" ]]; then
+            echo "::error::verify_findings overrides any other selection; leave verify_category at all"
             exit 1
           fi
 
@@ -221,6 +275,8 @@ jobs:
           ANALYZER: ${{ inputs.analyzer }}
           DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_MINUTES: ${{ inputs.verify_minutes }}
+          VERIFY_CATEGORY: ${{ inputs.verify_category }}
+          VERIFY_FINDINGS: ${{ inputs.verify_findings }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -235,6 +291,11 @@ jobs:
           # Only where a verification runs, and only when it differs from the verifier's default.
           if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]] && [ "$VERIFY_MINUTES" != 30 ]; then
             args+=" --verify-minutes $VERIFY_MINUTES"
+          fi
+          # Likewise the selection; run-suite.py checks the category against the verifier's.
+          if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]]; then
+            if [ "$VERIFY_CATEGORY" != all ]; then args+=" --verify-category $VERIFY_CATEGORY"; fi
+            if [ -n "$VERIFY_FINDINGS" ]; then args+=" --verify-findings $VERIFY_FINDINGS"; fi
           fi
           make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
 

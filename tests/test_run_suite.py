@@ -783,6 +783,48 @@ class Publish(unittest.TestCase):
                          ["20261206-100000_dev_aaaaaaaa"])
         self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard verification \(main ")
 
+    def partial(self, run, selection):
+        manifest = suite.manifests(run, self.SLUG)[1]
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "selection": selection}))
+        (run / "verification" / "verification.md").write_text("partial report\n")
+        return run
+
+    def test_a_partial_verification_goes_next_to_the_complete_one(self):
+        suite.publish_run(self.run_of("20261206-100000", verification=True), "juice-shop", "standard")
+        dest = self.root / self.DEV_DIR
+        complete = {p.name: p.read_text() for p in dest.iterdir() if p.is_file()}
+        tested = f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.yaml"
+        run = self.partial(self.run_of("20261206-120000", assessment=False, verification=True, tested=tested),
+                           {"findings": ["T-026", "T-068"]})
+        sha, count, published = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(published, dest)
+        self.assertEqual({p.name: p.read_text() for p in dest.iterdir() if p.is_file()}, complete)
+        partial = dest / "verify-20261206-120000"
+        self.assertEqual((partial / f"verification-{self.SLUG}.md").read_text(), "partial report\n")
+        self.assertTrue((partial / f"run-verification-{self.SLUG}.json").is_file())
+        self.assertTrue((partial / f"appsec-assessment-{self.SLUG}.annotated.html").is_file())
+        self.assertEqual(count, 5)
+        committed = self.git("show", "--name-only", "--format=", sha).splitlines()
+        self.assertIn(f"{self.DEV_DIR}/verify-20261206-120000/verification-{self.SLUG}.md", committed)
+        self.assertFalse(any(name.startswith(f"{self.DEV_DIR}/verification-") for name in committed))
+        self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard partial verification ")
+        self.assertIn("Selection: 2 findings T-026, T-068; in "
+                      f"{self.DEV_DIR}/verify-20261206-120000/", self.git("log", "-1", "--format=%b"))
+        # The readers of results/ still find the complete verification and the assessment.
+        self.assertEqual(suite.published_assessment("juice-shop", "standard", "dev"),
+                         dest / f"appsec-assessment-{self.SLUG}.yaml")
+        self.assertEqual(json.loads((dest / f"run-verification-{self.SLUG}.json").read_text()).get("selection"),
+                         None)
+        # Publishing it again replaces the same files.
+        self.assertEqual(suite.publish_run(run, "juice-shop", "standard")[0], "")
+
+    def test_a_partial_verification_with_its_assessment_keeps_the_top_level_free(self):
+        run = self.partial(self.run_of("20261206-100000", verification=True), {"category": ["xss"]})
+        _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertFalse(any(dest.glob(f"*verification-{self.SLUG}.*")))
+        self.assertTrue((dest / f"appsec-assessment-{self.SLUG}.yaml").is_file())
+        self.assertTrue((dest / "verify-20261206-100000" / f"verification-{self.SLUG}.md").is_file())
+
     def test_a_verification_after_resume_publishes_the_assessment_of_the_run_before_it(self):
         self.run_of("20261206-100000", branch="feature/x")
         tested = f".work/runs/juice-shop/standard/20261206-100000/assessment/appsec-assessment-{self.SLUG}.yaml"
@@ -1508,6 +1550,84 @@ class VerifyMinutes(unittest.TestCase):
                 suite.main()
 
 
+
+class VerifySelection(unittest.TestCase):
+    """--verify-category and --verify-findings: the verifier's --category and --only."""
+
+    def setUp(self):
+        for patch in (mock.patch.object(suite, "TOKEN_FILE", Path("/nonexistent/oauth-token")),
+                      mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in suite.CREDENTIALS:
+            os.environ.pop(name, None)
+
+    def main(self, *args):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                mock.patch.object(suite, "Verifier") as verifier, contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = suite.main()
+        return code, verifier, suite.ANSI.sub("", out.getvalue())
+
+    def refused(self, *args):
+        with mock.patch.object(sys, "argv", ["run-suite.py", *args]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit) as stop:
+            suite.main()
+        self.assertEqual(stop.exception.code, 2)
+
+    def test_without_a_selection_the_verifier_tests_every_finding(self):
+        self.assertEqual(suite.verify_selection({}), [])
+
+    def test_the_selection_goes_to_the_verifier(self):
+        self.assertEqual(suite.verify_selection({"verify_selection": {"category": ["xss", "sqli"]}}),
+                         ["--category", "xss,sqli"])
+        self.assertEqual(suite.verify_selection({"verify_selection": {"findings": ["T-026", "T-005"]}}),
+                         ["--only", "T-026,T-005"])
+
+    def test_categories_are_those_of_the_verifier(self):
+        self.assertEqual(suite.verify_category("XSS, sqli,quick,xss"), ["xss", "sqli", "quick"])
+        for value in ("xss,", "", "rce", "xss;id", "--only"):
+            with self.subTest(value=value), self.assertRaises(suite.argparse.ArgumentTypeError):
+                suite.verify_category(value)
+
+    def test_findings_are_ids_without_spaces(self):
+        self.assertEqual(suite.verify_findings("T-026,T-068,T-026"), ["T-026", "T-068"])
+        for value in ("T-026, T-068", "T-026,", "t-026", "F-001", "T-", "T-1;id", "-T-1", "T-1\n"):
+            with self.subTest(value=value), self.assertRaises(suite.argparse.ArgumentTypeError):
+                suite.verify_findings(value)
+
+    def test_it_needs_a_verification_and_only_one_kind_of_selection(self):
+        for argv in (["--verify-findings", "T-1", "juice-shop"], ["--verify-category", "xss", "juice-shop"],
+                     ["--verify-only", "--verify-findings", "T-1", "--verify-category", "xss", "juice-shop"],
+                     ["--verify-only", "--verify-findings", "T-1 T-2", "juice-shop"],
+                     ["--verify-only", "--verify-category", "rce", "juice-shop"]):
+            with self.subTest(argv=argv):
+                self.refused(*argv)
+
+    def test_the_header_shows_the_selection_and_where_it_is_published(self):
+        code, verifier, out = self.main("--verify-only", "--verify-findings", "T-026,T-068", "juice-shop")
+        self.assertEqual(code, 2)  # no credentials: stops after the header
+        verifier.assert_not_called()
+        self.assertRegex(out, r"Selection\s+2 findings T-026, T-068 · published to verify-<time>/")
+
+    def test_a_resumed_run_keeps_the_selection(self):
+        def stop(title):  # before the first scan starts
+            if title.startswith("[1/"):
+                raise InterruptedError
+        out = io.StringIO()
+        argv = ["run-suite.py", "--container", "--verify", "--verify-category", "xss", "juice-shop"]
+        os.environ["ANTHROPIC_API_KEY"] = "synthetic-key-not-valid"
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(suite, "Suite") as runner, \
+                mock.patch.object(suite, "Verifier"), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()), mock.patch.object(suite, "rule", side_effect=stop):
+            runner.return_value.rerun = "./run-suite.py"
+            with contextlib.suppress(InterruptedError):
+                suite.main()
+        self.assertIn("--verify-category xss", runner.return_value.rerun)
+        self.assertEqual(runner.call_args.args[0]["verify_selection"], {"category": ["xss"]})
+
 class ExitText(unittest.TestCase):
     def test_an_end_by_signal_is_named_whichever_way_it_is_reported(self):
         self.assertEqual(suite.exit_text(1), "exit 1")
@@ -1659,6 +1779,51 @@ class CompatWorkflow(unittest.TestCase):
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.assertEqual(done.returncode == 0, name in BranchName.GOOD)
 
+
+
+class ScanWorkflowSelection(unittest.TestCase):
+    """scan-suite.yml: verify_category and verify_findings, checked before a shell uses them."""
+
+    TEXT = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+
+    def step(self, name):
+        script = self.TEXT.split(f"- name: {name}", 1)[1].split("run: |\n", 1)[1]
+        return textwrap.dedent(script.split("\n\n", 1)[0])
+
+    def run_step(self, name, env, prefix=""):
+        return subprocess.run(["bash", "-e", "-c", prefix + self.step(name)], env={"PATH": os.environ["PATH"], **env},
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+
+    def test_the_category_choices_are_those_of_run_suite(self):
+        block = self.TEXT.split("      verify_category:\n", 1)[1].split("      verify_findings:", 1)[0]
+        options = [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
+        self.assertEqual(options, ["all", *suite.VERIFY_CATEGORIES])
+
+    def test_the_check_refuses_what_run_suite_would_not_take(self):
+        good = [("all", ""), ("xss", ""), ("path-traversal", ""), ("all", "T-026"), ("all", "T-026,T-068")]
+        bad = [("xss;id", ""), ("all", "T-026, T-068"), ("all", "T-1;id"), ("all", "$(id)"), ("xss", "T-1"),
+               ("-x", ""), ("all", "T-1,")]
+        for category, findings in good + bad:
+            with self.subTest(category=category, findings=findings):
+                done = self.run_step("Check the verification selection",
+                                     {"VERIFY_CATEGORY": category, "VERIFY_FINDINGS": findings})
+                self.assertEqual(done.returncode == 0, (category, findings) in good)
+        self.assertLess(self.TEXT.index("Check the verification selection"),
+                        self.TEXT.index("- name: Run the Makefile target"))
+
+    def test_only_full_test_and_verify_targets_get_the_selection(self):
+        stubs = "git() { :; }; make() { printf '%s\\n' \"$@\"; }\n"
+        for target, passed in (("juice-shop-verify", True), ("juice-shop-full-test-browser", True),
+                               ("juice-shop-assess", False), ("juice-shop-check", False)):
+            for env, flag in (({"VERIFY_CATEGORY": "xss", "VERIFY_FINDINGS": ""}, "--verify-category xss"),
+                              ({"VERIFY_CATEGORY": "all", "VERIFY_FINDINGS": "T-1,T-2"}, "--verify-findings T-1,T-2")):
+                with self.subTest(target=target, flag=flag):
+                    done = self.run_step("Run the Makefile target", {
+                        "TARGET": target, "DEPTH": "standard", "ANALYZER": "dev", "DRY_RUN": "false",
+                        "VERIFY_MINUTES": "30", **env}, stubs)
+                    self.assertEqual(done.returncode, 0)
+                    self.assertEqual(flag in done.stdout, passed, done.stdout)
+                    self.assertNotIn("--verify-category all", done.stdout)
 
 class Branches(unittest.TestCase):
     """--branches: the analyzer's branches beyond dev, local and from origin, and the next to test."""

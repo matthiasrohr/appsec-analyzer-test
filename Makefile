@@ -38,6 +38,9 @@
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-full-test ARGS="--verify-minutes 100"
 #                                      the verification with 100 minutes instead of the verifier's 30
+#   make juice-shop-verify ARGS="--verify-findings T-026,T-068"
+#                                      only these findings; also --verify-category xss,sqli;
+#                                      published to verify-<time>/ next to the complete verification
 #   make juice-shop-check              app, setup and logins; tests no finding
 #   make juice-shop-full-test-browser  as full-test, the verifier from a venv with its proof
 #                                      browser; also -verify-browser and -check-browser
