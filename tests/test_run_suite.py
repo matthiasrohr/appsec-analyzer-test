@@ -1137,6 +1137,48 @@ class ReviewContext(unittest.TestCase):
         _, command = self.run_export(self.export([]))
         self.assertEqual(command[0], "/venv/bin/appsec-verifier")
 
+    def run_analysis(self, results):
+        """results: (returncode, stdout) per call of analyze-run, in order."""
+        calls, pending = [], list(results)
+
+        def fake(command, **kwargs):
+            calls.append(command)
+            code, out = pending.pop(0)
+            return subprocess.CompletedProcess(command, code, out, "unrecognized arguments: --reasons")
+
+        with mock.patch.object(suite.subprocess, "run", side_effect=fake), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return self.verifier.analysis(self.outdir), calls
+
+    def test_the_run_analysis_is_saved_with_the_reasons_of_refused_steps(self):
+        result, (command,) = self.run_analysis([(0, "Agent events  1 tool refusals\n")])
+        self.assertEqual(result, "")
+        self.assertEqual((self.outdir / suite.ANALYSIS_FILE).read_text(), "Agent events  1 tool refusals\n")
+        # The analysis contacts nothing and only reads the run's files.
+        self.assertEqual(command[command.index("--network") + 1], "none")
+        self.assertIn(f"{self.outdir}:{self.outdir}:ro", command)
+        self.assertEqual(command[-3:], ["analyze-run", ".", "--reasons"])
+
+    def test_a_verifier_without_the_reasons_option_gets_the_analysis_without_them(self):
+        result, calls = self.run_analysis([(2, ""), (0, "Agent events unavailable\n")])
+        self.assertEqual(result, "")
+        self.assertEqual([c[-2:] for c in calls], [[".", "--reasons"], ["analyze-run", "."]])
+        self.assertTrue((self.outdir / suite.ANALYSIS_FILE).is_file())
+
+    def test_a_failed_or_oversized_analysis_is_named_and_leaves_no_file(self):
+        for results, reason in (([(2, ""), (2, "")], "analyze-run failed"),
+                                ([(0, ""), (0, "  ")], "analyze-run failed"),      # printed nothing
+                                ([(0, "x" * (suite.ANALYSIS_LIMIT + 1))], "larger than 1 MiB")):
+            with self.subTest(reason):
+                result, _ = self.run_analysis(results)
+                self.assertIn(reason, result)
+                self.assertFalse((self.outdir / suite.ANALYSIS_FILE).exists())
+
+    def test_the_local_verifier_analyzes_from_its_venv(self):
+        self.verifier.local, self.verifier.venv = True, Path("/venv")
+        _, (command,) = self.run_analysis([(0, "ok\n")])
+        self.assertEqual(command, ["/venv/bin/appsec-verifier", "analyze-run", ".", "--reasons"])
+
     def test_both_files_are_published_with_the_slug(self):
         for name in (*suite.VERIFIER_FILES, suite.EXPORT_FILE, suite.EVIDENCE_FILE):
             (self.outdir / name).write_text("x")
@@ -1144,6 +1186,7 @@ class ReviewContext(unittest.TestCase):
         written = suite.publish_verification(self.outdir, dest, "juice-shop-standard")
         self.assertIn("verification-juice-shop-standard.analyzer.json", written)
         self.assertIn("verification-juice-shop-standard.review-evidence.json", written)
+        self.assertIn("verification-juice-shop-standard.analysis.txt", written)
 
 
 class LocalVerifier(unittest.TestCase):
