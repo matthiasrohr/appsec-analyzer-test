@@ -149,10 +149,14 @@ VERIFIER_FILES = {"verification.md": "verification-{slug}.md",
                   "verification.yaml": "verification-{slug}.yaml",
                   "console.log": "console-verification-{slug}.log",
                   "analyzer-verification.json": "verification-{slug}.analyzer.json",
-                  "review-evidence.json": "verification-{slug}.review-evidence.json"}
+                  "review-evidence.json": "verification-{slug}.review-evidence.json",
+                  "run-analysis.txt": "verification-{slug}.analysis.txt"}
 # The verdicts as `appsec-verifier export` writes them for AppSec Analyzer, and the review
 # context made of them as in the analyzer's examples/workflow-runner/verification.py.
 EXPORT_FILE, EVIDENCE_FILE = "analyzer-verification.json", "review-evidence.json"
+# What `appsec-verifier analyze-run --reasons` prints for the run: coverage, times, and the steps
+# the verifier refused per finding with their recorded reasons.
+ANALYSIS_FILE, ANALYSIS_LIMIT = "run-analysis.txt", 1024 * 1024
 EXPORT_LIMIT, EXPORT_ROWS = 4 * 1024 * 1024, 4000
 VERDICTS = ("confirmed", "shown-without-exploit", "not-reproducible", "blocked-by-control",
             "inconclusive", "not-attempted")
@@ -1536,6 +1540,33 @@ class Verifier:
         (outdir / EVIDENCE_FILE).write_text(json.dumps(evidence, indent=2) + "\n")
         return ""
 
+    def analysis(self, outdir: Path) -> str:
+        """Save what `appsec-verifier analyze-run --reasons` prints for the run as ANALYSIS_FILE,
+        for a later look at what the verifier refused and why. A verifier branch without
+        --reasons gets the analysis without them. '' when the file is written, otherwise why
+        not; the verification counts either way."""
+        for extra in (["--reasons"], []):
+            args = ["analyze-run", ".", *extra]
+            if self.local:
+                command = [str(self.venv / "bin" / "appsec-verifier"), *args]
+            else:  # the analysis reads the run's files and contacts nothing
+                command = ["docker", "run", "--rm", "--network", "none", "--user", self.user,
+                           "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                           "--volume", f"{outdir}:{outdir}:ro", "--workdir", str(outdir),
+                           self.image, *args]
+            try:
+                done = subprocess.run(command, cwd=outdir, text=True, capture_output=True,
+                                      stdin=subprocess.DEVNULL, timeout=300)
+            except (OSError, subprocess.SubprocessError) as error:
+                return f"appsec-verifier analyze-run did not run: {error}"
+            if done.returncode == 0 and done.stdout.strip():
+                if len(done.stdout.encode()) > ANALYSIS_LIMIT:
+                    return "the run analysis is larger than 1 MiB"
+                (outdir / ANALYSIS_FILE).write_text(done.stdout)
+                return ""
+        say(paint((done.stderr.strip() or done.stdout.strip())[-2000:], DIM))
+        return f"appsec-verifier analyze-run failed ({exit_text(done.returncode)})"
+
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
             app: App | None = None, run_dir: Path | None = None, analyzer: str = "dev",
             profile: str = PLAIN_PROFILE) -> Outcome:
@@ -1657,6 +1688,8 @@ class Verifier:
         cost = DOLLARS.search(summary_value(summary, "Run"))
         if missing := self.review_context(outdir, assessment):
             notes.append(("Review", paint(missing, YELLOW)))
+        if missing := self.analysis(outdir):
+            notes.append(("Analysis", paint(missing, YELLOW)))
         manifest = {
             "target": {"name": name, "repo": target["repo"], "commit": commit},
             "depth": depth,
@@ -1690,6 +1723,8 @@ class Verifier:
             files.append(("Annotated", shown(annotated)))
         if (outdir / EVIDENCE_FILE).is_file():
             files.append(("Review", shown(outdir / EVIDENCE_FILE)))
+        if (outdir / ANALYSIS_FILE).is_file():
+            files.append(("Analysis", shown(outdir / ANALYSIS_FILE)))
         return Outcome(name, depth, "complete", verdicts=summary_value(summary, "Verdicts"),
                        cost=f"USD {cost.group(1)}" if cost else "", seconds=seconds,
                        kind="verification", notes=notes, run_dir=outdir.parent,
