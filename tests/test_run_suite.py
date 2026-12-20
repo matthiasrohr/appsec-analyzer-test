@@ -1446,6 +1446,25 @@ class Budget(unittest.TestCase):
             suite.main()
 
 
+class VerifyMinutes(unittest.TestCase):
+    def test_without_the_option_the_verifier_keeps_its_own_limits(self):
+        self.assertEqual(suite.verify_limits({}), [])
+
+    def test_the_time_goes_to_the_verifier_in_seconds(self):
+        self.assertEqual(suite.verify_limits({"verify_minutes": 10}), ["--max-duration", "600"])
+        self.assertEqual(suite.verify_limits({"verify_minutes": 30}), ["--max-duration", "1800"])
+
+    def test_above_the_default_time_the_model_calls_grow_in_proportion(self):
+        self.assertEqual(suite.verify_limits({"verify_minutes": 100}),
+                         ["--max-duration", "6000", "--max-calls", "1667"])
+
+    def test_it_needs_a_verification_and_a_time_above_0(self):
+        for argv in (["--verify-minutes", "60", "juice-shop"], ["--verify", "--verify-minutes", "0", "juice-shop"]):
+            with self.subTest(argv=argv), mock.patch.object(sys, "argv", ["run-suite.py", *argv]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                suite.main()
+
+
 class ExitText(unittest.TestCase):
     def test_an_end_by_signal_is_named_whichever_way_it_is_reported(self):
         self.assertEqual(suite.exit_text(1), "exit 1")
