@@ -969,7 +969,7 @@ def review_evidence(export: Path, assessment: Path) -> dict:
             "annotations": annotations}
 
 
-PARTIAL_PREFIX = "verify-"  # under an assessment's results: a verification of selected findings
+PARTIAL_PREFIX = "verify-"  # under an assessment's results: a verification of selected findings or another verifier branch
 
 
 def publish_verification(outdir: Path, dest: Path, slug: str, full: bool = True) -> list[str]:
@@ -1074,9 +1074,11 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
                  f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
     if verification.is_file():
         manifest = json.loads(verification.read_text())
-        # A verification of selected findings is no replacement for the full one of its assessment.
+        # A verification of selected findings, or by a verifier branch other than main, is no
+        # replacement for the full one of its assessment: it goes beside it.
         selection = manifest.get("selection")
-        vdest = dest / f"{PARTIAL_PREFIX}{run.name}" if selection else dest
+        trial = manifest["verifier"]["branch"] != "main"
+        vdest = dest / f"{PARTIAL_PREFIX}{run.name}" if selection or trial else dest
         count += len(publish_verification(verification.parent, vdest, slug, full)) + 1
         shutil.copyfile(verification, vdest / verification.name)
         verifier = manifest["verifier"]
