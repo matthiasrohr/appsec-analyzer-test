@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-20T19:41:29.482029Z",
+    "verifier_version": "0.1.0a1 (6ec1dfd0, 2026-12-20)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms req.params.id is concatenated unsanitized into a MongoDB $where predicate (this.orderId === 'id') at trackOrder.ts:18, and truncation (not character-stripping) is the only control when the reflectedXssChallenge is enabled, consistent with the finding. However, the controller's || template was refused (only && is permitted for JS predicate controls), and with && the predicate can only narrow matches, never widen them. Since no real orderId matching the baseline was ever found, every response falls through to the fallback `result.data[0] = { orderId: id }`, so every true/false control simply reflects the injected id string back rather than revealing a genuine behavioral difference (returning other orders' data). Steps 3-12 show all responses differ only by reflecting the sent id, not by record count or content independent of input, so no observation available under the permitted control shape proves the predicate injection returns other orders. Without an accessible real orderId to anchor a narrowing test, or permission to use a widening (||) template, the behavioral-difference proof required by this finding cannot be completed within the tool's constraints.",
+      "tested_scope": {},
+      "verified_at": "2026-12-20T19:42:46.680710Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-068",
+      "match_key": "models/product.ts|CWE-79",
+      "instance": "models/product.ts:61",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms models/product.ts:61 skips sanitization on the description setter when restfulXssChallenge is enabled, and server.ts:399 shows POST /api/Products is reachable for authorized users. However, no recorded application form, link, or prior http_request response evidences the actual request body schema for POST /api/Products, so derive_request was refused each time as lacking evidence of the original resource's input shape. Without an evidenced request, I cannot send a write carrying the finding's marker, and therefore cannot perform the required browser_check proving execution. Decision budget is nearly exhausted (2 remaining) with no further read_source/find_source path identified to locate the creation form before it would be consumed. No test observations beyond source review were obtainable within the permitted actions.",
+      "tested_scope": {},
+      "verified_at": "2026-12-20T19:44:20.427801Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-20T19:41:29.482029Z'
+  verifier_version: 0.1.0a1 (6ec1dfd0, 2026-12-20)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 20
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml
+  source_assessment_sha256: d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9
+  target:
+    base_url: http://127.0.0.1:32768
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-194104/verification/scope.yaml
+    sha256: d70fdad927c33b455981118c4b9bdeaab3ff671c3cf9c6e503e90840638e74ab
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-20T19:36:22Z'
+    window_until: '2026-12-21T07:41:22Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-20T19:41:24.025269Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 667
+    max_duration_s: 2400.0
+    rate_rps: 5
+    cost_limit_usd: 30.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 0
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 2
+    not_attempted: 0
+    total: 2
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  model_phases:
+    Test agent:
+      calls: 16
+      seconds: 140.25600000000003
+      usd: 0.4181604
+    Technical QA:
+      calls: 2
+      seconds: 15.584
+      usd: 0.09377920000000001
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-034
+    match_key: routes/trackorder.ts|CWE-943
+    instance: routes/trackOrder.ts:18
+    title: NoSQL JavaScript predicate built from order id — routes/trackOrder.ts:18
+    cwe: CWE-943
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'Source confirms req.params.id is concatenated unsanitized into a MongoDB
+    $where predicate (this.orderId === ''id'') at trackOrder.ts:18, and truncation
+    (not character-stripping) is the only control when the reflectedXssChallenge is
+    enabled, consistent with the finding. However, the controller''s || template was
+    refused (only && is permitted for JS predicate controls), and with && the predicate
+    can only narrow matches, never widen them. Since no real orderId matching the
+    baseline was ever found, every response falls through to the fallback `result.data[0]
+    = { orderId: id }`, so every true/false control simply reflects the injected id
+    string back rather than revealing a genuine behavioral difference (returning other
+    orders'' data). Steps 3-12 show all responses differ only by reflecting the sent
+    id, not by record count or content independent of input, so no observation available
+    under the permitted control shape proves the predicate injection returns other
+    orders. Without an accessible real orderId to anchor a narrowing test, or permission
+    to use a widening (||) template, the behavioral-difference proof required by this
+    finding cannot be completed within the tool''s constraints.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - routes/trackOrder.ts:18 builds `this.orderId === '${id}'` with id only truncated
+    (not sanitized) when reflectedXssChallenge is enabled, matching the finding's
+    described sink.
+  - All && control responses (steps 4-12) returned only the reflected id string via
+    the fallback object, never real order data, so no true/false split independent
+    of the injected text was observed.
+  - 'Experiment without proof: the selected observation reflects the test input'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-034-poc.har
+    redacted: true
+    sha256: 3344cae8ba01d52f671470e33367f0f38edfc8050fdcd4f997c852a5de5e80c1
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-034-nosql-javascript-predicate-built-from-order-id-http-1.png
+    sha256: bbb53d8f06e0668634c1ffd801f560446f1278d1bc0f9f2a338d4b84ad94a2a1
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-034-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz
+        as anonymous → 200, 63 bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28448700%3D%3D%3D448700%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28448700%3D%3D%3D455089%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28455089%21%3D%3D448700%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 7
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28455089%21%3D%3D455089%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz
+        as anonymous → 200, 63 bytes
+      decisive: false
+    - step: 9
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28448700%3D%3D%3D448700%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 10
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28448700%3D%3D%3D455089%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28455089%21%3D%3D448700%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    - step: 12
+      line: http_request GET http://127.0.0.1:32768/rest/track-order/nonexistentorderxyz%27%20%26%26%20%28455089%21%3D%3D455089%29%20%26%26%20%27y%27%3D%3D%27y
+        as anonymous → 200, 96 bytes
+      decisive: false
+    shown: []
+  planning:
+  - step: 2
+    path: /rest/track-order/:id
+    hypothesis: The :id path parameter is concatenated unsanitized into a MongoDB
+      $where JS predicate (this.orderId === 'ID'), allowing boolean predicate injection
+      that returns orders regardless of actual orderId when the challenge truncation-only
+      path is active.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-034
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 13
+      status: observed
+      review: 1
+      summary: Boolean && predicate tests (steps 4-12) show the response always reflects
+        the injected id string itself rather than any content/record-count difference,
+        confirming the test harness's && template cannot widen results beyond the
+        baseline and thus cannot demonstrate predicate injection returning other orders.
+    - step: 15
+      status: open
+      review: 1
+      summary: A request to use an OR-based (||) template to demonstrate widening
+        to multiple real orders was refused by the tool, leaving open whether a widening-capable
+        test would show other orders' data being returned.
+  selection_reason: null
+  target_location:
+    source_file: routes/trackOrder.ts
+    source_line: null
+  request_sources:
+  - assessment
+  timing:
+    started: '2026-12-20T19:41:29.482974Z'
+    finished: '2026-12-20T19:42:46.680710Z'
+  readiness: ready
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-002
+  finding_ref:
+    id: T-068
+    match_key: models/product.ts|CWE-79
+    instance: models/product.ts:61
+    title: Model setters skip sanitization when flag is enabled — models/product.ts:61
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: Source confirms models/product.ts:61 skips sanitization on the description
+    setter when restfulXssChallenge is enabled, and server.ts:399 shows POST /api/Products
+    is reachable for authorized users. However, no recorded application form, link,
+    or prior http_request response evidences the actual request body schema for POST
+    /api/Products, so derive_request was refused each time as lacking evidence of
+    the original resource's input shape. Without an evidenced request, I cannot send
+    a write carrying the finding's marker, and therefore cannot perform the required
+    browser_check proving execution. Decision budget is nearly exhausted (2 remaining)
+    with no further read_source/find_source path identified to locate the creation
+    form before it would be consumed. No test observations beyond source review were
+    obtainable within the permitted actions.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - models/product.ts:61 unconditionally skips sanitizeSecure when restfulXssChallenge
+    flag is enabled (source-confirmed, not runtime-tested)
+  - server.ts:399 shows POST /api/Products requires authorization only, no body schema
+    evidence recorded
+  - All derive_request attempts to construct the POST /api/Products body were refused
+    for lacking recorded evidence of the input fields
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-068
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Confirms models/product.ts description setter skips sanitization when
+        restfulXssChallenge flag is enabled, matching the finding.
+    - step: 7
+      status: observed
+      review: 1
+      summary: Confirms server.ts allows POST /api/Products for authorized users,
+        establishing the route exists but not its body schema.
+    - step: 10
+      status: open
+      review: 1
+      summary: derive_request was refused repeatedly because no recorded form/route
+        evidence establishes the POST /api/Products body field names, so no marker
+        payload could be sent and browser_check confirmation could not be attempted.
+  selection_reason: null
+  target_location:
+    source_file: models/product.ts
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-20T19:42:46.691610Z'
+    finished: '2026-12-20T19:44:20.427801Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
