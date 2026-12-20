@@ -445,6 +445,30 @@ def verify_limits(suite: dict) -> list[str]:
     return limits
 
 
+CATEGORIES = re.compile(r"[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*")
+FINDINGS = re.compile(r"T-\d+(,T-\d+)*")
+
+
+def verify_selection(suite: dict) -> list[str]:
+    """The verifier's selection from --verify-findings and --verify-category; nothing without
+    them, so it tests every finding it can. Finding numbers override the category, as the
+    verifier's --only does."""
+    if suite.get("verify_findings"):
+        return ["--only", suite["verify_findings"]]
+    if suite.get("verify_category"):
+        return ["--category", suite["verify_category"]]
+    return []
+
+
+def selection_label(suite: dict) -> str:
+    """The selection as the header and the manifest name it, or '' for every finding."""
+    if suite.get("verify_findings"):
+        return f"findings {suite['verify_findings']}"
+    if suite.get("verify_category"):
+        return f"category {suite['verify_category']}"
+    return ""
+
+
 def isolate_work_dir() -> None:
     """Make .work a Git repository of its own.
 
@@ -945,6 +969,9 @@ def review_evidence(export: Path, assessment: Path) -> dict:
             "annotations": annotations}
 
 
+PARTIAL_PREFIX = "verify-"  # under an assessment's results: a verification of selected findings
+
+
 def publish_verification(outdir: Path, dest: Path, slug: str, full: bool = True) -> list[str]:
     """Replace this slug's verifier files in dest with those of the run; without full, no reports."""
     dest.mkdir(parents=True, exist_ok=True)
@@ -1047,22 +1074,25 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
                  f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
     if verification.is_file():
         manifest = json.loads(verification.read_text())
-        count += len(publish_verification(verification.parent, dest, slug, full)) + 1
-        shutil.copyfile(verification, dest / verification.name)
+        # A verification of selected findings is no replacement for the full one of its assessment.
+        selection = manifest.get("selection")
+        vdest = dest / f"{PARTIAL_PREFIX}{run.name}" if selection else dest
+        count += len(publish_verification(verification.parent, vdest, slug, full)) + 1
+        shutil.copyfile(verification, vdest / verification.name)
         verifier = manifest["verifier"]
         verdicts = summary_value(manifest["summary"], "Verdicts")
         if subject:
             subject += f" · {verdicts.split(' · ')[0]}" if verdicts else ""
         else:
-            subject = (f"{name} {depth} verification ({verifier['branch']} {verifier['commit'][:8]}): "
-                       f"{verdicts or 'complete'}")
+            subject = (f"{name} {depth} verification{' of ' + selection if selection else ''} "
+                       f"({verifier['branch']} {verifier['commit'][:8]}): {verdicts or 'complete'}")
         body += ([""] if body else []) + [
             *manifest["summary"], "",
             f"Verifier: {verifier['version']} ({verifier['commit']}), {verifier['mode']}",
             f"App: {manifest['app']['image']}",
             f"Assessment: {manifest['assessment']}, target @ {manifest['target']['commit'] or 'unknown commit'}",
             f"Cost limit USD {manifest['cost_limit_usd']:g}, profile {manifest['profile']}"]
-    body += ["", f"Results: {shown(dest)}/"]
+    body += ["", f"Results: {shown(vdest if verification.is_file() else dest)}/"]
     files = f":(glob){dest.relative_to(ROOT)}/**/*-{slug}.*"  # with DIAGRAM_DIR
     git("add", "--all", "--", files, cwd=ROOT)
     sha = ""
@@ -1070,7 +1100,7 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
         git("commit", "--quiet", "-m", subject, "-m", "\n".join(body), "--", files, cwd=ROOT)
         sha = git("rev-parse", "--short", "HEAD", cwd=ROOT)
     (run / PUBLISHED_FILE).write_text((sha or "unchanged") + "\n")
-    return sha, count, dest
+    return sha, count, dest if assessment.is_file() or not verification.is_file() else vdest
 
 
 class Suite:
@@ -1642,7 +1672,7 @@ class Verifier:
                 args = ["preflight", *common]
             else:
                 args = ["verify", *common, "--output", str(outdir), "--cost-limit", f"{limit:g}",
-                        *verify_limits(self.suite), "--console-log", "color", "--overwrite",
+                        *verify_limits(self.suite), *verify_selection(self.suite), "--console-log", "color", "--overwrite",
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
             mounts = [(assessment.parent, True), (outdir, False)] + ([(source, True)] if source else [])
@@ -1703,6 +1733,7 @@ class Verifier:
             "admin": cfg.get("admin", {}).get("user"),
             "cost_limit_usd": limit,
             "time_limit_minutes": self.suite.get("verify_minutes", VERIFY_MINUTES),
+            "selection": selection_label(self.suite) or None,
             "profile": self.cfg["profile"],
             "command": ["appsec-verifier", *args],
             "started": started.isoformat(timespec="seconds"),
@@ -1952,6 +1983,8 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
               ([f"verification USD {cost_limit(suite, name):g}"] if app and verify else [])
     if app and verify and suite.get("verify_minutes") is not None:
         budgets.append(f"verification time {suite['verify_minutes']:g} minutes")
+    if app and verify and selection_label(suite):
+        field("Verifies", f"only {selection_label(suite)}")
     if budgets and not dry_run:
         field("Budget", " · ".join(budgets))
     field("Results", f"{shown(WORK / 'runs' / name / depth)}/<time>/")
@@ -2536,6 +2569,13 @@ def main() -> int:
                         help="time limit of each verification instead of the verifier's "
                              f"{VERIFY_MINUTES} minutes; above them its limit of model calls grows in "
                              "proportion, the cost limit stays")
+    parser.add_argument("--verify-category", metavar="LIST",
+                        help="verify only these classes or techniques, comma-separated as the "
+                             "verifier's --category takes them, e.g. xss,sqli; the result is "
+                             "published beside the assessment's full verification")
+    parser.add_argument("--verify-findings", metavar="IDS",
+                        help="verify only these findings, comma-separated, e.g. T-026,T-068; "
+                             "overrides --verify-category")
     parser.add_argument("--compact", action="store_true",
                         help="one line per scan with its phase, cost and time; the analyzer's output "
                              "goes to its run directory and shows only when a scan fails")
@@ -2576,6 +2616,13 @@ def main() -> int:
         parser.error("--verify-minutes needs --verify or --verify-only")
     if opts.verify_minutes is not None and opts.verify_minutes <= 0:
         parser.error("--verify-minutes takes a time above 0")
+    for option, value, pattern, form in (
+            ("--verify-category", opts.verify_category, CATEGORIES, "names such as xss,sqli"),
+            ("--verify-findings", opts.verify_findings, FINDINGS, "numbers such as T-026,T-068")):
+        if value is not None and not verifying:
+            parser.error(f"{option} needs --verify or --verify-only")
+        if value is not None and not pattern.fullmatch(value):
+            parser.error(f"{option} takes comma-separated {form}")
 
     suite = load_suite()
     if opts.budget is not None:
@@ -2584,6 +2631,10 @@ def main() -> int:
         suite["budget_override"] = opts.budget
     if opts.verify_minutes is not None:
         suite["verify_minutes"] = opts.verify_minutes
+    if opts.verify_category:
+        suite["verify_category"] = opts.verify_category
+    if opts.verify_findings:
+        suite["verify_findings"] = opts.verify_findings
     if opts.checkout:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:
