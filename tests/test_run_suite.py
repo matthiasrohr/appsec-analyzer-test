@@ -804,6 +804,23 @@ class Publish(unittest.TestCase):
         committed = self.git("show", "--name-only", "--format=", "HEAD").split()
         self.assertIn(str((dest / f"verification-{self.SLUG}.md").relative_to(self.root)), committed)
 
+    def test_a_verification_by_another_verifier_branch_leaves_the_full_one_in_place(self):
+        """A measuring run of a verifier branch before its merge goes beside the reference, like a selection."""
+        suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
+        tested = f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.yaml"
+        suite.publish_run(self.run_of("20261206-120000", assessment=False, verification=True, tested=tested),
+                          "juice-shop", "standard")
+        run = self.run_of("20261206-140000", assessment=False, verification=True, tested=tested)
+        (run / "verification" / "verification.md").write_text("trial\n")
+        manifest = suite.manifests(run, self.SLUG)[1]
+        data = json.loads(manifest.read_text())
+        manifest.write_text(json.dumps({**data, "verifier": {**data["verifier"], "branch": "claude/x"}}))
+        _, _, dest = suite.publish_run(run, "juice-shop", "standard")
+        self.assertEqual(dest, self.root / self.DEV_DIR / "verify-20261206-140000")
+        self.assertEqual((dest / f"verification-{self.SLUG}.md").read_text(), "trial\n")
+        self.assertEqual((dest.parent / f"verification-{self.SLUG}.md").read_text(), "report\n")
+        self.assertRegex(self.git("log", "-1", "--format=%s"), r"^juice-shop standard verification \(claude/x ")
+
     def test_a_verification_after_resume_publishes_the_assessment_of_the_run_before_it(self):
         self.run_of("20261206-100000", branch="feature/x")
         tested = f".work/runs/juice-shop/standard/20261206-100000/assessment/appsec-assessment-{self.SLUG}.yaml"
@@ -1713,6 +1730,23 @@ class CompatWorkflow(unittest.TestCase):
         self.assertIn("all", names)
         for option in names:
             self.assertTrue(option == "all" or suite.CATEGORIES.fullmatch(option), option)
+
+    def test_the_verifier_branch_is_free_text_checked_before_anything_uses_it(self):
+        text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+        block = text.split("      verifier:\n", 1)[1].split("      verify_minutes:", 1)[0]
+        self.assertIn("type: string", block)
+        self.assertIn("default: main", block)
+        check = text.index("Check the verifier branch name")
+        self.assertLess(check, text.index("ref: ${{ inputs.verifier }}"))
+        self.assertLess(check, text.index("VERIFIER: ${{ inputs.verifier }}", check + 1))
+        self.assertIn('VERIFIER="$VERIFIER"', text)
+        step = text.split("- name: Check the verifier branch name", 1)[1].split("run: |\n", 1)[1]
+        script = textwrap.dedent(step.split("\n\n", 1)[0])
+        for name in (*BranchName.GOOD, *BranchName.BAD):
+            with self.subTest(name=name):
+                done = subprocess.run(["bash", "-e", "-c", script], env={"VERIFIER": name},
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.assertEqual(done.returncode == 0, name in BranchName.GOOD)
 
     def test_the_workflow_check_takes_the_same_names_as_run_suite(self):
         for workflow in self.BRANCH_WORKFLOWS:

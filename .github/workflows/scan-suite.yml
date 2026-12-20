@@ -8,8 +8,9 @@
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser -f verify_minutes=100
 #   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_category=xss
 #   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-026,T-068
+#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-068 -f verifier=claude/x
 name: Scan suite
-run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
@@ -93,6 +94,10 @@ on:
         description: "Analyzer branch on GitHub: dev, main or a feature branch"
         type: string
         default: dev
+      verifier:
+        description: "Verifier branch on GitHub: main or a feature branch; a verification by another branch goes beside the full one"
+        type: string
+        default: main
       verify_minutes:
         description: "Time limit of the verification in minutes, for full-test and verify targets; 30 is the verifier's default"
         type: string
@@ -153,6 +158,15 @@ jobs:
             exit 1
           fi
 
+      - name: Check the verifier branch name
+        env:
+          VERIFIER: ${{ inputs.verifier }}
+        run: |
+          if [[ ! "$VERIFIER" =~ ^[A-Za-z0-9._/-]+$ || "$VERIFIER" == -* || "$VERIFIER" == *..* ]]; then
+            echo "::error::not a branch name this workflow takes: letters, digits, '.', '_', '/', '-'; no leading '-', no '..'"
+            exit 1
+          fi
+
       # At most 300 minutes: the job ends after 360, and the assessment runs before the verification.
       - name: Check the verification time limit
         env:
@@ -193,7 +207,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: appsec-foundry/appsec-verifier
-          ref: main
+          ref: ${{ inputs.verifier }}
           path: .work/verifier-checkout
           fetch-depth: 0
           persist-credentials: false
@@ -255,6 +269,7 @@ jobs:
           TARGET: ${{ inputs.target }}
           DEPTH: ${{ inputs.depth }}
           ANALYZER: ${{ inputs.analyzer }}
+          VERIFIER: ${{ inputs.verifier }}
           DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_MINUTES: ${{ inputs.verify_minutes }}
           VERIFY_CATEGORY: ${{ inputs.verify_category }}
@@ -282,7 +297,7 @@ jobs:
               args+=" --verify-category $VERIFY_CATEGORY"
             fi
           fi
-          make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
+          make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" VERIFIER="$VERIFIER" ARGS="$args"
 
       # Everything the runs left under .work/runs, also of a failed run: evidence/ with the HAR
       # files and screenshots the reports link to, which results/ does not take.
