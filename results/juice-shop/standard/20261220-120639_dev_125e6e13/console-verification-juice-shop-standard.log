@@ -1,0 +1,526 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.0a1 (bfa5db36, 2026-12-20) · verify[0m
+  [90mAssessment  :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/assessment/appsec-assessment-juice-shop-standard.yaml[0m
+                [90m· juice-shop · 2026-12-20T12:44:25Z[0m
+  [90mSelection   :[0m [1m59 findings[0m[90m (another 51 selected are outside supported runtime verification)[0m
+  [90mCategories  :[0m [1mSQL injection 2[0m[90m · [0m[1mNoSQL injection 4[0m[90m · [0m[1mCross-Site Scripting (XSS) 8[0m[90m · [0m[1mCode injection 3[0m[90m · [0m[1mAccess control 32[0m
+                [1mPath traversal 4[0m[90m · [0m[1mServer-Side Request Forgery (SSRF) 1[0m[90m · [0m[1mTemplate injection 2[0m[90m · [0m[1mSession cookies 3[0m
+  [90mTarget      :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode        :[0m [33mintrusive · state-changing[0m
+  [90mProfile     :[0m [35mclaude · Claude CLI 2.1.311[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel       :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits      :[0m [1m≤ $30.00 · ≤ 1667 model calls · ≤ 2000 requests · ≤ 100 min · 5 requests/s[0m
+  [90mParallel    :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts    :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the assessment) · a token[0m
+                [90mthe login returns is sent as Authorization header and as cookie[0m
+  [90mBrowser     :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mCallback    :[0m [1m127.0.0.1:49411[0m[90m (the target must reach this machine's loopback, not via docker -p)[0m
+  [90mMarker file :[0m [1m/juice-shop/verifier-marker.txt[0m[90m (must exist on the target)[0m
+  [90mReport      :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/verification.html[0m
+  [90mAccess      :[0m [1mrestrictions assumed where the scope declares none[0m
+  [90mResults     :[0m [31mverified: a weakness to fix[0m[90m · [0m[91mundecided · supporting evidence: review the comparison[0m[90m · [0m[33mundecided: check again[0m
+                [90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m18 ready[0m[90m · [0m[90m23 conditional[0m[90m · [0m[33m15 uncertain[0m[90m · [0m[33m3 blocked[0m[90m · [0m[90m51 unsupported[0m
+  [90mTime share :[0m [1m107.1s per scheduled finding on average[0m
+
+[1mTest plan[0m     56 of 59 findings will be tested (68 runs with their variants)
+
+  [1mSQL injection[0m[90m · 2 findings[0m
+  T-007  [90mcritical[0m  SQL injection in product search query — routes/search.ts:23[90m · GET /rest/products/search · 2 variants · conditional[0m
+  T-006  [90mcritical[0m  SQL injection in login authentication query — routes/login.ts:34[90m · POST /rest/user/login · 2 variants · conditional[0m
+
+  [1mNoSQL injection[0m[90m · 4 findings[0m
+  T-033  [90mhigh    [0m  NoSQL $where injection in product review lookup and order tracking[90m · conditional[0m
+                   [90mvariant-001  GET /rest/products/:id/reviews  id (path)[0m
+                   [90mvariant-002  GET /rest/track-order/:id  id (path)[0m
+  T-034  [90mhigh    [0m  NoSQL JavaScript predicate built from order id — routes/trackOrder.ts:18[90m · GET /rest/track-order/:id, GET[0m
+                   [90m/rest/products/:id/reviews[0m
+  T-062  [90mhigh    [0m  Review update lacks ownership check — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews · conditional[0m
+  T-081  [90mmedium  [0m  NoSQL operator injection — routes/likeProductReviews.ts:25[90m · no request in the assessment · uncertain[0m
+
+  [1mCross-Site Scripting (XSS)[0m[90m · 8 findings[0m
+  T-005  [90mmedium  [0m  DOM XSS from feedback comments rendered as trusted HTML[90m · GET /#/search · conditional[0m
+  T-026  [90mhigh    [0m  User email rendered as trusted HTML in admin — administration.component.ts:74[90m · no request in the assessment · uncertain[0m
+  T-027  [90mhigh    [0m  DOM XSS — search-result.component.ts:146[90m · no request in the assessment · uncertain[0m
+  T-068  [90mmedium  [0m  Model setters skip sanitization when flag is enabled — models/product.ts:61[90m · no request in the assessment · uncertain[0m
+  T-069  [90mmedium  [0m  DOM XSS sink writing server data into new window — data-export.component.ts:72[90m · no request in the assessment ·[0m
+                   [90muncertain[0m
+  T-070  [90mmedium  [0m  Last login IP from JWT rendered as trusted HTML — last-login-ip.component.ts:40[90m · no request in the assessment ·[0m
+                   [90muncertain[0m
+  T-071  [90mmedium  [0m  Product description rendered as trusted HTML — search-result.component.ts:113[90m · no request in the assessment · uncertain[0m
+  T-072  [90mmedium  [0m  Tracked order id rendered as trusted HTML — track-result.component.ts:49[90m · no request in the assessment · uncertain[0m
+
+  [1mCode injection[0m[90m · 3 findings[0m
+  T-008  [90mcritical[0m  Server-side eval of user profile username — routes/userProfile.ts:65[90m · POST /profile · conditional[0m
+  T-050  [90mhigh    [0m  Stored username evaluated with eval in profile page — routes/userProfile.ts:65[90m · GET /profile[0m
+  T-049  [90mhigh    [0m  B2B order body evaluated by notevil in vm — routes/b2bOrder.ts:23[90m · POST /b2b/v2/orders[0m
+
+  [1mAccess control[0m[90m · 32 findings[0m
+  T-013  [90mcritical[0m  Broken authorization[90m · no request in the assessment · uncertain[0m
+  T-003  [90mhigh    [0m  Missing basket ownership checks across basket, basket item, checkout[90m · conditional[0m
+                   [90mvariant-001  GET /rest/basket/:id  id (path)[0m
+                   [90mvariant-006  GET /rest/basket/:id  id (path)[0m
+                   [90mvariant-002  POST /api/BasketItems  BasketId (json)[0m
+                   [90mvariant-003  PUT /rest/basket/{id}/coupon/{coupon}  id (path)[0m
+                   [90mvariant-004  POST /rest/basket/:id/checkout  id (path)[0m
+                   [90mvariant-005  PUT /api/BasketItems/:id  id (path), BasketId (json)[0m
+                   [90mvariant-007  POST /rest/basket/:id/checkout  id (path)[0m
+                   [90mvariant-008  PUT /rest/basket/:id/coupon/:coupon  id (path), coupon (path)[0m
+  T-004  [90mhigh    [0m  Systemic IDOR Missing Ownership Checks[90m · PUT /api/BasketItems/:id, DELETE /api/Cards/:id, POST /api/BasketItems[0m
+                   [90m(prepares), POST /api/Cards (prepares) · conditional[0m
+  T-041  [90mhigh    [0m  Key, log and quarantine directories served to any — routes/keyServer.ts:14[90m · ALL /ftp/quarantine/:file, ALL[0m
+                   [90m/encryptionkeys/:file[0m
+  T-043  [90mhigh    [0m  Unauthenticated recycle lookup with parsed JSON id — routes/recycles.ts:14[90m · GET /api/Recycles/:id, POST /api/Recycles[0m
+                   [90m(prepares) · conditional[0m
+  T-046  [90mhigh    [0m  Encryption key files served without authentication — routes/keyServer.ts:14[90m · ALL /encryptionkeys/:file[0m
+  T-047  [90mhigh    [0m  Log files served without authentication — routes/logfileServer.ts:14[90m · ALL /support/logs/:file[0m
+  T-054  [90mhigh    [0m  Any authenticated user can read all user records — server.ts:395[90m · GET /api/Users/:id, POST /api/Users (prepares) ·[0m
+                   [90mconditional[0m
+  T-056  [90mhigh    [0m  Any authenticated user can list all user accounts — server.ts:393[90m · GET /api/Users · conditional[0m
+  T-058  [90mhigh    [0m  Missing authorization on generated product and basket item — server.ts:538[90m · POST /api/Products (prepares), POST[0m
+                   [90m/api/BasketItems (prepares) · conditional[0m
+                   [90mvariant-002  GET /api/BasketItems/:id  id (path)[0m
+                   [90mvariant-001  PUT /api/Products/:id  price (json)[0m
+  T-051  [90mhigh    [0m  Any authenticated user can delete any feedback — server.ts:538[90m · DELETE /api/Feedbacks/:id · conditional[0m
+  T-052  [90mhigh    [0m  Passkey registration overwrites another user's — routes/passkey.ts:142[90m · POST /rest/passkey/register-verify[0m
+  T-053  [90mhigh    [0m  Any user can edit any product review — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews · conditional[0m
+  T-057  [90mhigh    [0m  Product creation lacks role check — server.ts:399[90m · POST /api/Products[0m
+  T-059  [90mhigh    [0m  Product and hint update routes lack authentication — server.ts:538[90m · PUT /api/Products/:id, POST /api/Products[0m
+                   [90m(prepares), POST /api/Hints (prepares) · conditional[0m
+  T-060  [90mhigh    [0m  Sensitive Routes Registered Without Authentication Middleware[90m · POST /rest/web3/submitKey, POST /profile[0m
+  T-031  [90mhigh    [0m  IDOR — resource lookup by URL parameter without ownership filter[90m · no request in the assessment · uncertain[0m
+  T-040  [90mhigh    [0m  Encryption keys and logs served without authentication — routes/keyServer.ts:14[90m · no request in the assessment ·[0m
+                   [90muncertain[0m
+  T-092  [90mmedium  [0m  Any authenticated user can list all accounts — routes/authenticatedUsers.ts:12[90m · GET /rest/user/authentication-details ·[0m
+                   [90m2 variants · conditional[0m
+  T-096  [90mmedium  [0m  Application configuration exposed — routes/appConfiguration.ts:15[90m · GET /rest/admin/application-configuration[0m
+  T-097  [90mmedium  [0m  Memories listing exposes user records unauthenticated — routes/memory.ts:24[90m · GET /rest/memories[0m
+  T-109  [90mmedium  [0m  Order tracking returns any order by ID — routes/trackOrder.ts:18[90m · GET /rest/track-order/:id[0m
+  T-114  [90mmedium  [0m  Any authenticated user can list all complaints — server.ts:411[90m · GET /api/Complaints · conditional[0m
+  T-115  [90mmedium  [0m  Admin application configuration served without authentication — server.ts:644[90m · GET[0m
+                   [90m/rest/admin/application-configuration · conditional[0m
+  T-116  [90mmedium  [0m  Prometheus metrics exposed without authentication — server.ts:714[90m · GET /metrics · conditional[0m
+  T-100  [90mmedium  [0m  Data export matches orders by a masked email — routes/dataExport.ts:33[90m · POST /rest/user/data-export · conditional[0m
+  T-107  [90mmedium  [0m  Address update lacks ownership check on record id — server.ts:480[90m · PUT /api/Addresss/:id, POST /api/Addresss (prepares)[0m
+                   [90m· conditional[0m
+  T-110  [90mmedium  [0m  Complaint creation trusts body UserId — server.ts:412[90m · POST /api/Complaints[0m
+  T-111  [90mmedium  [0m  Recycle creation trusts body UserId — server.ts:416[90m · POST /api/Recycles[0m
+  T-112  [90mmedium  [0m  Privacy requests accept a caller-supplied UserId — server.ts:474[90m · POST /api/PrivacyRequests[0m
+  T-088  [90mmedium  [0m  Unauthenticated WebSocket Channel[90m · no request in the assessment · uncertain[0m
+  T-091  [90mmedium  [0m  Full user record embedded in signed JWT payload — routes/login.ts:24[90m · no request in the assessment · uncertain[0m
+
+  [1mPath traversal[0m[90m · 4 findings[0m
+  T-028  [90mhigh    [0m  Data erasure render accepts attacker-controlled layout path[90m · POST /dataerasure[0m
+  T-029  [90mhigh    [0m  Zip upload entries written outside target directory — routes/fileUpload.ts:34[90m · POST /file-upload · conditional[0m
+  T-095  [90mmedium  [0m  FTP file allow-list bypass — routes/fileServer.ts:32[90m · ALL /ftp/:file[0m
+  T-094  [90mmedium  [0m  Layout path from request body used to render files — routes/dataErasure.ts:107[90m · POST /dataerasure[0m
+
+  [1mServer-Side Request Forgery (SSRF)[0m[90m · 1 finding[0m
+  T-048  [90mhigh    [0m  Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24[90m · POST /profile/image/url · conditional[0m
+
+  [1mTemplate injection[0m[90m · 2 findings[0m
+  T-035  [90mhigh    [0m  Input compiled as template source — routes/userProfile.ts:90[90m · no request in the assessment · uncertain[0m
+  T-063  [90mhigh    [0m  Stored username compiled into pug template — routes/userProfile.ts:90[90m · no request in the assessment · uncertain[0m
+
+[1mNot testable[0m  3 findings need what this run does not have (--test-all tries anyway)
+  [33msession check[0m  T-038, T-039, T-102 [90m→ identify the session cookie in session_checks in the scope file[0m
+  [90mhow to provide each, with lines to copy: appsec-verifier preflight, or docs/cli.md (Scope file)[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2:
+                 readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0062
+
+[90;1mTIME      FINDING      EVENT    PROGRESS  ELAPSED     ETA   BUDGET  DETAIL[0m
+[90m13:50:34[0m  3/56 T-033   [90m·      [0m  [90m      3%    2m06s    ~38m    1h37m[0m  [95m$0.43[0m of $30.00 · 1 running · 2 of 68 done: T-033 step 5/12
+  2/56 findings · 2/68 variants attempted
+[90m13:52:34[0m  3/56 T-033   [90m·      [0m  [90m      5%    4m06s  ~1h17m    1h35m[0m  [95m$0.91[0m of $30.00 · 1 running · 3 of 68 done: T-033 step 3/12
+  3/56 findings · 3/68 variants attempted · projected coverage ~56/56 findings
+[33mEstimated time to finish (1h34m) exceeds the remaining time budget (1h34m). Some findings may go untested.[0m
+[90m13:54:28[0m  [1m3/56 T-033 [0m  [33mdone   [0m  [90m      5%    6m00s  ~1h34m    1h34m[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 4m42s ·
+                                                                    run [95m$1.24[0m of $30.00 at API prices · 2/2 variants tested · Insufficient
+                                                                    evidence · [33mTechnical QA needs attention[0m
+  3/56 findings · 4/68 variants attempted · projected coverage ~55/56 findings · [33mshort by 25s[0m
+[90m13:56:07[0m  [1m4/56 T-034 [0m  [33mdone   [0m  [90m      7%    7m38s  ~1h34m    1h32m[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m38s ·
+                                                                    run [95m$1.55[0m of $30.00 at API prices · Insufficient evidence
+  4/56 findings · 5/68 variants attempted · projected coverage ~54/56 findings · [33mshort by 2m37s[0m
+[90m13:57:43[0m  [1m5/56 T-062 [0m  [31mdone   [0m  [90m      8%    9m14s  ~1h34m    1h30m[0m  [91mhigh[0m · [31;1m! verified[0m · confidence medium · 1m36s ·
+                                                                    run [95m$1.92[0m of $30.00 at API prices · engine error only for the syntax
+                                                                    break
+  5/56 findings · 6/68 variants attempted · projected coverage ~54/56 findings · [33mshort by 3m40s[0m
+[90m13:59:43[0m  6/56 T-081   [90m·      [0m  [90m      8%   11m14s  ~1h32m    1h28m[0m  [95m$2.29[0m of $30.00 · 1 running · 6 of 68 done: T-081 step 11/12
+  5/56 findings · 6/68 variants attempted · projected coverage ~53/56 findings · [33mshort by 4m08s[0m
+[90m14:00:03[0m  [1m6/56 T-081 [0m  [33mdone   [0m  [90m     10%   11m35s  ~1h40m    1h28m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m21s ·
+                                                                    run [95m$2.37[0m of $30.00 at API prices · Inconclusive controls · [33mTechnical[0m
+                                                                    [33mQA needs attention[0m
+  6/56 findings · 7/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 11m39s[0m
+[90m14:01:32[0m  [1m7/56 T-005 [0m  [31mdone   [0m  [90m     12%   13m03s  ~1h37m    1h26m[0m  [33mmedium[0m · [31;1m! verified[0m · confidence high · 1m29s ·
+                                                                    run [95m$2.57[0m of $30.00 at API prices · script executed in the browser · [33m3[0m
+                                                                    [33mopen evidence issues[0m
+  7/56 findings · 8/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m15s[0m
+[90m14:02:36[0m  [1m8/56 T-026 [0m  [33mdone   [0m  [90m     14%   14m07s  ~1h31m    1h25m[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m04s ·
+                                                                    run [95m$2.78[0m of $30.00 at API prices · No conclusive proof
+  8/56 findings · 9/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 6m01s[0m
+[90m14:04:23[0m  [1m9/56 T-027 [0m  [31mdone   [0m  [90m     16%   15m55s  ~1h31m    1h24m[0m  [91mhigh[0m · [31;1m! verified[0m · confidence high · 1m48s ·
+                                                                    run [95m$2.95[0m of $30.00 at API prices · script executed in the browser
+  9/56 findings · 10/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 7m37s[0m
+[90m14:06:23[0m  10/56 T-068  [90m·      [0m  [90m     16%   17m55s  ~1h30m    1h22m[0m  [95m$3.19[0m of $30.00 · 1 running · 10 of 68 done: T-068 step 12/12
+  9/56 findings · 10/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m02s[0m
+[90m14:06:42[0m  [1m10/56 T-068[0m  [33mdone   [0m  [90m     17%   18m13s  ~1h33m    1h21m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m19s ·
+                                                                    run [95m$3.24[0m of $30.00 at API prices · No conclusive proof
+  10/56 findings · 11/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 12m07s[0m
+[90m14:08:09[0m  [1m11/56 T-069[0m  [33mdone   [0m  [90m     19%   19m41s  ~1h31m    1h20m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m27s ·
+                                                                    run [95m$3.56[0m of $30.00 at API prices · No conclusive proof
+  11/56 findings · 12/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 11m03s[0m
+[90m14:10:02[0m  [1m12/56 T-070[0m  [33mdone   [0m  [90m     21%   21m33s  ~1h30m    1h18m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m53s ·
+                                                                    run [95m$3.79[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  12/56 findings · 13/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 12m20s[0m
+[90m14:11:44[0m  [1m13/56 T-071[0m  [33mdone   [0m  [90m     23%   23m16s  ~1h29m    1h16m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m42s ·
+                                                                    run [95m$4.08[0m of $30.00 at API prices · No conclusive proof
+  13/56 findings · 14/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m36s[0m
+[90m14:13:45[0m  14/56 T-072  [90m·      [0m  [90m     23%   25m16s  ~1h27m    1h14m[0m  [95m$4.30[0m of $30.00 · 1 running · 14 of 68 done: T-072 step 8/12
+  13/56 findings · 14/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m57s[0m
+[90m14:14:10[0m  [1m14/56 T-072[0m  [33mdone   [0m  [90m     25%   25m41s  ~1h30m    1h14m[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m26s ·
+                                                                    run [95m$4.37[0m of $30.00 at API prices · No conclusive proof
+  14/56 findings · 15/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 16m06s[0m
+[90m14:14:53[0m  15/56 T-008  [33m⚠      [0m  [90m     25%   26m24s  ~1h29m    1h13m[0m  [33mstep 13[0m[33m · [0m[33mStopped after repeated failed actions[0m[33m · [0m[33mrun [0m[95m$4.60[0m
+[90m14:14:53[0m  [1m15/56 T-008[0m  [33mdone   [0m  [90m     26%   26m24s  ~1h25m    1h13m[0m  [31mcritical[0m · [33;1m? undecided[0m · confidence unavailable · 43s ·
+                                                                    run [95m$4.60[0m of $30.00 at API prices · Agent stuck
+  15/56 findings · 16/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 11m54s[0m
+[90m14:16:09[0m  [1m16/56 T-050[0m  [33mdone   [0m  [90m     28%   27m40s  ~1h22m    1h12m[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m16s ·
+                                                                    run [95m$4.96[0m of $30.00 at API prices · No conclusive proof
+  16/56 findings · 17/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m23s[0m
+[90m14:17:07[0m  [1m17/56 T-049[0m  [33mdone   [0m  [90m     30%   28m38s  ~1h19m    1h11m[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 58s ·
+                                                                    run [95m$5.17[0m of $30.00 at API prices · Inconclusive controls
+  17/56 findings · 18/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 7m54s[0m
+[90m14:19:07[0m  18/56 T-013  [90m·      [0m  [90m     30%   30m38s  ~1h17m    1h09m[0m  [95m$5.47[0m of $30.00 · 1 running · 18 of 68 done: T-013 step 12/12
+  17/56 findings · 18/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m20s[0m
+[90m14:19:26[0m  [1m18/56 T-013[0m  [33mdone   [0m  [90m     32%   30m57s  ~1h19m    1h09m[0m  [31mcritical[0m · [33;1m? undecided[0m · confidence low · 2m19s ·
+                                                                    run [95m$5.58[0m of $30.00 at API prices · Insufficient evidence · [33mTechnical[0m
+                                                                    [33mQA needs attention[0m
+  18/56 findings · 19/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m31s[0m
+[90m14:21:26[0m  19/56 T-003  [90m·      [0m  [90m     32%   32m57s  ~1h17m    1h07m[0m  [95m$6.03[0m of $30.00 · 1 running · 19 of 68 done: T-003 step 12/12
+  18/56 findings · 19/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m54s[0m
+[90m14:23:26[0m  19/56 T-003  [90m·      [0m  [90m     33%   34m57s  ~1h17m    1h05m[0m  [95m$6.48[0m of $30.00 · 1 running · 21 of 68 done: T-003 step 1/12
+  19/56 findings · 21/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m57s[0m
+[90m14:24:03[0m  19/56 T-003  [33m⚠      [0m  [90m     33%   35m35s  ~1h17m    1h04m[0m  [33mstep 5[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m14:26:04[0m  19/56 T-003  [90m·      [0m  [90m     33%   37m36s  ~1h12m    1h02m[0m  [95m$6.85[0m of $30.00 · 1 running · 23 of 68 done: T-003 step 2/12
+  19/56 findings · 23/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m25s[0m
+[90m14:28:04[0m  19/56 T-003  [90m·      [0m  [90m     33%   39m36s  ~1h11m    1h00m[0m  [95m$7.07[0m of $30.00 · 1 running · 23 of 68 done: T-003 step 9/12
+  19/56 findings · 23/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m59s[0m
+[90m14:30:04[0m  19/56 T-003  [90m·      [0m  [90m     33%   41m36s  ~1h08m   58m24s[0m  [95m$7.32[0m of $30.00 · 1 running · 25 of 68 done: T-003 step 5/12
+  19/56 findings · 25/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m03s[0m
+[90m14:31:49[0m  19/56 T-003  [33m⚠      [0m  [90m     33%   43m20s  ~1h07m   56m40s[0m  [33mstep 10[0m[33m · [0m[33mOwner adds item to own basket, carrying marker in body.[0m[33m ·[0m
+                                                                    [33mPOST /api/BasketItems[0m
+                                                                    [33m{"ProductId":1,"BasketId":2,"quantity":1,"marker":"vrf8d5bb… as[0m
+                                                                    [33maccount-1[0m[33m · [0m[33mStopped after repeated failed actions[0m[33m · [0m[33mrun [0m[95m$7.57[0m
+[90m14:33:49[0m  19/56 T-003  [90m·      [0m  [90m     33%   45m21s  ~1h08m   54m39s[0m  [95m$7.85[0m of $30.00 · 1 running · 26 of 68 done: T-003 step 11/12
+  19/56 findings · 26/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m32s[0m
+[90m14:34:13[0m  [1m19/56 T-003[0m  [91mdone   [0m  [90m     33%   45m44s  ~1h09m   54m16s[0m  [91mhigh[0m · [91;1m? undecided · supporting evidence[0m · confidence low · 14m47s ·
+                                                                    run [95m$7.93[0m of $30.00 at API prices · 8/8 variants tested · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  19/56 findings · 27/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 15m02s[0m
+[90m14:35:47[0m  [1m20/56 T-004[0m  [33mdone   [0m  [90m     35%   47m18s  ~1h07m   52m42s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m34s ·
+                                                                    run [95m$8.30[0m of $30.00 at API prices · No conclusive proof
+  20/56 findings · 28/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 14m45s[0m
+[90m14:36:54[0m  [1m21/56 T-041[0m  [33mdone   [0m  [90m     37%   48m25s  ~1h04m   51m35s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m07s ·
+                                                                    run [95m$8.53[0m of $30.00 at API prices · Missing access rule · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  21/56 findings · 29/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m24s[0m
+[90m14:38:54[0m  22/56 T-043  [90m·      [0m  [90m     37%   50m26s  ~1h03m   49m34s[0m  [95m$8.76[0m of $30.00 · 1 running · 29 of 68 done: T-043 step 10/12
+  21/56 findings · 29/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m45s[0m
+[90m14:39:52[0m  [1m22/56 T-043[0m  [33mdone   [0m  [90m     39%   51m24s  ~1h04m   48m36s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 2m59s ·
+                                                                    run [95m$8.98[0m of $30.00 at API prices · Insufficient evidence · [33mTechnical[0m
+                                                                    [33mQA needs attention[0m
+  22/56 findings · 30/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 16m22s[0m
+[90m14:41:48[0m  [1m23/56 T-046[0m  [33mdone   [0m  [90m     41%   53m20s  ~1h03m   46m40s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m56s ·
+                                                                    run [95m$9.34[0m of $30.00 at API prices · Missing access rule · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  23/56 findings · 31/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 16m52s[0m
+[90m14:43:09[0m  [1m24/56 T-047[0m  [31mdone   [0m  [90m     42%   54m41s  ~1h01m   45m19s[0m  [91mhigh[0m · [31;1m! verified[0m · confidence medium · 1m21s ·
+                                                                    run [95m$9.60[0m of $30.00 at API prices · same answer without credentials,
+                                                                    unlike a random path
+  24/56 findings · 32/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 16m05s[0m
+[90m14:45:03[0m  [1m25/56 T-054[0m  [33mdone   [0m  [90m     44%   56m34s    ~59m   43m26s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m53s ·
+                                                                    run [95m$9.97[0m of $30.00 at API prices · Insufficient evidence · [33mTechnical[0m
+                                                                    [33mQA stopped[0m
+  25/56 findings · 33/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 16m28s[0m
+[90m14:45:50[0m  [1m26/56 T-056[0m  [31mdone   [0m  [90m     46%   57m22s    ~57m   42m38s[0m  [91mhigh[0m · [31;1m! verified[0m · confidence medium · 48s ·
+                                                                    run [95m$10.19[0m of $30.00 at API prices · normal account got the privileged
+                                                                    answer
+  26/56 findings · 34/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 14m38s[0m
+[90m14:47:51[0m  27/56 T-058  [90m·      [0m  [90m     46%   59m23s    ~55m   40m37s[0m  [95m$10.52[0m of $30.00 · 1 running · 34 of 68 done: T-058 step 12/12
+  26/56 findings · 34/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 14m58s[0m
+[90m14:49:51[0m  27/56 T-058  [90m·      [0m  [90m     48%    1h01m    ~54m   38m37s[0m  [95m$10.90[0m of $30.00 · 1 running · 35 of 68 done: T-058 step 10/12
+  27/56 findings · 35/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 15m52s[0m
+[90m14:50:58[0m  [1m27/56 T-058[0m  [31mdone   [0m  [90m     48%    1h02m    ~55m   37m30s[0m  [91mhigh[0m · [31;1m! verified[0m · confidence medium · 5m08s ·
+                                                                    run [95m$11.26[0m of $30.00 at API prices · 2/2 variants tested · another
+                                                                    account changed the owner's record
+  27/56 findings · 36/68 variants attempted · projected coverage ~46/56 findings · [33mshort by 17m58s[0m
+[90m14:52:05[0m  28/56 T-051  [33m⚠      [0m  [90m     48%    1h03m    ~54m   36m23s[0m  [33mstep 7[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m14:52:05[0m  [1m28/56 T-051[0m  [33mdone   [0m  [90m     50%    1h03m    ~53m   36m23s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 1m07s ·
+                                                                    run [95m$11.39[0m of $30.00 at API prices · Agent stuck
+  28/56 findings · 37/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 16m50s[0m
+[90m14:53:13[0m  [1m29/56 T-052[0m  [33mdone   [0m  [90m     51%    1h04m    ~51m   35m15s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m08s ·
+                                                                    run [95m$11.57[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  29/56 findings · 38/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 15m47s[0m
+[90m14:53:57[0m  30/56 T-053  [33m⚠      [0m  [90m     51%    1h05m    ~50m   34m31s[0m  [33mstep 7[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m14:53:58[0m  [1m30/56 T-053[0m  [33mdone   [0m  [90m     53%    1h05m    ~48m   34m31s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 44s ·
+                                                                    run [95m$11.68[0m of $30.00 at API prices · Agent stuck
+  30/56 findings · 39/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 14m06s[0m
+[90m14:54:47[0m  31/56 T-057  [33m⚠      [0m  [90m     53%    1h06m    ~47m   33m42s[0m  [33mstep 6[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m14:54:47[0m  [1m31/56 T-057[0m  [33mdone   [0m  [90m     55%    1h06m    ~46m   33m42s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 49s ·
+                                                                    run [95m$11.77[0m of $30.00 at API prices · Agent stuck
+  31/56 findings · 40/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m39s[0m
+[90m14:56:47[0m  32/56 T-059  [90m·      [0m  [90m     55%    1h08m    ~44m   31m41s[0m  [95m$12.11[0m of $30.00 · 1 running · 40 of 68 done: T-059 step 11/12
+  31/56 findings · 40/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m00s[0m
+[90m14:56:53[0m  [1m32/56 T-059[0m  [33mdone   [0m  [90m     57%    1h08m    ~44m   31m36s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 2m06s ·
+                                                                    run [95m$12.16[0m of $30.00 at API prices · Missing access rule · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  32/56 findings · 41/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m23s[0m
+[90m14:58:21[0m  [1m33/56 T-060[0m  [33mdone   [0m  [90m     58%    1h09m    ~43m   30m07s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m29s ·
+                                                                    run [95m$12.44[0m of $30.00 at API prices · Insufficient evidence
+  33/56 findings · 42/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 13m05s[0m
+[90m15:00:22[0m  34/56 T-031  [90m·      [0m  [90m     58%    1h11m    ~41m   28m07s[0m  [95m$12.72[0m of $30.00 · 1 running · 42 of 68 done: T-031 step 11/12
+  33/56 findings · 42/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m25s[0m
+[90m15:01:22[0m  [1m34/56 T-031[0m  [33mdone   [0m  [90m     60%    1h12m    ~42m   27m06s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 3m01s ·
+                                                                    run [95m$12.92[0m of $30.00 at API prices · No conclusive proof
+  34/56 findings · 43/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 15m13s[0m
+[90m15:03:16[0m  [1m35/56 T-040[0m  [33mdone   [0m  [90m     62%    1h14m    ~40m   25m13s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m53s ·
+                                                                    run [95m$13.23[0m of $30.00 at API prices · Missing access rule · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  35/56 findings · 44/68 variants attempted · projected coverage ~47/56 findings · [33mshort by 15m31s[0m
+[90m15:05:16[0m  37/56 T-096  [90m·      [0m  [90m     64%    1h16m    ~38m   23m13s[0m  [95m$13.63[0m of $30.00 · 1 running · 45 of 68 done: T-096 step 4/12
+  36/56 findings · 45/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 15m04s[0m
+[90m15:05:23[0m  [1m37/56 T-096[0m  [31mdone   [0m  [90m     66%    1h16m    ~36m   23m06s[0m  [33mmedium[0m · [31;1m! verified[0m · confidence medium · 43s ·
+                                                                    run [95m$13.69[0m of $30.00 at API prices · same answer without credentials,
+                                                                    unlike a random path
+  37/56 findings · 46/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m38s[0m
+[90m15:05:23[0m  37/56 T-096  [95mrating [0m  [90m     66%    1h16m    ~36m   23m06s[0m  [1mseverity Medium → High[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                    [90mchecked proof[0m
+[90m15:06:55[0m  [1m38/56 T-097[0m  [31mdone   [0m  [90m     67%    1h18m    ~35m   21m34s[0m  [33mmedium[0m · [31;1m! verified[0m · confidence medium · 1m32s ·
+                                                                    run [95m$13.96[0m of $30.00 at API prices · same answer without credentials,
+                                                                    unlike a random path · [33m2 open evidence issues[0m
+  38/56 findings · 47/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 13m27s[0m
+[90m15:08:02[0m  [1m39/56 T-109[0m  [33mdone   [0m  [90m     69%    1h19m    ~33m   20m27s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m07s ·
+                                                                    run [95m$14.24[0m of $30.00 at API prices · No conclusive proof
+  39/56 findings · 48/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m40s[0m
+[90m15:10:02[0m  40/56 T-114  [90m·      [0m  [90m     69%    1h21m    ~31m   18m27s[0m  [95m$14.52[0m of $30.00 · 1 running · 48 of 68 done: T-114 step 11/12
+  39/56 findings · 48/68 variants attempted · projected coverage ~48/56 findings · [33mshort by 13m01s[0m
+[90m15:10:28[0m  [1m40/56 T-114[0m  [33mdone   [0m  [90m     71%    1h21m    ~31m   18m01s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m26s ·
+                                                                    run [95m$14.63[0m of $30.00 at API prices · Insufficient evidence
+  40/56 findings · 49/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 13m44s[0m
+[90m15:11:36[0m  [1m41/56 T-115[0m  [33mdone   [0m  [90m     73%    1h23m    ~29m   16m52s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m09s ·
+                                                                    run [95m$14.84[0m of $30.00 at API prices · Missing access rule · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  41/56 findings · 50/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 13m01s[0m
+[90m15:13:09[0m  [1m42/56 T-116[0m  [33mdone   [0m  [90m     75%    1h24m    ~28m   15m20s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m33s ·
+                                                                    run [95m$15.09[0m of $30.00 at API prices · Insufficient evidence
+  42/56 findings · 51/68 variants attempted · projected coverage ~49/56 findings · [33mshort by 12m52s[0m
+[90m15:13:55[0m  43/56 T-100  [33m⚠      [0m  [90m     75%    1h25m    ~27m   14m34s[0m  [33mstep 5[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m15:13:55[0m  [1m43/56 T-100[0m  [33mdone   [0m  [90m     76%    1h25m    ~26m   14m34s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 46s ·
+                                                                    run [95m$15.18[0m of $30.00 at API prices · Agent stuck
+  43/56 findings · 52/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 11m42s[0m
+[90m15:14:53[0m  44/56 T-107  [33m⚠      [0m  [90m     76%    1h26m    ~25m   13m35s[0m  [33mstep 9[0m[33m · [0m[33mRe-request plan acceptance immediately before sending the[0m
+                                                                    [33mcross-account write[0m[33m · [0m[33mplan_test[0m[33m · [0m[33mStopped after repeated failed actions[0m
+                                                                    [33m· [0m[33mrun [0m[95m$15.36[0m
+[90m15:14:54[0m  [1m44/56 T-107[0m  [33mdone   [0m  [90m     78%    1h26m    ~24m   13m35s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 59s ·
+                                                                    run [95m$15.36[0m of $30.00 at API prices · Agent stuck
+  44/56 findings · 53/68 variants attempted · projected coverage ~50/56 findings · [33mshort by 10m51s[0m
+[90m15:15:35[0m  45/56 T-110  [33m⚠      [0m  [90m     78%    1h27m    ~23m   12m54s[0m  [33mstep 7[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m15:15:35[0m  [1m45/56 T-110[0m  [33mdone   [0m  [90m     80%    1h27m    ~22m   12m54s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 41s ·
+                                                                    run [95m$15.46[0m of $30.00 at API prices · Agent stuck
+  45/56 findings · 54/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 9m40s[0m
+[90m15:16:11[0m  46/56 T-111  [33m⚠      [0m  [90m     80%    1h27m    ~21m   12m17s[0m  [33mstep 6[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m15:16:11[0m  [1m46/56 T-111[0m  [33mdone   [0m  [90m     82%    1h27m    ~20m   12m17s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 36s ·
+                                                                    run [95m$15.55[0m of $30.00 at API prices · Agent stuck
+  46/56 findings · 55/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m25s[0m
+[90m15:18:11[0m  47/56 T-112  [90m·      [0m  [90m     82%    1h29m    ~19m   10m17s[0m  [95m$15.83[0m of $30.00 · 1 running · 55 of 68 done: T-112 step 9/12
+  46/56 findings · 55/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m49s[0m
+[90m15:18:13[0m  47/56 T-112  [33m⚠      [0m  [90m     82%    1h29m    ~19m   10m15s[0m  [33mstep 10[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m15:18:14[0m  [1m47/56 T-112[0m  [33mdone   [0m  [90m     83%    1h29m    ~19m   10m15s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 2m03s ·
+                                                                    run [95m$15.85[0m of $30.00 at API prices · Agent stuck · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  47/56 findings · 56/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m58s[0m
+[90m15:19:47[0m  [1m48/56 T-088[0m  [33mdone   [0m  [90m     85%    1h31m    ~17m    8m41s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m33s ·
+                                                                    run [95m$16.05[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  48/56 findings · 57/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 8m55s[0m
+[90m15:21:47[0m  49/56 T-091  [90m·      [0m  [90m     85%    1h33m    ~16m    6m41s[0m  [95m$16.28[0m of $30.00 · 1 running · 57 of 68 done: T-091 step 9/12
+  48/56 findings · 57/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 9m19s[0m
+[90m15:22:12[0m  [1m49/56 T-091[0m  [33mdone   [0m  [90m     87%    1h33m    ~16m    6m17s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m25s ·
+                                                                    run [95m$16.43[0m of $30.00 at API prices · No conclusive proof
+  49/56 findings · 58/68 variants attempted · projected coverage ~51/56 findings · [33mshort by 9m52s[0m
+[90m15:23:19[0m  [1m50/56 T-028[0m  [31mdone   [0m  [90m     89%    1h34m    ~14m    5m10s[0m  [91mhigh[0m · [31;1m! verified[0m · confidence high · 1m07s ·
+                                                                    run [95m$16.65[0m of $30.00 at API prices · marker file read · [33m2 open evidence[0m
+                                                                    [33missues[0m
+  50/56 findings · 59/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 9m18s[0m
+[90m15:25:06[0m  [1m51/56 T-029[0m  [33mdone   [0m  [90m     91%    1h36m    ~12m    3m22s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m47s ·
+                                                                    run [95m$16.93[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  51/56 findings · 60/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 9m30s[0m
+[90m15:25:49[0m  [1m52/56 T-095[0m  [33mdone   [0m  [90m     92%    1h37m    ~11m    2m39s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 43s ·
+                                                                    run [95m$17.07[0m of $30.00 at API prices · No conclusive proof
+  52/56 findings · 61/68 variants attempted · projected coverage ~52/56 findings · [33mshort by 8m30s[0m
+[90m15:26:51[0m  [1m53/56 T-094[0m  [31mdone   [0m  [90m     94%    1h38m     ~9m    1m38s[0m  [33mmedium[0m · [31;1m! verified[0m · confidence high · 1m02s ·
+                                                                    run [95m$17.23[0m of $30.00 at API prices · marker file read · [33m2 open evidence[0m
+                                                                    [33missues[0m
+  53/56 findings · 62/68 variants attempted · projected coverage ~53/56 findings · [33mshort by 7m53s[0m
+[90m15:26:51[0m  53/56 T-094  [95mrating [0m  [90m     94%    1h38m     ~9m    1m38s[0m  [1mseverity Medium → High[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                    [90mchecked proof[0m
+[90m15:27:01[0m  54/56 T-048  [33m⚠      [0m  [90m     94%    1h38m     ~9m    1m28s[0m  [33mstep 2[0m[33m · [0m[33mRetry SSRF callback once to confirm marker hit[0m[33m · [0m[33mPOST[0m
+                                                                    [33m/profile/image/url as account-1[0m[33m · [0m[33mStopped after repeated failed actions[0m
+                                                                    [33m· [0m[33mrun [0m[95m$17.27[0m
+[90m15:27:01[0m  [1m54/56 T-048[0m  [33mdone   [0m  [90m     96%    1h38m     ~7m    1m27s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 10s ·
+                                                                    run [95m$17.27[0m of $30.00 at API prices · Agent stuck
+  54/56 findings · 63/68 variants attempted · projected coverage ~54/56 findings · [33mshort by 6m21s[0m
+[90m15:28:29[0m  [1m55/56 T-035[0m  [33mdone   [0m  [90m     98%    1h40m     ~6m       0s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 1m27s ·
+                                                                    run [95m$17.52[0m of $30.00 at API prices · Time limit · [33mTechnical QA stopped[0m
+  55/56 findings · 64/68 variants attempted · projected coverage ~55/56 findings · [33mshort by 6m15s[0m
+[90m15:28:29[0m  [1m1/56 T-007 [0m  [31mdone   [0m  [90m     98%    1h40m               0s[0m  [31mcritical[0m · [31;1m! verified[0m · confidence medium · 32s ·
+                                                                    run [95m$17.52[0m of $30.00 at API prices · 1/2 variants tested · engine error
+                                                                    only for the syntax break
+  55/56 findings · 64/68 variants attempted
+[90m15:28:29[0m  [1m2/56 T-006 [0m  [31mdone   [0m  [90m     98%    1h40m               0s[0m  [31mcritical[0m · [31;1m! verified[0m · confidence medium · 40s ·
+                                                                    run [95m$17.52[0m of $30.00 at API prices · 1/2 variants tested · engine error
+                                                                    only for the syntax break
+  55/56 findings · 64/68 variants attempted
+[90m15:28:29[0m  [1m36/56 T-092[0m  [31mdone   [0m  [90m     98%    1h40m               0s[0m  [33mmedium[0m · [31;1m! verified[0m · confidence medium · 1m24s ·
+                                                                    run [95m$17.52[0m of $30.00 at API prices · 1/2 variants tested · normal
+                                                                    account got the privileged answer
+  55/56 findings · 64/68 variants attempted
+
+[1mResults[0m
+
+[31;1mVerified (13)[0m
+  [31;1m![0m T-007  critical  SQL injection in product search query[90m  1 verified, 1 not attempted[0m
+  [31;1m![0m T-006  critical  SQL injection in login authentication query[90m  1 verified, 1 not attempted[0m
+  [31;1m![0m T-062  high      Review update lacks ownership check
+  [31;1m![0m T-027  high      DOM XSS
+  [31;1m![0m T-047  high      Log files served without authentication
+  [31;1m![0m T-056  high      Any authenticated user can list all user accounts
+  [31;1m![0m T-058  high      Missing authorization on generated product and basket item[90m  1 verified, 1 undecided · Insufficient evidence[0m
+  [31;1m![0m T-028  high      Data erasure render accepts attacker-controlled layout path
+    [33m2 open evidence issues[0m
+  [31;1m![0m T-005  medium    DOM XSS from feedback comments rendered as trusted HTML
+    [33m3 open evidence issues[0m
+  [31;1m![0m T-092  medium    Any authenticated user can list all accounts[90m  1 verified, 1 not attempted[0m
+  [31;1m![0m T-096  medium    Application configuration exposed
+  [31;1m![0m T-097  medium    Memories listing exposes user records unauthenticated
+    [33m2 open evidence issues[0m
+  [31;1m![0m T-094  medium    Layout path from request body used to render files
+    [33m2 open evidence issues[0m
+
+[91mUndecided · supporting evidence (1)[0m
+  [91m?[0m T-003  high      Missing basket ownership checks across basket, basket item, checkout[90m  8 variants · Insufficient evidence, Agent stuck[0m
+    [33mTechnical QA needs attention[0m
+    [91mvariant-006 · Two accounts received the same record. Anonymous access was refused and the second account received different content for[0m
+    [91manother record. The test did not establish that the first record was private to one account. Both accounts may be entitled to read it.[0m
+    [91mSee steps 4, 6, 5, 8.[0m
+
+[33mUndecided (41)[0m
+  [33m?[0m T-008  critical  Server-side eval of user profile username[90m  Agent stuck[0m
+  [33m?[0m T-013  critical  Broken authorization[90m  Insufficient evidence[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-033  high      NoSQL $where injection in product review lookup and order…[90m  2 variants · Insufficient evidence, Inconclusive controls[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-034  high      NoSQL JavaScript predicate built from order id[90m  Insufficient evidence[0m
+  [33m?[0m T-026  high      User email rendered as trusted HTML in admin[90m  No conclusive proof[0m
+  [33m?[0m T-050  high      Stored username evaluated with eval in profile page[90m  No conclusive proof[0m
+  [33m?[0m T-049  high      B2B order body evaluated by notevil in vm[90m  Inconclusive controls[0m
+  [33m?[0m T-004  high      Systemic IDOR Missing Ownership Checks[90m  No conclusive proof[0m
+  [33m?[0m T-041  high      Key, log and quarantine directories served to any[90m  Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-043  high      Unauthenticated recycle lookup with parsed JSON id[90m  Insufficient evidence[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-046  high      Encryption key files served without authentication[90m  Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-054  high      Any authenticated user can read all user records[90m  Insufficient evidence[0m
+    [33mTechnical QA stopped[0m
+  [33m?[0m T-051  high      Any authenticated user can delete any feedback[90m  Agent stuck[0m
+  [33m?[0m T-052  high      Passkey registration overwrites another user's[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-053  high      Any user can edit any product review[90m  Agent stuck[0m
+  [33m?[0m T-057  high      Product creation lacks role check[90m  Agent stuck[0m
+  [33m?[0m T-059  high      Product and hint update routes lack authentication[90m  Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-060  high      Sensitive Routes Registered Without Authentication Middleware[90m  Insufficient evidence[0m
+  [33m?[0m T-031  high      IDOR — resource lookup by URL parameter without ownership filter[90m  No conclusive proof[0m
+  [33m?[0m T-040  high      Encryption keys and logs served without authentication[90m  Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-029  high      Zip upload entries written outside target directory[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-048  high      Server-side request forgery in profile[90m  Agent stuck[0m
+  [33m?[0m T-035  high      Input compiled as template source[90m  Time limit[0m
+    [33mTechnical QA stopped[0m
+  [33m?[0m T-081  medium    NoSQL operator injection[90m  Inconclusive controls[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-068  medium    Model setters skip sanitization when flag is enabled[90m  No conclusive proof[0m
+  [33m?[0m T-069  medium    DOM XSS sink writing server data into new window[90m  No conclusive proof[0m
+  [33m?[0m T-070  medium    Last login IP from JWT rendered as trusted HTML[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-071  medium    Product description rendered as trusted HTML[90m  No conclusive proof[0m
+  [33m?[0m T-072  medium    Tracked order id rendered as trusted HTML[90m  No conclusive proof[0m
+  [33m?[0m T-109  medium    Order tracking returns any order by ID[90m  No conclusive proof[0m
+  [33m?[0m T-114  medium    Any authenticated user can list all complaints[90m  Insufficient evidence[0m
+  [33m?[0m T-115  medium    Admin application configuration served without authentication[90m  Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-116  medium    Prometheus metrics exposed without authentication[90m  Insufficient evidence[0m
+  [33m?[0m T-100  medium    Data export matches orders by a masked email[90m  Agent stuck[0m
+  [33m?[0m T-107  medium    Address update lacks ownership check on record id[90m  Agent stuck[0m
+  [33m?[0m T-110  medium    Complaint creation trusts body UserId[90m  Agent stuck[0m
+  [33m?[0m T-111  medium    Recycle creation trusts body UserId[90m  Agent stuck[0m
+  [33m?[0m T-112  medium    Privacy requests accept a caller-supplied UserId[90m  Agent stuck[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-088  medium    Unauthenticated WebSocket Channel[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-091  medium    Full user record embedded in signed JWT payload[90m  No conclusive proof[0m
+  [33m?[0m T-095  medium    FTP file allow-list bypass[90m  No conclusive proof[0m
+
+[90mNot attempted (1)[0m
+  1  Time limit. Continue with --resume and a higher --max-duration.
+
+[90mMissing prerequisites (3)[0m
+  3  Session check
+
+[90m  51 unsupported or incomplete findings not listed (--print lists them)[0m
+
+[1mDone[0m
+  [90mReport           :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/verification.html[0m
+                     [90m(HTML; Markdown: verification.md)[0m
+  [90mData             :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/verification.yaml[0m
+                     [90m(YAML, for --resume and export)[0m
+  [90mEvidence         :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/evidence/[0m
+  [90mRun              :[0m [1m1h40m · 613 model calls · 407 requests · $17.52 of $30.00 at API prices[0m
+  [90mStatus           :[0m [1mPartial · time limit reached[0m
+  [90mCoverage         :[0m [1m55/56 scheduled findings started[0m[90m (98%) · 64/68 runs including variants[0m
+  [90mUndecided        :[0m [1m19 insufficient evidence · 19 other · 12 no progress · 1 limit reached[0m[90m (by attempt)[0m
+  [90mTest agent       :[0m [1m474 model calls · 4058.03s · $11.4044 at API prices[0m
+  [90mTechnical QA     :[0m [1m61 model calls · 831.62s · $3.5125 at API prices[0m
+  [90mPresentation     :[0m [1m51 model calls · 478.45s · $1.6497 at API prices[0m
+  [90mEvidence QA      :[0m [1m24 model calls · 244.70s · $0.9423 at API prices[0m
+  [90mAction log       :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/agent-log.jsonl[0m
+  [90mDebug file       :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/failed-findings.json[0m
+                     [90m(private: why the test of 12 findings failed)[0m
+  [90mConsole          :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/console.log[0m
+  [90mAnnotated        :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/appsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/appsec-assessment-juice-shop-standard.annotated.html,[0m
+                     [90m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261220-120639/verification/appsec-assessment-juice-shop-standard.annotated.md[0m
+                     [90m(may show target data; review before sharing)[0m
+  [90mVerdicts         :[0m [31m13 verified[0m[90m · [0m[91m1 undecided · supporting evidence[0m[90m · [0m[33m41 undecided[0m[90m · [0m[90m4 not tested[0m[90m · [0m[90m51 unsupported or incomplete[0m
+  [90mReview           :[0m [33mT-033 (Technical QA needs attention)[0m[90m · [0m[33mT-081 (Technical QA needs attention)[0m[90m · [0m[33mT-005 (3 open evidence issues)[0m
+                     [33mT-070 (Technical QA needs attention)[0m[90m · [0m[33mT-013 (Technical QA needs attention)[0m[90m · [0m[33mT-003 (Technical QA needs attention)[0m
+                     [33mT-041 (Technical QA needs attention)[0m[90m · [0m[33mT-043 (Technical QA needs attention)[0m[90m · [0m[33mT-046 (Technical QA needs attention)[0m
+                     [33mT-054 (Technical QA stopped)[0m[90m · [0m[33mT-052 (Technical QA needs attention)[0m[90m · [0m[33mT-059 (Technical QA needs attention)[0m
+                     [33mT-040 (Technical QA needs attention)[0m[90m · [0m[33mT-097 (2 open evidence issues)[0m[90m · [0m[33mT-115 (Technical QA needs attention)[0m
+                     [33mT-112 (Technical QA needs attention)[0m[90m · [0m[33mT-088 (Technical QA needs attention)[0m[90m · [0m[33mT-028 (2 open evidence issues)[0m
+                     [33mT-029 (Technical QA needs attention)[0m[90m · [0m[33mT-094 (2 open evidence issues)[0m[90m · [0m[33mT-035 (Technical QA stopped)[0m
