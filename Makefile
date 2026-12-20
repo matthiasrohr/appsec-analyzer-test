@@ -36,6 +36,8 @@
 #   make juice-shop-assess-base-url    only the assessment, against the app in Docker:
 #                                      the analyzer gets --base-url; no verifier
 #   make juice-shop-verify             only the verifier, against results/
+#   make juice-shop-full-test ARGS="--verify-minutes 100"
+#                                      the verification with 100 minutes instead of the verifier's 30
 #   make juice-shop-check              app, setup and logins; tests no finding
 #   make juice-shop-full-test-browser  as full-test, the verifier from a venv with its proof
 #                                      browser; also -verify-browser and -check-browser

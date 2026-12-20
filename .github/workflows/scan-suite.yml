@@ -5,8 +5,9 @@
 #   gh workflow run scan-suite.yml -f target=juice-shop-assess-base-url
 #   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser
 #   gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
+#   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser -f verify_minutes=100
 name: Scan suite
-run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
@@ -90,6 +91,10 @@ on:
         description: "Analyzer branch on GitHub: dev, main or a feature branch"
         type: string
         default: dev
+      verify_minutes:
+        description: "Time limit of the verification in minutes, for full-test and verify targets; 30 is the verifier's default"
+        type: string
+        default: "30"
       dry_run:
         description: "Preflight only, no model calls"
         type: boolean
@@ -124,6 +129,16 @@ jobs:
         run: |
           if [[ ! "$ANALYZER" =~ ^[A-Za-z0-9._/-]+$ || "$ANALYZER" == -* || "$ANALYZER" == *..* ]]; then
             echo "::error::not a branch name this workflow takes: letters, digits, '.', '_', '/', '-'; no leading '-', no '..'"
+            exit 1
+          fi
+
+      # At most 300 minutes: the job ends after 360, and the assessment runs before the verification.
+      - name: Check the verification time limit
+        env:
+          VERIFY_MINUTES: ${{ inputs.verify_minutes }}
+        run: |
+          if [[ ! "$VERIFY_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]] || (( VERIFY_MINUTES > 300 )); then
+            echo "::error::verify_minutes takes whole minutes from 1 to 300"
             exit 1
           fi
 
@@ -205,6 +220,7 @@ jobs:
           DEPTH: ${{ inputs.depth }}
           ANALYZER: ${{ inputs.analyzer }}
           DRY_RUN: ${{ inputs.dry_run }}
+          VERIFY_MINUTES: ${{ inputs.verify_minutes }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -216,6 +232,10 @@ jobs:
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
           args="--commit --checkout .work/analyzer-checkout --verifier-checkout .work/verifier-checkout"
           if [ "$DRY_RUN" = true ]; then args+=" --dry-run"; fi
+          # Only where a verification runs, and only when it differs from the verifier's default.
+          if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]] && [ "$VERIFY_MINUTES" != 30 ]; then
+            args+=" --verify-minutes $VERIFY_MINUTES"
+          fi
           make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" ARGS="$args"
 
       # Everything the runs left under .work/runs, also of a failed run: evidence/ with the HAR

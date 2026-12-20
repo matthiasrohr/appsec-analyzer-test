@@ -25,6 +25,7 @@ import datetime as dt
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -420,6 +421,24 @@ def cost_limit(suite: dict, name: str) -> float:
     """The verifier's cost limit for the target's app; 0 without an app."""
     app = suite["targets"][name].get("app")
     return app.get("cost_limit", suite["verifier"]["cost_limit"]) if app else 0
+
+
+# The verifier's own defaults (its docs/cli.md): 30 minutes and 500 model calls per run.
+VERIFY_MINUTES = 30
+VERIFY_CALLS = 500
+
+
+def verify_limits(suite: dict) -> list[str]:
+    """The verifier's time limit from --verify-minutes; nothing without it, so its defaults hold.
+    Above its default time the limit of model calls grows in proportion, or it would end the run
+    first. The cost limit stays as it is."""
+    minutes = suite.get("verify_minutes")
+    if minutes is None:
+        return []
+    limits = ["--max-duration", str(round(minutes * 60))]
+    if minutes > VERIFY_MINUTES:
+        limits += ["--max-calls", str(math.ceil(VERIFY_CALLS * minutes / VERIFY_MINUTES))]
+    return limits
 
 
 def isolate_work_dir() -> None:
@@ -1592,7 +1611,7 @@ class Verifier:
                 args = ["preflight", *common]
             else:
                 args = ["verify", *common, "--output", str(outdir), "--cost-limit", f"{limit:g}",
-                        "--console-log", "color", "--overwrite",
+                        *verify_limits(self.suite), "--console-log", "color", "--overwrite",
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
             mounts = [(assessment.parent, True), (outdir, False)] + ([(source, True)] if source else [])
@@ -1650,6 +1669,7 @@ class Verifier:
             "accounts": [a["user"] for a in cfg.get("accounts", [])],
             "admin": cfg.get("admin", {}).get("user"),
             "cost_limit_usd": limit,
+            "time_limit_minutes": self.suite.get("verify_minutes", VERIFY_MINUTES),
             "profile": self.cfg["profile"],
             "command": ["appsec-verifier", *args],
             "started": started.isoformat(timespec="seconds"),
@@ -1895,6 +1915,8 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
         field("App", paint("none in suite.toml, so no --base-url", YELLOW))
     budgets = ([f"assessment USD {budget(suite, name, depth):g}"] if assess else []) + \
               ([f"verification USD {cost_limit(suite, name):g}"] if app and verify else [])
+    if app and verify and suite.get("verify_minutes") is not None:
+        budgets.append(f"verification time {suite['verify_minutes']:g} minutes")
     if budgets and not dry_run:
         field("Budget", " · ".join(budgets))
     field("Results", f"{shown(WORK / 'runs' / name / depth)}/<time>/")
@@ -2475,6 +2497,10 @@ def main() -> int:
                              "one of: " + ", ".join(PAUSE_PHASES))
     parser.add_argument("--budget", type=float, metavar="USD",
                         help="budget of each assessment in USD instead of the one in suite.toml")
+    parser.add_argument("--verify-minutes", type=float, metavar="MINUTES",
+                        help="time limit of each verification instead of the verifier's "
+                             f"{VERIFY_MINUTES} minutes; above them its limit of model calls grows in "
+                             "proportion, the cost limit stays")
     parser.add_argument("--compact", action="store_true",
                         help="one line per scan with its phase, cost and time; the analyzer's output "
                              "goes to its run directory and shows only when a scan fails")
@@ -2511,12 +2537,18 @@ def main() -> int:
         parser.error("--pause-after and --compact apply to assessments only; not with --verify, "
                      "--verify-only, --with-base-url, --dry-run or --publish")
     verifying = opts.verify or opts.verify_only
+    if opts.verify_minutes is not None and not verifying:
+        parser.error("--verify-minutes needs --verify or --verify-only")
+    if opts.verify_minutes is not None and opts.verify_minutes <= 0:
+        parser.error("--verify-minutes takes a time above 0")
 
     suite = load_suite()
     if opts.budget is not None:
         if opts.budget <= 0:
             parser.error("--budget takes an amount above 0")
         suite["budget_override"] = opts.budget
+    if opts.verify_minutes is not None:
+        suite["verify_minutes"] = opts.verify_minutes
     if opts.checkout:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:
