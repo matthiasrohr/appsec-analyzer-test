@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T06:51:46.235572Z",
+    "verifier_version": "0.1.0a1 (8c8ccd2d, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST /profile sets username to a #{...} expression containing arithmetic; GET /profile reflects the evaluated result (eval() output), not the literal string. True/false controls split into two stable response-length classes matching the arithmetic results (multiplication vs addition), repeated twice, confirming server-side eval() of attacker-controlled username at routes/userProfile.ts:65.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:53:19.051262Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-008-5117ad971d4ab2ce-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at routes/userProfile.ts:65 (eval on stored username matching #{...}) is confirmed by source review, gated by the usernameXssChallenge flag at line 57. However, the only route the finding permits testing is GET /profile, and proving the eval sink requires first storing a crafted username via POST /profile. The Verifier refused both a direct plan_test against POST /profile and a derive_request for it, stating no recorded evidence of a prior POST to that path existed, despite routes/updateUserProfile.ts clearly declaring it as the write path for username on the caller's own account. Without permission to issue that write (or any recorded account with a pre-existing #{...} username), there is no way to drive data into the eval sink and observe the result on GET /profile. No request was sent to GET /profile at all in this session, and no runtime evidence establishes whether usernameXssChallenge is enabled in this deployment. The finding therefore remains unproven: source-level mechanism is plausible but no runtime chain was exercised.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:56:14.702998Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms a username value reaching eval() at userProfile.ts:90 when usernameXssChallenge is enabled and username matches /#{(.*)}/, gated behind an authenticated POST /profile (server.ts:705) that updates the user's own stored username, later rendered by GET /profile. The derive_request for POST /profile was accepted (step 10), but the controller required an error_probe control-character baseline on the username input before any expression_template plan could run, and the remaining decision budget was exhausted before that probe and the subsequent injection plan could be executed and its controls sent. No write was ever sent, so no runtime evidence of code evaluation (or its absence) was collected beyond the static source read.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:58:01.949613Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    }
+  ]
+}
