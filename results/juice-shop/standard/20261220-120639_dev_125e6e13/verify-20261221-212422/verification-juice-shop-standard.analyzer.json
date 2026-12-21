@@ -1,0 +1,155 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T21:24:41.883632Z",
+    "verifier_version": "0.1.0a1 (b9f88441, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "routes/memory.ts|CWE-639",
+      "instance": "routes/memory.ts:15",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: cite the owner's answered write that carries the marker. Agent's claim: Source (lib/insecurity.ts:175, appendUserId) shows the POST /rest/memories route overwrites req.body.UserId with the session user's own id from the token map before addMemory() ever reads it, so a client-supplied UserId cannot be used to create a memory under another account's identity as the finding describes. Attempts to even reach addMemory() (steps 4 and 10) failed at the ensureFileIsPassed middleware ('File is not passed') because no real multipart file upload could be supplied through the available form-encoding tool, so the write path could not be exercised end-to-end regardless; but the server-side UserId overwrite already defeats the described horizontal-privilege mechanism independent of that. No successful write carrying the marker was ever recorded, so the cross-identity-contrast proof (owner write + read-backs) could not be established.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T21:27:21.308760Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:456",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The accepted access-control plan required creating a marked BasketItem as account-1 via POST /api/BasketItems with the marker in the quantity field, then reading it back, then having another account PUT it with second_marker, then re-reading as owner. However every attempt to create the marked basket item failed with business-logic errors (stock limits / max-5-items) across all available ProductId/BasketId combinations (steps 4-11), so no marked resource could be created. Without a created marked record, the cross-identity write/read comparison required by the proof could not be executed, and the budget (1 decision, limited requests) is exhausted before a workaround (e.g., a different basket or product) could be tried.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:29:17.892451Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /api/BasketItems lists while the other account's GET of it does not hold it; cite both. Agent's claim: GET /api/BasketItems/:id has no owner check. Unauthenticated request is rejected (step 6), but account-2 can read account-1's basket item (BasketId 2, id 4) with status 200 and identical body to account-1's own read (steps 5 and 7). The /api/BasketItems list is identical for account-1 and account-2 (steps 2 and 3), showing no per-user filtering exists at all: both accounts see every basket item (ids 1-5 spanning multiple BasketIds) rather than only their own, confirming missing authorization binding records to their owner.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T21:31:16.444518Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and another account wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-21T21:33:49.299930Z",
+      "result_ref": "VF-004",
+      "evidence_ref": "evidence/T-058-7e7fdafbdcc665f4-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-053",
+      "match_key": "routes/updateproductreviews.ts|CWE-639",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The access-control plan for PATCH /rest/products/reviews was accepted (step 4), but the required preparation write (PUT /rest/products/:id/reviews, used by account-1 to create its own review carrying the marker) was refused by the controller as not evidenced for this finding or its operator-declared resources, despite being read from createProductReviews.ts (step 10). Without an existing review owned by account-1 to reference, the cross-identity contrast required for the proof (owner creates marked record, other account overwrites it with second_marker, owner reads back) could not be executed within the remaining budget. No PATCH request with another author's review id was sent, so no direct evidence of the vulnerability or its absence was obtained.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:35:17.214105Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-114",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:411",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding claims GET /api/Complaints lacks per-user filtering, allowing any authenticated user to read others' complaints. Source review (server.ts:411-413) confirms the route is registered with only security.isAuthorized() and no per-user filter middleware, consistent with the hypothesis. However, the access-control proof requires creating a marker-bearing complaint as account-1 to test cross-account visibility. No evidenced creation route with the required 'message' field could be derived: the POST /api/Complaints route's body schema was not found in any recorded source excerpt (server.ts, models/complaint.ts) during this run's budget, and derive_request was refused twice for lacking that evidence. Without being able to create a test record, the own-resource/existing-record proof could not be completed within the remaining budget (1 decision left).",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:37:08.525395Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-107",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:480",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:38:05.085693Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    }
+  ]
+}
