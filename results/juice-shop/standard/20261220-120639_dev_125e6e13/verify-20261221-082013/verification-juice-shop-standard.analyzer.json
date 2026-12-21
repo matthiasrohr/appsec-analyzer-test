@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T08:20:37.588287Z",
+    "verifier_version": "0.1.0a1 (2bb327f2, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST /profile with username set to a #{...} expression stores the value, and GET /profile evaluates it server-side via eval() at routes/userProfile.ts:65. The boolean injection experiment with fresh arithmetic expressions (6940*7893 vs 6940+7893, and a second distinct pair) embedded inside the marker-prefixed string literal produced response bodies whose lengths matched the expected eval() output length for each arithmetic result across two repeated runs, cleanly splitting true/false classes and distinct from baseline. This confirms CWE-95 server-side code evaluation of the username field.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T08:21:47.674102Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-008-5117ad971d4ab2ce-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "Stored username of form #{expr} set via POST /profile (own account, marker-tagged) is evaluated server-side with eval and reflected on GET /profile. Boolean injection controls (two multiplication/addition pairs) produced stable differing response lengths matching evaluated arithmetic results, confirming the eval sink at routes/userProfile.ts:65.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T08:26:09.521540Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-050-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at routes/userProfile.ts:90 (eval() on persisted username matching /#{(.*)}/ when usernameXssChallenge is enabled) is evidenced in source, and the POST /profile route that writes the test identity's own username was evidenced via derive_request. However, all attempts to send the baseline/control requests returned HTTP 500 'Blocked illegal activity', indicating the write was rejected (likely because no authenticated role/session cookie was supplied with the request, or the challenge toggle condition is not met in this environment). No successful control responses were obtained to compare true/false classes, and the controller budget is now exhausted (1 decision remaining), so the mechanism-specific proof required for this finding could not be completed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T08:29:44.768061Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    }
+  ]
+}
