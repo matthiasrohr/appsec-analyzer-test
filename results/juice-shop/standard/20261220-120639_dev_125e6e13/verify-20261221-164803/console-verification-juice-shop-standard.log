@@ -1,0 +1,114 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.0a1 (b333e48f, 2026-12-21) · verify[0m
+  [90mAssessment :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml[0m
+               [90m· juice-shop · 2026-12-20T12:44:25Z[0m
+  [90mSelection  :[0m [1m2 findings[0m
+  [90mCategories :[0m [1mNoSQL injection 2[0m
+  [90mTarget     :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode       :[0m [33mintrusive · state-changing[0m
+  [90mProfile    :[0m [35mclaude · Claude CLI 2.1.311[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel      :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits     :[0m [1m≤ $30.00 · ≤ 500 model calls · ≤ 2000 requests · ≤ 12 min · 5 requests/s[0m
+  [90mParallel   :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts   :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the assessment) · a token the[0m
+               [90mlogin returns is sent as Authorization header and as cookie[0m
+  [90mBrowser    :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mReport     :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/verification.html[0m
+  [90mResults    :[0m [31mverified: a weakness to fix[0m[90m · [0m[33mundecided: check again[0m[90m · [0m[90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m1 ready[0m[90m · [0m[90m1 conditional[0m[90m · [0m[90m0 uncertain[0m[90m · [0m[90m0 blocked[0m[90m · [0m[90m0 unsupported[0m
+  [90mTime share :[0m [1m360.0s per scheduled finding on average[0m
+
+[1mTest plan[0m     2 of 2 findings will be tested
+
+  [1mNoSQL injection[0m[90m · 2 findings[0m
+  T-034  [90mhigh[0m  NoSQL JavaScript predicate built from order id — routes/trackOrder.ts:18[90m · GET /rest/track-order/:id, GET[0m
+               [90m/rest/products/:id/reviews[0m
+  T-062  [90mhigh[0m  Review update lacks ownership check — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews · conditional[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2:
+                 readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0062
+
+[90;1mTIME      FINDING    EVENT    PROGRESS  ELAPSED     ETA   BUDGET  DETAIL[0m
+[90m17:48:53[0m  1/2 T-034  [33m↻      [0m  [90m      0%      29s           11m31s[0m  [33mstep 3[0m[33m · [0m[33mTesting NoSQL $where predicate injection via track-order id[0m
+                                                                           [33mparameter.[0m[33m → [0m[33mfailed[0m
+                                                                           [90merror: the template contains no ||, so that no control widens[0m
+                                                                           [90mthe answer beyond the baseline's record; join {{predicate}} with[0m
+                                                                           [90m&& only. With && the predicates only keep or suppress the record[0m
+                                                                           [90mthe baseline finds, so the baseline must find one the identity[0m
+                                                                           [90mcan read, such as an id from a recorded answer[0m[90m · [0m[90mmodel 12s[0m[90m ·[0m
+                                                                           [90mrun [0m[95m$0.09[0m
+                                                                           [90mwhy: Step 2 already shows a harmless OR-true injection returning[0m
+                                                                           [90mmultiple orders instead of the expected single match, suggesting[0m
+                                                                           [90mthe predicate is indeed injectable. To properly confirm per the[0m
+                                                                           [90mVerifier's rules, I need a boolean plan with true/false controls[0m
+                                                                           [90musing js_predicate_template on the path id input, observing[0m
+                                                                           [90mwhether the result container (data array) is empty (false) vs[0m
+                                                                           [90mpopulated (true), which the Verifier will run automatically.[0m
+[90m17:49:03[0m  1/2 T-034  [33m↻      [0m  [90m      0%      39s           11m21s[0m  [33mstep 4[0m[33m · [0m[33mSubmitting plan for boolean predicate injection in track-order[0m
+                                                                           [33mid.[0m[33m → [0m[33mfailed[0m
+                                                                           [90merror: path input needs exactly one whole-segment placeholder[0m
+                                                                           [90mwith the declared input name, written :id, {id} or <id>, e.g.[0m
+                                                                           [90m/items/:id[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$0.12[0m
+                                                                           [90mwhy: Need a valid plan_test call using the correct action name[0m
+                                                                           [90msince direct tool invocation failed; baseline uses a known[0m
+                                                                           [90morderId observed earlier so the && predicate can be tested[0m
+                                                                           [90mmeaningfully.[0m
+[90m17:49:59[0m  [1m1/2 T-034[0m  [31mdone   [0m  [90m     50%    1m35s     ~1m   10m25s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m28s ·
+                                                                  run [95m$0.42[0m of $30.00 at API prices · response follows fresh controls
+[90m17:49:59[0m  1/2 T-034  [95mrating [0m  [90m     50%    1m35s     ~1m   10m25s[0m  [1mseverity High → Critical[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                  [90mchecked proof[0m
+[90m17:50:23[0m  2/2 T-062  [33m↻      [0m  [90m     50%    2m00s     ~1m   10m00s[0m  [33mstep 6[0m[33m · [0m[33mDeclare boolean injection test for ownership bypass via $ne[0m
+                                                                           [33moperator.[0m[33m → [0m[33mfailed[0m
+                                                                           [90merror: observe_path names the GET that shows what a write's[0m
+                                                                           [90minput left; it applies to a boolean injection experiment on a[0m
+                                                                           [90mwrite (POST, PUT, PATCH) whose controls the Verifier generates,[0m
+                                                                           [90mwithout auth_artifact or oob_template; fixed gives the request's[0m
+                                                                           [90mother inputs to controls the Verifier generates; controls you[0m
+                                                                           [90mchoose carry none and support only a negative verdict. Declare a[0m
+                                                                           [90mboolean plan with error_probe or operator_challenge and fixed[0m
+                                                                           [90minstead of your own controls, and keep the baseline and the[0m
+                                                                           [90mobservation (error_probe needs no observation)[0m
+                                                                           [90mwhy: Source confirms req.body.id is used directly as _id filter[0m
+                                                                           [90mwith multi:true and no author check, matching the finding. I[0m
+                                                                           [90mplan a boolean experiment where baseline/negative ids match[0m
+                                                                           [90mnothing, and positive ({"$ne":-1}) should match and update many[0m
+                                                                           [90mreviews including ones not authored by account-1, observable via[0m
+                                                                           [90mthe reviews list.[0m
+[90m17:51:20[0m  [1m2/2 T-062[0m  [31mdone   [0m  [90m    100%    2m56s            9m04s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m21s ·
+                                                                  run [95m$0.69[0m of $30.00 at API prices · engine error only for the syntax
+                                                                  break
+
+[1mResults[0m
+
+[31;1mVerified (2)[0m
+  [31;1m●[0m T-034  high      NoSQL JavaScript predicate built from order id
+  [31;1m●[0m T-062  high      Review update lacks ownership check
+
+[1mDone[0m
+  [90mReport           :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/verification.html[0m
+                     [90m(HTML; Markdown: verification.md)[0m
+  [90mData             :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/verification.yaml[0m
+                     [90m(YAML, for --resume and export)[0m
+  [90mEvidence         :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/evidence/[0m
+  [90mRun              :[0m [1m2m58s · 22 model calls · 24 requests · $0.69 of $30.00 at API prices[0m
+  [90mCoverage         :[0m [1m2/2 scheduled findings started[0m[90m (100%)[0m
+  [90mTest agent       :[0m [1m13 model calls · 97.19s · $0.3296 at API prices[0m
+  [90mPresentation     :[0m [1m3 model calls · 34.73s · $0.1730 at API prices[0m
+  [90mEvidence QA      :[0m [1m4 model calls · 31.64s · $0.1748 at API prices[0m
+  [90mAction log       :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/agent-log.jsonl[0m
+  [90mConsole          :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/console.log[0m
+  [90mAnnotated        :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/appsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/appsec-assessment-juice-shop-standard.annotated.html,[0m
+                     [90m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/appsec-assessment-juice-shop-standard.annotated.md[0m
+                     [90m(may show target data; review before sharing)[0m
+  [90mGuide            :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-164803/verification/README.md[0m
+  [90mVerdicts         :[0m [31m2 verified[0m
