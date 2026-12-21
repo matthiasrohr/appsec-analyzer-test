@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T06:14:08.933791Z",
+    "verifier_version": "0.1.0a1 (4ab8cbf0, 2026-12-20)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The id path parameter is concatenated unsanitized into a MongoDB $where JavaScript expression at routes/showProductReviews.ts:36. Boolean predicate controls (true/false pairs, repeated twice, with two independent complementary predicate forms) consistently split responses into two stable classes: true predicates return the full review set (length 395) matching baseline, false predicates return an empty result (length 30). This behavioral difference proves the injected JS expression is evaluated by the database, confirming $where injection.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/:id/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:15:26.738839Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-033-2daf02f0b4f0df7b-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The track-order route builds a MongoDB $where predicate by concatenating the path id. Using a real order id as anchor, injecting a true boolean predicate (840240===840240) returned the order (document present, _id field returned), while the complementary false predicate (840240===845300) suppressed it, with the split reproduced across two independent true/false pairs and repeated twice each. This confirms server-side JavaScript predicate injection into the $where clause.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/track-order/:id",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:18:12.098678Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-034-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "routes/updateproductreviews.ts|CWE-943",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The route accepts a NoSQL operator object as the review id filter without any ownership or type check. Engine-error control probe confirmed the id field is spliced unsanitized into the MongoDB query: a syntax-breaking $regex value caused a 500 engine error while its balanced counterpart succeeded with 200, proving the input reaches the query engine as a raw operator rather than being treated as a literal id. This matches the source at updateProductReviews.ts:18 where req.body.id is used directly as the _id filter with multi:true and no author comparison, allowing a logged-in user to bulk-modify reviews belonging to other authors.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:19:19.080134Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-062-f8293d146db101eb-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-081",
+      "match_key": "routes/likeproductreviews.ts|CWE-943",
+      "instance": "routes/likeProductReviews.ts:25",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms req.body.id flows unsanitized into findOne/update filters (routes/likeProductReviews.ts:25), consistent with the reported NoSQL operator injection. However, this finding's only writable input is 'id' itself, which must carry the injection object/value; there is no other field or path segment to carry the required marker per VER-014, so the write-control experiment could not be executed (step 12 refused for lacking the marker). The earlier error_probe control set (steps 5-8) also did not show an engine-error distinction. No successful behavioural-difference proof could be completed within the write constraints.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:21:32.205026Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The accepted injection plan's generated controls were sent as POST /profile requests only; the baseline control (step 5) returned a 302 redirect to /profile without reaching the eval() sink, which is only exercised on a subsequent GET /profile. The experiment tool reported 'proof missing' because the controls never reached the handler at routes/userProfile.ts:65, and send_controls can only be invoked once per plan (already consumed at step 7), so the required GET-stage observation of the evaluated arithmetic value could not be obtained. No request in this run shows the username being evaluated (or not) by eval(); the challenge-gate state (isChallengeEnabled) and attacker control over the sink input remain unverified at runtime. Without a successful true/false control pair reaching the sink, CWE-95 cannot be confirmed in this run.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:23:49.936892Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms routes/userProfile.ts:65 evaluates eval() on a stored username matching #{...}, with no sanitization. However, the finding only names GET /profile (login) as an allowed request; the write needed to set the malicious username (POST /profile, found in routes/updateUserProfile.ts) was refused by the tooling as out of scope for this finding, both as a direct plan_test and as a derive_request from the source evidence. Without permission to set the vulnerable username value, the eval sink cannot be exercised through the finding's declared routes, so the mechanism cannot be proven at runtime within the allowed scope.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:25:53.519622Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "routes/b2border.ts|code-eval",
+      "instance": "routes/b2bOrder.ts:23",
+      "class": "injection",
+      "verdict": "shown-without-exploit",
+      "confidence": "medium",
+      "rationale": "The name_template experiment proved that orderLinesData is evaluated as code server-side: expressions referencing known in-scope identifiers (undefined, Number) consistently returned 200, while expressions referencing fresh unknown identifiers consistently returned 500 (ReferenceError), across two repeated rounds. This confirms code evaluation of attacker-controlled input via notevil/vm, matching the finding's sink. However, no computed result was returned to the client and no sandbox escape or out-of-band side effect was demonstrated, so full exploitation (e.g. RCE/data exfiltration) is not shown.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/b2b/v2/orders",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:27:36.915849Z",
+      "result_ref": "VF-007",
+      "evidence_ref": "evidence/T-049-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "routes/login.ts|CWE-89",
+      "instance": "routes/login.ts:34",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The error-probe control demonstrated that the email field is interpolated unsanitized into the raw SQL login query at routes/login.ts:34. An unbalanced single quote caused a backend SQL engine error (status 500, engine_error true) while the balanced counterpart (two quotes) did not (status 401, engine_error false), reproduced twice. Double-quote and backtick characters had no effect, consistent with a single-quoted string literal in the SQL, matching the finding's described mechanism. This confirms the injectable query can have its logic altered via a crafted email value, the root cause enabling the described authentication bypass.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/user/login",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T06:28:27.204607Z",
+      "result_ref": "VF-008",
+      "evidence_ref": "evidence/T-006-9195e456f4b3ceee-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding's evidenced sink (routes/userProfile.ts:90, eval of username matching #{...}) is only reachable via GET /profile, which is the sole route resolved for this finding. Setting an attacker-controlled username requires POST /profile (updateUserProfile), but that route is not part of this finding's resolved requests and was refused by the controller as out of scope. Without a sanctioned way to write a #{...} payload into the username field, the eval sink's attacker-controllability cannot be exercised or proven at runtime. Source review (steps 1-4,7) confirms the vulnerable code path exists and is gated by a config flag (usernameXssChallenge) and a regex match, but this remains a static observation, not runtime proof.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T06:29:49.961789Z",
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "routes/login.ts|CWE-89",
+      "instance": "routes/login.ts:34",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-011",
+      "evidence_ref": null
+    }
+  ]
+}
