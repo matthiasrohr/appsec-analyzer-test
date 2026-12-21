@@ -1,0 +1,371 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-21T21:07:15.549266Z'
+  verifier_version: 0.1.0a1 (d39017ae, 2026-12-21)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 34
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml
+  source_assessment_sha256: d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9
+  target:
+    base_url: http://127.0.0.1:32768
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261221-210644/verification/scope.yaml
+    sha256: 607b50e369297416e8e1a1869c76741835793d08d7fd73fdd5c80f55c185aecf
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-21T21:02:05Z'
+    window_until: '2026-12-22T09:07:05Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-21T21:07:07.718286Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 500
+    max_duration_s: 600.0
+    rate_rps: 5
+    cost_limit_usd: 30.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 0
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 2
+    not_attempted: 1
+    total: 3
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  model_phases:
+    Test agent:
+      calls: 28
+      seconds: 253.59
+      usd: 0.7947957999999998
+    Technical QA:
+      calls: 4
+      seconds: 40.001999999999995
+      usd: 0.215345
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-051
+    match_key: server.ts|CWE-285
+    instance: server.ts:538
+    title: Any authenticated user can delete any feedback — server.ts:538
+    cwe: CWE-285
+    variant: v1
+    variant_digest: bea9439ee1d0140ce6dcf6d71c51c38ddbb921108727590825a57b3d03140cba
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: not-attempted
+  confidence: low
+  rationale: 'The finding''s only request method is DELETE /api/Feedbacks/:id. The
+    verification tooling''s write-proof mechanism explicitly disallows DELETE requests
+    (plan_test rejected the plan citing VER-014: the Verifier never sends a DELETE
+    and no proof covers one). No alternative evidenced route or method exists for
+    this finding to test ownership bypass without performing the disallowed DELETE.
+    Therefore this finding cannot be tested within the allowed proof methods and must
+    be reported as not-attempted rather than exploited or guessed at.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: 'plan_test for a DELETE request was rejected by the tooling itself
+        (VER-014: Verifier never issues DELETE), confirming no available action can
+        exercise this finding''s only route/method.'
+  selection_reason: null
+  target_location:
+    source_file: server.ts
+    source_line: null
+  timing:
+    started: '2026-12-21T21:07:15.550400Z'
+    finished: '2026-12-21T21:07:50.536513Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-002
+  finding_ref:
+    id: T-053
+    match_key: routes/updateproductreviews.ts|CWE-639
+    instance: routes/updateProductReviews.ts:18
+    title: Any user can edit any product review — routes/updateProductReviews.ts:18
+    cwe: CWE-639
+    variant: v1
+    variant_digest: c6faf85cecdc0cef9383682985c589c4f54938ab5d88cffa47018d6781d7c85a
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: The access-control proof required creating a test review (via PUT /rest/products/:id/reviews)
+    owned by account-1 and carrying the marker, then overwriting it cross-identity
+    via PATCH /rest/products/reviews. The controller repeatedly refused the PUT creation
+    request as out-of-scope for this finding's declared routes (only PATCH and GET
+    /rest/products/reviews were allowed), and derive_request also refused it since
+    only a source search, not a recorded link/form, evidenced it. Without the ability
+    to create a marked test resource owned by account-1, the cross-identity write-proof
+    (owner creates, other account overwrites with second_marker, owner reads back)
+    could not be executed. Source review (step 1) confirms the handler filters only
+    by _id with multi:true and never checks req.body against the authenticated user's
+    email, which is consistent with the reported vulnerability, but this is static
+    evidence, not runtime proof. No PATCH or write request was actually sent against
+    the target in this run.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Source at routes/updateProductReviews.ts:18 shows the update query only matches
+    on _id with multi:true and never compares the authenticated user to the review's
+    author field, consistent with the finding's description.
+  - Attempts to create an owned test review via PUT /rest/products/:id/reviews (per
+    createProductReviews.ts) were refused by the controller as outside this finding's
+    declared routes/evidence, preventing execution of the required cross-identity
+    write proof.
+  - Budget for this run was exhausted before an alternative evidenced creation route
+    could be established.
+  - 'Prerequisite read: GET /rest/products, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /rest/products/1/reviews, a request this finding''s test
+    needed but the assessment does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-053-c6faf85cecdc0cef-poc.har
+    redacted: true
+    sha256: acada6c569982c521c1ee40e89bfaf8595b1255109ee3fe6a57b98f23ad9c8ef
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-053-c6faf85cecdc0cef-any-user-can-edit-any-product-review-http-1.png
+    sha256: fdff0f4698de3a4ddaa3517ec66a90af380f3b3f7b4377c3b876c7904616eef8
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 2
+    composed_by: verifier
+  poc:
+    file: evidence/T-053-c6faf85cecdc0cef-poc.har
+    steps:
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/rest/products as account-1 → 500,
+        2428 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/rest/products/1/reviews as account-1
+        → 200, 369 bytes
+      decisive: false
+    shown: []
+  planning:
+  - step: 3
+    path: /rest/products/reviews
+    hypothesis: account-2 can overwrite a review message authored by account-1 via
+      PATCH /rest/products/reviews, since the handler filters only by _id without
+      checking authorship.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-053-c6faf85cecdc0cef
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source confirms updateProductReviews filters only by _id with multi:true
+        and never compares req.body against the authenticated user's email, consistent
+        with the reported authorization gap.
+    - step: 9
+      status: open
+      review: 1
+      summary: derive_request refused to synthesize PUT /rest/products/:id/reviews
+        from a source search; the controller's route scope only allowed PATCH/GET
+        /rest/products/reviews, so no owned test review could be created to prove
+        cross-account overwrite at runtime.
+  selection_reason: null
+  target_location:
+    source_file: routes/updateProductReviews.ts
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-21T21:07:50.537832Z'
+    finished: '2026-12-21T21:09:15.822825Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-003
+  finding_ref:
+    id: T-031
+    match_key: routes/basketitems.ts|CWE-639
+    instance: routes/basketItems.ts:68
+    title: IDOR — resource lookup by URL parameter without ownership filter
+    cwe: CWE-639
+    variant: null
+    variant_digest: null
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: The BasketItem model exposes only numeric fields (ProductId, BasketId,
+    quantity, id) with no string/text field able to carry the required alphanumeric
+    marker vrf2eb42e22. The write-proof protocol requires the marker to be stored
+    in a text field the target returns, which this schema cannot satisfy. Attempts
+    to send the required write were refused by the controller (VER-014) because no
+    value or path could legally carry the marker. Without a conforming write, the
+    owner-create/other-account-write/owner-reread chain cannot be executed, so the
+    cross-identity-contrast proof for the PUT /api/BasketItems/:id IDOR cannot be
+    completed within tool constraints.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'HTTP evidence composed by the Verifier: the verdict cites no step.'
+  - 'Prerequisite read: GET /rest/user/whoami, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  - 'Derived request: PUT /api/BasketItems/:id, resolved from the source before the
+    test. Reason: server.ts:456 registers it for a handler of routes/basketItems.ts'
+  - 'Derived request: POST /api/BasketItems, resolved from the source before the test.
+    Reason: server.ts:457 registers it for a handler of routes/basketItems.ts'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-031-poc.har
+    redacted: true
+    sha256: 77c21844b3c326bc4ef9f4b0e2556af1e4c122c881bd4d0d2600e37f60e26497
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-031-poc.har
+    steps:
+    - step: 10
+      line: http_request GET http://127.0.0.1:32768/rest/user/whoami as account-1
+        → 200, 118 bytes
+      decisive: false
+    shown: []
+    presentation:
+      composed_by: verifier
+      reason: the verdict cites no step
+  planning:
+  - step: 7
+    path: /api/BasketItems/:id
+    hypothesis: A normal user can PUT another user's BasketItem by id and modify its
+      quantity, since quantityCheckBeforeBasketItemUpdate only checks BasketId if
+      sent in body, not actual ownership of the item being updated.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-031
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 9
+      status: open
+      review: 1
+      summary: BasketItem model only has ProductId, BasketId, id, quantity as integer
+        fields; no string field for an alphanumeric marker, but a numeric surrogate
+        marker was not attempted.
+    - step: 10
+      status: open
+      review: 1
+      summary: Only a whoami prerequisite call was sent; no actual create/read/write
+        requests against /api/BasketItems were executed to test the IDOR hypothesis.
+    - step: 9
+      status: observed
+      review: 2
+      summary: BasketItem model schema confirmed to contain only numeric fields (ProductId,
+        BasketId, id, quantity) with no string/text field able to carry the required
+        alphanumeric marker.
+    - step: 12
+      status: observed
+      review: 2
+      summary: After prior feedback, the agent did attempt a write using a numeric
+        marker surrogate (quantity:42222), but the harness explicitly refused it (VER-014)
+        for not containing the literal alphanumeric marker string, confirming the
+        schema constraint is a real tooling limitation rather than an unexplored avenue.
+  selection_reason: null
+  target_location:
+    source_file: routes/basketItems.ts
+    source_line: null
+  request_sources:
+  - verifier-derived
+  timing:
+    started: '2026-12-21T21:09:15.831612Z'
+    finished: '2026-12-21T21:12:30.065188Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false

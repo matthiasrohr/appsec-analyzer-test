@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T21:07:15.549266Z",
+    "verifier_version": "0.1.0a1 (d39017ae, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-051",
+      "match_key": "server.ts|CWE-285",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": "low",
+      "rationale": "The finding's only request method is DELETE /api/Feedbacks/:id. The verification tooling's write-proof mechanism explicitly disallows DELETE requests (plan_test rejected the plan citing VER-014: the Verifier never sends a DELETE and no proof covers one). No alternative evidenced route or method exists for this finding to test ownership bypass without performing the disallowed DELETE. Therefore this finding cannot be tested within the allowed proof methods and must be reported as not-attempted rather than exploited or guessed at.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-053",
+      "match_key": "routes/updateproductreviews.ts|CWE-639",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The access-control proof required creating a test review (via PUT /rest/products/:id/reviews) owned by account-1 and carrying the marker, then overwriting it cross-identity via PATCH /rest/products/reviews. The controller repeatedly refused the PUT creation request as out-of-scope for this finding's declared routes (only PATCH and GET /rest/products/reviews were allowed), and derive_request also refused it since only a source search, not a recorded link/form, evidenced it. Without the ability to create a marked test resource owned by account-1, the cross-identity write-proof (owner creates, other account overwrites with second_marker, owner reads back) could not be executed. Source review (step 1) confirms the handler filters only by _id with multi:true and never checks req.body against the authenticated user's email, which is consistent with the reported vulnerability, but this is static evidence, not runtime proof. No PATCH or write request was actually sent against the target in this run.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:09:15.822825Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "routes/basketitems.ts|CWE-639",
+      "instance": "routes/basketItems.ts:68",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The BasketItem model exposes only numeric fields (ProductId, BasketId, quantity, id) with no string/text field able to carry the required alphanumeric marker vrf2eb42e22. The write-proof protocol requires the marker to be stored in a text field the target returns, which this schema cannot satisfy. Attempts to send the required write were refused by the controller (VER-014) because no value or path could legally carry the marker. Without a conforming write, the owner-create/other-account-write/owner-reread chain cannot be executed, so the cross-identity-contrast proof for the PUT /api/BasketItems/:id IDOR cannot be completed within tool constraints.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T21:12:30.065188Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    }
+  ]
+}
