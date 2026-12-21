@@ -1,0 +1,149 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T22:04:21.420395Z",
+    "verifier_version": "0.1.0a1 (e6d157b7, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The :id path parameter of GET /rest/track-order/:id is concatenated unsanitized into a MongoDB $where JS predicate (routes/trackOrder.ts:18). Injected boolean predicates joined with && after the literal orderId string control whether the record is returned: true predicates consistently reproduce the baseline order's totalPrice field, while false predicates suppress it (empty result, shorter response), across two independent true/false predicate pairs each repeated twice. This demonstrates attacker-controlled JavaScript predicate injection in the $where clause, matching CWE-943.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/track-order/:id",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T22:06:20.277988Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-034-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/about/about.component.ts:120",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "The /#/search route renders the q parameter unsanitized into innerHTML, as evidenced by the browser executing the alert payload with the required marker value.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T22:07:13.176936Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-005-a98f38e795a68203-dom-xss-from-feedback-comments-rendered-as-trusted-html.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-068",
+      "match_key": "models/product.ts|CWE-79",
+      "instance": "models/product.ts:61",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: Source (models/product.ts:61) shows the description setter skips sanitization when restfulXssChallenge is enabled. A POST to /api/Products with an unsanitized <script> payload containing the required marker was accepted (step 11) and stored/echoed verbatim, demonstrating the stored-XSS sink is reachable and unsanitized. However, no browser_check was performed to confirm the payload actually executes in a rendered page (budget exhausted before that step), so execution proof required for an XSS 'confirmed' verdict is missing.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T22:09:31.265627Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: GET /api/BasketItems/:id and /api/BasketItems require authentication (401 without a role, step 5) and both account-1 and account-2 receive byte-identical responses for /api/BasketItems (steps 2,3) and /api/BasketItems/1 (steps 4,6). However, the BasketItems records contain no user-identifying field, so within the scope of the planned path (/api/BasketItems/:id or its collection /api/BasketItems) there is no way to determine whose basket item id 1 actually is, or which items in the shared list belong to account-1 versus account-2. The proof framework requires citing a GET of the planned path that shows whose record it is (owner's answer names its own user, or the collection GET differs per account), but /api/BasketItems and /api/BasketItems/:id give the identical, undifferentiated list/record to every authenticated account. This matches the stated rule that 'a list both accounts get alike proves nothing.' Attempts to resolve ownership via /rest/basket/:id (steps 9,10) were ruled out of scope for this proof since they are not GETs of the planned path. With the proof_feedback loop exhausted and no remaining budget, the required ownership evidence for this specific proof structure could not be obtained, even though the identical cross-account responses are suggestive of missing authorization. Earlier proof attempt was not accepted: every cited request must be a GET of the planned path /api/BasketItems/:id or of its collection /api/BasketItems; step 9 is not",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T22:11:38.821489Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and another account wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-21T22:13:56.489156Z",
+      "result_ref": "VF-005",
+      "evidence_ref": "evidence/T-058-7e7fdafbdcc665f4-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-090",
+      "match_key": "models/securityanswer.ts|hardcoded-key",
+      "instance": "models/securityAnswer.ts:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    }
+  ]
+}
