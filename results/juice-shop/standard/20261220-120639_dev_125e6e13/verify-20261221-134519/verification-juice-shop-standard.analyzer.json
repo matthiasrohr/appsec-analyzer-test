@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T13:45:45.500459Z",
+    "verifier_version": "0.1.0a1 (c9c5d3d9, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST /profile with username set to #{expr} arithmetic expressions, read back via GET /profile, produced response length differences that split into stable true/false classes across two repeated control pairs, matching the server-side eval() mechanism at routes/userProfile.ts:65 which evaluates the text inside #{...} from the stored username and reflects it into the rendered page.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T13:46:59.328860Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-008-5117ad971d4ab2ce-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms eval sink at userProfile.ts:65 gated by isChallengeEnabled(usernameXssChallenge) and requiring username matching #{...}. POST /profile (updateUserProfile) exists to set username but was never read/tested, and no runtime request was made to set a #{code} username or observe eval execution via GET /profile. Without exercising the write route with the marker and observing a computed result on GET /profile, there is no runtime proof of code execution; only static source evidence and unauthenticated baseline GET /profile were observed (steps 9).",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T13:48:46.347134Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The server-side eval of username when matched against /#{(.*)}/ was confirmed via a boolean injection experiment: the input vrf5ee9a5dd#{EXPR} was posted as username and read back via GET /profile, with response length varying consistently with the evaluated arithmetic result across two true/false control pairs, each repeated twice (steps 42-61), confirming the mechanism-specific proof.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T13:50:23.388082Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-035-exchanges.json"
+    }
+  ]
+}
