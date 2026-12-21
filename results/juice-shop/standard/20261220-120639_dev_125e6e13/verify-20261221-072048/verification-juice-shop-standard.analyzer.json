@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T07:21:13.084091Z",
+    "verifier_version": "0.1.0a1 (461fee89, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST /profile accepted a username of the form #{expression}; the subsequent GET /profile reflected the eval()'d arithmetic result consistently across two repeated true/false control pairs (multiplication vs addition), splitting responses into stable classes matching expected values, proving server-side eval() of attacker-controlled input per CWE-95 at routes/userProfile.ts:65.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T07:22:30.946076Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-008-5117ad971d4ab2ce-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "step budget exhausted without a verdict",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T07:25:17.688850Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms routes/userProfile.ts:90 reaches eval() on a username field matching /#{(.*)}/, gated behind utils.isChallengeEnabled(challenges.usernameXssChallenge) and requiring username to be set via PUT /api/Users (updateUserProfile stores req.body.username unsanitized as UserModel field, then GET /profile evaluates it). However, no runtime request was made due to exhausted decision budget: the prerequisite (whether usernameXssChallenge is enabled in this deployment's active configuration) was never checked, and no write setting username to a #{...} payload nor the follow-up GET /profile read was executed. Attacker control and active configuration therefore remain unverified at runtime, so the finding cannot be confirmed or ruled out from source alone.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T07:26:43.442763Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    }
+  ]
+}
