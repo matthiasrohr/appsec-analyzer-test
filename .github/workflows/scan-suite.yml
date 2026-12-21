@@ -125,6 +125,10 @@ on:
         description: "Experiment: let a stored-render finding open a read-only readback page in another file (APPSEC_VERIFIER_EXPERIMENT_READS)"
         type: boolean
         default: false
+      experiment_writes:
+        description: "Experiment: let an access-control write proof identify the record by a body field (APPSEC_VERIFIER_EXPERIMENT_WRITES)"
+        type: boolean
+        default: false
       dry_run:
         description: "Preflight only, no model calls"
         type: boolean
@@ -279,6 +283,7 @@ jobs:
           VERIFY_CATEGORY: ${{ inputs.verify_category }}
           VERIFY_FINDINGS: ${{ inputs.verify_findings }}
           EXPERIMENT_READS: ${{ inputs.experiment_reads }}
+          EXPERIMENT_WRITES: ${{ inputs.experiment_writes }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -287,6 +292,7 @@ jobs:
           [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
           # Experiment: the verify process reads this; off unless asked for (measured on a verifier branch).
           if [ "$EXPERIMENT_READS" = true ]; then export APPSEC_VERIFIER_EXPERIMENT_READS=1; fi
+          if [ "$EXPERIMENT_WRITES" = true ]; then export APPSEC_VERIFIER_EXPERIMENT_WRITES=1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
