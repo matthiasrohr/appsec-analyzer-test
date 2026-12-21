@@ -1,0 +1,296 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T14:52:30.296517Z",
+    "verifier_version": "0.1.0a1 (9ae5476e, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "routes/search.ts|CWE-89",
+      "instance": "routes/search.ts:23",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T14:53:18.922959Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "routes/search.ts|CWE-89",
+      "instance": "routes/search.ts:23",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The q parameter is concatenated unescaped into a raw SQL statement. The Verifier's control-character probe confirmed this: a single-quote breaking the string syntax reliably produced a SQLITE engine error (500) while its balanced/escaped counterpart (two quotes) produced a normal 200 response, across two repeated trials. Double-quote and backtick controls (which are not special to this SQL dialect) showed no such split, consistent with the sink being a single-quoted SQL string context as the source shows (routes/search.ts:23). This behavioural difference, tied directly to the SQL metacharacter, demonstrates the injection primitive described in the finding (unauthenticated SQL injection via q). Attempts to further prove data exfiltration via a UNION SELECT marker failed only because the correct column count for the Products table could not be determined within the tested set (8-13); this doesn't undermine the confirmed injection primitive itself, which proof_ready reported as holding.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-002",
+        "tested_path": "/rest/products/search",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T14:54:47.930963Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-007-ceaec333adb60704-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "routes/login.ts|CWE-89",
+      "instance": "routes/login.ts:34",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The control-character probe on the email JSON field of POST /rest/user/login demonstrates SQL injection: a single unbalanced quote caused a backend SQL engine error (500, engine_error=true) in both trials (steps 3,9), while the balanced counterpart with two quotes parsed without error (401, engine_error=false) in both trials (steps 4,10). Double-quote and backtick controls, which are not the SQL string delimiter in this raw-concatenated query, showed no difference (401/401) confirming the break is specific to the single-quote SQL literal terminator matching the vulnerable sink at routes/login.ts:34. This matches the finding's described mechanism: unsanitized req.body.email interpolated into a raw SQL query, where a quote breaks out of the string literal.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/user/login",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T14:55:39.793771Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-006-9195e456f4b3ceee-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The product review lookup concatenates the id path parameter directly into a MongoDB $where JavaScript expression without sanitization. Boolean injection controls confirm this: baseline id=1 returns 395 bytes (reviews present). Injecting a true predicate (1 && (569388===569388)) also returns 395 bytes, while a false predicate (1 && (569388===577177)) returns only 30 bytes (empty review list). This held consistently across two repeated rounds of true/false pairs with two different predicate constructions (=== and !==), proving the attacker-controlled id reaches and alters the $where JS expression's boolean outcome, confirming the $where injection (CWE-943).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/:id/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T14:56:53.078780Z",
+      "result_ref": "VF-004",
+      "evidence_ref": "evidence/T-033-2daf02f0b4f0df7b-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink builds a $where predicate as this.orderId === '<id>'. With the && join required by the tool, no injected predicate can override the preceding false equality clause (no record has orderId equal to our test string), so true and false controls cannot produce a behavioural difference: both returned the synthetic fallback echo (result.data[0]={orderId:id}) of identical length 92, confirmed twice (steps 6-14). An OR-based template that could break out of the quoted string and bypass the equality clause entirely was attempted (step 19) but refused by the tooling, which requires && joining only. Without that bypass, the truncation-only path (observed: quotes/spaces passed through unescaped, consistent with challenge-enabled truncation per source line 15) could not be shown to leak other users' orders; account-1's own requests never returned admin-1's real orderIds (step 17 shows those exist but were never retrieved). Evidence is insufficient to confirm or rule out the predicate injection within the available tooling and budget.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T14:59:30.114147Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "routes/updateproductreviews.ts|CWE-943",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the selected text is part of a sent value, so its presence may be an echo. Agent's claim: The PATCH write responses themselves (not the GET echo) show the injection's effect: baseline and the $in operator matching admin's real review _id ('rd8Y3S9yTHWkvATpw') both return a 281/290-byte body (the updated document, modified count 1), while the $in on a non-existent id returns only a 41-byte body (modified:0, no match). The $nin-paired controls repeat this split twice. Since account-1 is not the author of that review, and the route performs no ownership check, this proves account-1 can overwrite another user's review by supplying a NoSQL operator object as id, confirming CWE-943 at routes/updateProductReviews.ts:18.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T15:01:50.487904Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-081",
+      "match_key": "routes/likeproductreviews.ts|CWE-943",
+      "instance": "routes/likeProductReviews.ts:25",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: the finding's experiment allowance is exhausted (at most three)",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T15:04:17.234552Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The arithmetic boolean experiment confirms server-side eval of the stored username at GET /profile. Setting username to #{3862*6013} vs #{3862+6013} produced stable, distinct response lengths matching the arithmetic result's digit-length difference, reproduced twice with a second independent pair (#{3862*6014}/#{3862+6014}), and both differed from the plain baseline. This proves the #{...} content is evaluated server-side as JavaScript (eval), consistent with the CWE-95 finding at userProfile.ts:65.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T15:05:31.679436Z",
+      "result_ref": "VF-008",
+      "evidence_ref": "evidence/T-008-5117ad971d4ab2ce-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field stored via POST /profile is passed through eval() when rendering GET /profile, as shown in routes/userProfile.ts:65. A boolean injection experiment setting username to #{global.vrf1f97cfb3=1,(7211*3973)} vs #{global.vrf1f97cfb3=1,(7211+3973)} produced stable, distinct response lengths across two repeated true/false pairs, matching the computed arithmetic results (multiplication vs addition) exactly as predicted by server-side eval execution, confirming code execution as the application.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T15:06:57.535133Z",
+      "result_ref": "VF-009",
+      "evidence_ref": "evidence/T-050-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "routes/b2border.ts|code-eval",
+      "instance": "routes/b2bOrder.ts:23",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The Verifier's control-character probe on orderLinesData showed that syntax-breaking metacharacters (${, {{, <%, #{) produced backend engine errors while their balanced counterparts did not consistently (notably $ vs ${ cleanly distinguished: break raised engine_error=true, balance raised engine_error=false, reproduced twice at steps 3/4 and 11/12). This demonstrates that the submitted orderLinesData value is parsed and evaluated as code by the backend (notevil/vm), not treated as inert data, confirming the code-evaluation injection at routes/b2bOrder.ts:23. The proof_ready signal at step 19 explicitly confirmed proof holds on these control steps.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/b2b/v2/orders",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T15:08:02.388455Z",
+      "result_ref": "VF-010",
+      "evidence_ref": "evidence/T-049-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field is passed through eval() when wrapped in #{...} syntax before being rendered via pug template compilation. Boolean injection controls confirm this: sending username=#{ 3818*3050 } produced a response length of 5111 (true class), while username=#{ 3818+3050 } produced 5107 (false class, matching baseline length pattern), consistently reproduced across two independent pairs of true/false controls (3818*3051 vs 3818+3051), proving server-side evaluation of attacker-controlled input as executable code (CWE-1336).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T15:11:03.147822Z",
+      "result_ref": "VF-011",
+      "evidence_ref": "evidence/T-035-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "routes/login.ts|CWE-89",
+      "instance": "routes/login.ts:34",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    }
+  ]
+}
