@@ -1,0 +1,122 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-21T19:12:48.536181Z",
+    "verifier_version": "0.1.0a1 (ab2ba1ce, 2026-12-21)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261220-120639_dev_125e6e13/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "d55b9b222ad13b4394a0ba3059572de08492f83cbabf93e169e95efcf4245fc9",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The id path parameter is concatenated unsanitized into a MongoDB $where JS predicate in routes/showProductReviews.ts:31-36. Using product id 1 as baseline, injecting '1 && (328261===328261)' and '1 && (329319!==328261)' (true predicates) consistently returned the same 395-byte review set as the baseline, while '1 && (328261===329319)' and '1 && (329319!==329319)' (false predicates) consistently returned an empty 30-byte result, across two repeated rounds. This confirms attacker-controlled JavaScript boolean logic executes server-side inside the $where clause, proving the $where NoSQL injection.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/:id/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T19:14:03.124779Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-033-2daf02f0b4f0df7b-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at trackOrder.ts:18 concatenates the :id param into a MongoDB $where predicate without the account-1 identity owning any real order record (order-history returned empty, step 15). The boolean injection experiment (steps 3-13) sent two repeated baseline/true/false pairs, but since no stored order exists for this id or account, baseline, true and false requests all returned the identical reflected-input response (the orderId echoed back unchanged) and never diverged into two stable classes. This means the controls could not distinguish a true predicate (which should surface a stored order) from a false one, because there was nothing in the database for a true predicate to surface. Creating a real order would require completing a full basket/checkout/payment flow, which is a multi-step write chain outside a single harmless diagnostic and was not attempted. Without a baseline that matches an existing record, the behavioural-difference proof required by this finding cannot be established from the available identities and actions within the remaining budget.",
+      "tested_scope": {},
+      "verified_at": "2026-12-21T19:15:44.351063Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "routes/updateproductreviews.ts|CWE-943",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The route uses req.body.id unvalidated as the _id filter with multi:true. The Verifier's control-character probe confirmed an engine-level injection: a $regex operator object with an unbalanced/break value caused a 500 engine error (steps 4,7) while the balanced counterpart succeeded with 200 (steps 5,6,8,9), proving the id field is interpreted as a MongoDB query operator rather than a literal id, allowing matching of arbitrary/multiple reviews regardless of ownership.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-21T19:16:35.848516Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-062-f8293d146db101eb-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: fresh arithmetic results were not returned in the controls' answers. Agent's claim: Raw response bytes recorded at steps 41 and 43 (read via read_response) show the username field was replaced with the computed arithmetic result of the injected #{...} expression rather than the literal input: for username 'vrf3f56e271#{ 5313*8603 }' the page rendered '\\vrf3f56e27145707739' (5313*8603=45707739), and for 'vrf3f56e271#{ 5313+8603 }' it rendered '\\vrf3f56e27113916' (5313+8603=13916). The second pair (steps 44-47 analogous at offset) confirms the same pattern with different operands/results. This proves the server executed the attacker-supplied JavaScript expression inside eval() at routes/userProfile.ts:65 rather than merely reflecting or templating the string, satisfying the mechanism-specific proof for code-evaluation injection via the username #{...} sink.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-21T19:20:34.927419Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    }
+  ]
+}
