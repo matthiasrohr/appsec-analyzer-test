@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-22T10:25:59.467048Z",
+    "verifier_version": "0.1.0a1 (2123536c, 2026-12-22)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261222-054836_dev_dfc2caa8/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "494dc66073eac69a22f40cc3b01b6a5a07e3472c615416925845d5ac7c332a8b",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-066",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:400",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "Unauthenticated PUT /api/Products/57 (no role) succeeded and changed the owner's product description to second_marker, as confirmed by the owner's subsequent GET returning the updated value. This shows PUT /api/Products/:id lacks any authentication/authorization check, allowing arbitrary unauthenticated modification of any product record.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and a request without a login wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-22T10:27:16.032059Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-066-160be8be6e83c01a-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-114",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:411",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST created a complaint with marker as account-1 (no UserId filter, appended as null). GET /api/Complaints as account-1 returned both the system complaint (UserId 3) and the marker complaint. Unauthenticated GET was rejected (401), establishing the route requires sign-in. GET as account-2, a different normal account, returned the identical full list including account-1's marker complaint and the other user's (UserId 3) complaint - proving the endpoint is not filtered per-caller and any authenticated user can list all complaints.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/Complaints",
+        "scope": "cited requests only, on a resource account-1 created; the record with the marker stays on the target"
+      },
+      "verified_at": "2026-12-22T10:28:48.251550Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-114-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-137",
+      "match_key": "routes/authenticatedusers.ts|CWE-862",
+      "instance": "routes/authenticatedUsers.ts:12",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "account-1, account-2, and admin-1 all receive identical 200 responses (length 8953) from GET /rest/user/authentication-details, while unauthenticated access is rejected with 401 and a random comparable path returns 500. This confirms a normal low-privilege account gets the identical full response that the privileged admin account gets, proving the endpoint lacks a role check and any authenticated user can list all accounts.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/user/authentication-details",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-22T10:29:33.188317Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-137-da945986f27c954e-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-066",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:400",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-137",
+      "match_key": "routes/authenticatedusers.ts|CWE-862",
+      "instance": "routes/authenticatedUsers.ts:12",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    }
+  ]
+}
