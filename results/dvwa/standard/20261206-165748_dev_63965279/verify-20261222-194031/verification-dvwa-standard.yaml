@@ -1,0 +1,1502 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-22T19:40:57.596195Z'
+  verifier_version: 0.1.0a1 (d7c3a6f1, 2026-12-22)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 34
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/dvwa/standard/20261206-165748_dev_63965279/appsec-assessment-dvwa-standard.yaml
+  source_assessment_sha256: 69222a61374900164f04b3445a940d72a3ca82ad442de15021c89b2f3f8cd3fb
+  target:
+    base_url: http://127.0.0.1:80
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/dvwa/standard/20261222-194031/verification/scope.yaml
+    sha256: e7339f8e1ad76d05abd31cb2e375e6c3f07861786fd05d366605669ea0fdbbef
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-22T19:35:50Z'
+    window_until: '2026-12-23T07:40:50Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-22T19:40:51.878181Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 500
+    max_duration_s: 900.0
+    rate_rps: 5
+    cost_limit_usd: 30.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 1
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 1
+    not_attempted: 2
+    total: 4
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  model_phases:
+    Test agent:
+      calls: 22
+      seconds: 184.21399999999997
+      usd: 0.6513061999999998
+    Technical QA:
+      calls: 3
+      seconds: 27.232
+      usd: 0.1326848
+    Presentation:
+      calls: 3
+      seconds: 28.128
+      usd: 0.1206208
+    Evidence QA:
+      calls: 5
+      seconds: 96.646
+      usd: 0.2379444
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-001
+    match_key: vulnerabilities/authbypass/change_user_details.php|CWE-89
+    instance: vulnerabilities/authbypass/change_user_details.php:48
+    title: SQL injection from concatenated request data
+    cwe: CWE-89
+    variant: variant-001
+    variant_digest: b69ae3c94c4c380527f28e472fe0585efdc2edd8072651b955e78504a11a5ed4
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: confirmed
+  confidence: medium
+  rationale: The username GET parameter in /vulnerabilities/brute/ is concatenated
+    unescaped into the SQL SELECT query (low.php:13). The Verifier's control-character
+    probe showed a single quote consistently breaks the query (engine_error true)
+    while the balanced double-quote (escaped quote) restores it (engine_error false),
+    reproduced across two independent rounds, confirming unescaped string concatenation
+    into SQL and a working injection point.
+  proof:
+    checked: true
+    contract: 3
+    steps:
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    kind: boolean
+    form: engine-error
+    tested_path: /vulnerabilities/brute/
+    variant: variant-001
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+    observation_pointer: null
+    scope: cited requests only
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: null
+  observations:
+  - Backtick and double-quote controls did not break the query, consistent with single-quote-delimited
+    string context in the SQL (user = '$user').
+  - 'Application screenshot unavailable: the proof browser is unavailable.'
+  limits_hit: null
+  evidence:
+  - kind: exchange
+    path: evidence/T-001-b69ae3c94c4c3805-exchanges.json
+    redacted: true
+    sha256: fe477ab1763e7c1fad43cd9636a3b6c7ffdddd3333146580f35d9a90e2d4c8b2
+  - kind: har
+    path: evidence/T-001-b69ae3c94c4c3805-poc.har
+    redacted: true
+    sha256: 3bb2ed27d871fc7822aac4da39fecd9b913588f3817de3113b5743469ec59490
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-001-b69ae3c94c4c3805-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27
+        as account-1 → 200, 614 bytes
+      decisive: true
+    - step: 4
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27%27
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 5
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 6
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22%22
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 7
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 8
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60%60
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 9
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27
+        as account-1 → 200, 614 bytes
+      decisive: true
+    - step: 10
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27%27
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 11
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 12
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22%22
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 13
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    - step: 14
+      line: http_request GET http://127.0.0.1/vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60%60
+        as account-1 → 200, 4399 bytes
+      decisive: true
+    shown:
+    - step: 3
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:12 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 372\nkeep-alive:\
+        \ timeout=5, max=100\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Fatal error</b>:  Uncaught mysqli_sql_exception: You have an\
+        \ error in your SQL syntax; check the manual that corresponds to your MariaDB\
+        \ server version for the right syntax to use near '780ec7b48c1a4c9620d00b2af879dbd6''\
+        \ at line 1 in /var/www/html/vulnerabilities/brute/source/low.php:13\nStack\
+        \ trace:\n#0 /var/www/html/vulnerabilities/brute/source/low.php(13): mysqli_query(Object(mysqli),\
+        \ 'SELECT * FROM `...')\n#1 /var/www/html/vulnerabilities/brute/index.php(33):\
+        \ require_once('/var/www/html/v...')\n#2 {main}\n  thrown in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>13</b><br />\n"
+      role: attack
+      role_label: Unbalanced quote sent (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser'
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: engine error'
+      withheld: true
+    - step: 4
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:13 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=99\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Balanced quotes sent, restores syntax (round 1)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser''
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 9
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:14 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Thu, 19 Nov 1981 08:52:00 GMT\n\
+        cache-control: no-store, no-cache, must-revalidate\npragma: no-cache\nvary:\
+        \ Accept-Encoding\ncontent-encoding: gzip\ncontent-length: 372\nkeep-alive:\
+        \ timeout=5, max=94\nconnection: Keep-Alive\ncontent-type: text/html; charset=UTF-8\n\
+        \n<br />\n<b>Fatal error</b>:  Uncaught mysqli_sql_exception: You have an\
+        \ error in your SQL syntax; check the manual that corresponds to your MariaDB\
+        \ server version for the right syntax to use near '780ec7b48c1a4c9620d00b2af879dbd6''\
+        \ at line 1 in /var/www/html/vulnerabilities/brute/source/low.php:13\nStack\
+        \ trace:\n#0 /var/www/html/vulnerabilities/brute/source/low.php(13): mysqli_query(Object(mysqli),\
+        \ 'SELECT * FROM `...')\n#1 /var/www/html/vulnerabilities/brute/index.php(33):\
+        \ require_once('/var/www/html/v...')\n#2 {main}\n  thrown in <b>/var/www/html/vulnerabilities/brute/source/low.php</b>\
+        \ on line <b>13</b><br />\n"
+      role: attack
+      role_label: Unbalanced quote repeated (round 2)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser'
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: engine error'
+      withheld: true
+    - step: 10
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%27%27
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:14 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=93\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: Balanced quotes repeated (round 2)
+      request_excerpt: GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser''
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+
+        [answer withheld from models; kept for the operator in the HAR file]'
+      facts:
+      - 'Verifier''s observation: no engine error'
+      withheld: true
+    - step: 6
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:13 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=97\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%22%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser""'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 8
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:13 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=95\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%60%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser``'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 12
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:14 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=91\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%22%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser""'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 14
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:15 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=89\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: control
+      role_label: balanced '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%60%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser``'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 5
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:13 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=98\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser"'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 7
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:13 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=96\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser`'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 11
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%22
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:14 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=92\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '"'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%22⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser"'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    - step: 13
+      request: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=vrf1a335abf_nouser%60
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:41:14 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1429\nkeep-alive: timeout=5, max=90\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Vulnerability: Brute\
+        \ Force :: Damn Vulnerable Web Application (DVWA)</title>\n\n\t\t<link rel=\"\
+        stylesheet\" type=\"text/css\" href=\"../../dvwa/css/main.css\" />\n\n\t\t\
+        <link rel=\"icon\" type=\"\\image/ico\" href=\"../../favicon.ico\" />\n\n\t\
+        \t<script type=\"text/javascript\" src=\"../../dvwa/js/dvwaPage.js\"></script>\n\
+        \n\t</head>\n\n\t<body class=\"home light\">\n\t\t<div id=\"container\">\n\
+        \n\t\t\t<div id=\"header\">\n\n\t\t\t\t<img src=\"../../dvwa/images/logo.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                <a href=\"#\"\
+        \ onclick=\"javascript:toggleTheme();\" class=\"theme-icon\" title=\"Toggle\
+        \ theme between light and dark.\">\n                    <img src=\"../../dvwa/images/theme-light-dark.png\"\
+        \ alt=\"Damn Vulnerable Web Application\" />\n                </a>\n\t\t\t\
+        </div>\n\n\t\t\t<div id=\"main_menu\">\n\n\t\t\t\t<div id=\"main_menu_padded\"\
+        >\n\t\t\t\t<ul class=\"menuBlocks\"><li class=\"\"><a href=\"../../.\">Home</a></li>\n\
+        <li class=\"\"><a href=\"../../instructions.php\">Instructions</a></li>\n\
+        <li class=\"\"><a href=\"../../setup.php\">Setup / Reset DB</a></li>\n</ul><ul\
+        \ class=\"menuBlocks\"><li class=\"selected\"><a href=\"../../vulnerabilities/brute/\"\
+        >Brute Force</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/exec/\"\
+        >Command Injection</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/csrf/\"\
+        >CSRF</a></li>\n<li class=\"\"><a href=\"../../vulnerabilities/fi/.?page=include.php\"\
+        >File Inclusion</a></li>\n<li class=\"\"><a href=\"../../vulne\n[… characters\
+        \ 1 to 1500 shown of a 4399-byte answer; full response in evidence/T-001-b69ae3c94c4c3805-poc.har]"
+      role: attack
+      role_label: syntax break '`'
+      request_excerpt: 'GET /vulnerabilities/brute/?Login=Login&password=vrf1a335abf&username=⟦vrf1a335abf_nouser%60⟧
+        HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html;charset=utf-8
+
+
+        Visible text: Vulnerability: Brute Force :: Damn Vulnerable Web Application
+        (DVWA) Home Instructions Setup / Reset DB Brute Force Command Injection CSRF
+        File Inclusion File Upload Insecure CAPTCHA SQL Injection SQL Injection (Blind)
+        Weak Session IDs XSS (DOM) XSS (Reflected) XSS (Stored) CSP Bypass JavaScript
+        Attacks Open HTTP Redirect Cryptography API DVWA Security PHP Info About Logout
+        Vulnerabi
+
+        […] excerpt; full record in HAR'
+      facts:
+      - 'input, decoded: vrf1a335abf_nouser`'
+      - 'engine error: no'
+      withheld: true
+      composed_by: verifier
+    presentation:
+      composed_by: test-agent
+      summary: 'Claim: an unescaped quote in username breaks the SQL query (error),
+        while a balanced pair restores it, proving unescaped concatenation. The harness
+        noted a byte-count signal (614 vs 4399) for this, but that count appears nowhere
+        in captured excerpts, only request URLs and a withheld-body placeholder were
+        recorded for the model.'
+      left_out:
+      - mark 1, which is not in the URL-decoded request of step 3
+      - mark 2, which is not in the URL-decoded request of step 4
+      not_shown:
+      - 5
+      - 6
+      - 7
+      - 8
+      - 11
+      - 12
+      - 13
+      - 14
+    why:
+      lead: SQL injection through username, because only a syntax break in username
+        makes the backend fail with an engine error.
+      checks:
+      - ok: true
+        name: Why this proves it
+        text: Only the syntax break raised a backend engine error, its balanced counterpart
+          did not, so the backend parses the input as code.
+      - ok: true
+        name: All steps
+        text: 'balanced "''", steps 4, 10: no engine error; balanced ''"'', steps
+          6, 12: no engine error; balanced ''`'', steps 8, 14: no engine error; syntax
+          break "''", steps 3, 9: engine error; syntax break ''"'', steps 5, 11: no
+          engine error; syntax break ''`'', steps 7, 13: no engine error.'
+      closing: The Verifier checked this in code against the recorded steps; a model's
+        verdict alone never confirms.
+  planning:
+  - step: 2
+    path: /vulnerabilities/brute/
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  evidence_review:
+    status: needs-attention
+    rounds: 2
+    reviews: 3
+    visual_review: not-performed
+    images_reviewed: []
+    reason: Two correction rounds reached; unresolved issues remain.
+    issues:
+    - variant: T-001-b69ae3c94c4c3805
+      code: comparison
+      detail: 'The test agent''s explanation states the decisive 614-vs-4399-byte
+        difference ''appears nowhere in captured excerpts, only request URLs and a
+        withheld-body placeholder were recorded for the model,'' implying the comparison
+        is unsupported. But the step lines themselves (e.g. step 3: ''200, 614 bytes''
+        vs step 4: ''200, 4399 bytes'') do show this exact byte-count comparison.
+        The explanation should acknowledge that the decisive signal is visible in
+        the recorded step lines, rather than suggesting it is not shown anywhere.'
+    - variant: T-001-b69ae3c94c4c3805
+      code: context
+      detail: The 'left_out' field says 'mark 1, which is not in the URL-decoded request
+        of step 3' and 'mark 2, which is not in the URL-decoded request of step 4'
+        without explaining what these marks were supposed to highlight or why their
+        absence matters, leaving the reader unable to judge the significance of this
+        omission.
+    presentations:
+    - variant: T-001-b69ae3c94c4c3805
+      explanation: 'The quoted response text (''[body withheld from the model]'')
+        is identical for every step and cannot show the claimed 614-vs-4399-byte difference
+        distinguishing the SQLi error from the restored case. That difference exists
+        only in harness metadata, not in any quotable excerpt. I recompose honestly:
+        marks are limited to the injected payload visible in request text; the body
+        content and byte counts are not shown anywhere, which I state plainly rather
+        than fabricate.'
+      quotes:
+      - step: 3
+        part: request
+        text: GET /vulnerabilities/brute/?Login=Login&[redacted]=vrf1a335abf&username=vrf1a335abf_nouser%27
+          HTTP/1.1
+      - step: 4
+        part: request
+        text: GET /vulnerabilities/brute/?Login=Login&[redacted]=vrf1a335abf&username=vrf1a335abf_nouser%27%27
+          HTTP/1.1
+    variants:
+    - T-001-b69ae3c94c4c3805
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: A confirmed verdict whose proof check passed is not reviewed (VER-046).
+    issues: []
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/authbypass/change_user_details.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-22T19:40:57.603158Z'
+    finished: '2026-12-22T19:41:43.657300Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-002
+  finding_ref:
+    id: T-012
+    match_key: dvwa/includes/dbms/pgsql.php|CWE-89
+    instance: dvwa/includes/DBMS/PGSQL.php:66
+    title: SQL injection — PGSQL.php:66
+    cwe: CWE-89
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: not-attempted
+  confidence: low
+  rationale: no answered target request supports the proposed verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Confirms $baseUrl derived from $_SERVER headers is concatenated into
+        the INSERT statement at PGSQL.php, consistent with the reported sink.
+    - step: 4
+      status: open
+      review: 1
+      summary: Searches only found README documentation defaults for db_server/db_database,
+        not the actual runtime config.php or setup.php dispatch logic, leaving reachability
+        of the PGSQL branch unverified.
+    - step: 8
+      status: observed
+      review: 2
+      summary: setup.php shows the PGSQL include at dvwa/includes/DBMS/PGSQL.php is
+        commented out; the elseif($DBMS=='PGSQL') branch only pushes a 'not yet fully
+        supported' message and reloads, so the vulnerable sink at PGSQL.php:66 cannot
+        be reached through this entry point under the current dispatch logic.
+    - step: 3
+      status: open
+      review: 2
+      summary: Searches only found README documentation defaults for db_database/db_server,
+        not the actual active config.inc.php value, so it remains unconfirmed whether
+        $DBMS is ever set to 'PGSQL' in any deployable configuration, though the setup.php
+        dispatch makes this moot since the include itself is disabled.
+  selection_reason: null
+  target_location:
+    source_file: dvwa/includes/DBMS/PGSQL.php
+    source_line: null
+  timing:
+    started: '2026-12-22T19:41:43.657418Z'
+    finished: '2026-12-22T19:42:55.117509Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-003
+  finding_ref:
+    id: T-028
+    match_key: vulnerabilities/view_help.php|code-eval
+    instance: vulnerabilities/view_help.php:20
+    title: Request-controlled path read and evaluated — vulnerabilities/view_help.php:20
+    cwe: CWE-94
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: declare a plan_test before collecting proof.
+    Agent''s claim: Source confirms id/locale are concatenated unsanitized into a
+    file path passed through file_get_contents then eval (view_help.php:20) with no
+    allow-list. Runtime tests confirm the sink resolves attacker-controlled paths:
+    baseline id=sqli returns valid help content (step 2), a nonexistent id yields
+    a file_get_contents warning naming the exact built path ''../vulnerabilities/n...''
+    (step 3), and traversal payloads change the warning''s resolved path (''../vulnerabilities/f...'',
+    ''../vulnerabilities/v...'' in steps 5-6), proving the id parameter directly controls
+    which file is read and eval''d. However, no attacker-writable file matching the
+    required vulnerabilities/{id}/help/help.php shape was found or created to demonstrate
+    actual code execution via eval; the /vulnerabilities/ directory listing returned
+    403 (step 9), so reachability of an exploitable target file is not established.
+    This matches a shown-without-exploit outcome: the injection sink and attacker
+    path-control are proven, but code execution itself is not demonstrated.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - declare a plan_test before collecting proof
+    claimed: shown-without-exploit
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - GET /vulnerabilities/ returned 403 Forbidden, preventing directory enumeration
+    for a writable help.php target.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Prerequisite read: GET /vulnerabilities/view_help.php, a request this finding''s
+    test needed but the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /vulnerabilities/, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-028-poc.har
+    redacted: true
+    sha256: 0ebf6e12f9165a22f86a73ff59312aedf053c442a677bea7a38b3615a37402f3
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-028-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=sqli&security=low&locale=en
+        as account-1 → 200, 3478 bytes
+      decisive: true
+    - step: 3
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=nonexistent_vrf65412949&security=low&locale=en
+        as account-1 → 200, 804 bytes
+      decisive: true
+    - step: 5
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=fi%2Fhelp%2F..%2F..%2Fsqli%2Fhelp&security=low&locale=en
+        as account-1 → 200, 804 bytes
+      decisive: true
+    - step: 6
+      line: http_request GET http://127.0.0.1/vulnerabilities/view_help.php?id=vrf65412949%2F..%2F..%2Fsqli&security=low&locale=en
+        as account-1 → 200, 803 bytes
+      decisive: true
+    - step: 9
+      line: http_request GET http://127.0.0.1/vulnerabilities/ as account-1 → 403,
+        314 bytes
+      decisive: false
+    shown:
+    - step: 2
+      request: 'GET /vulnerabilities/view_help.php?id=sqli&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 2
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:43:12 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 1575\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n[…]\n\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<div class=\"body_padded\">\r\
+        \n\t<h1>Help - SQL Injection</h1>\r\n\r\n\t<div id=\"code\">\r\n\t<table width='100%'\
+        \ bgcolor='white' style=\"border:2px #C0C0C0 solid\">\r\n\t<tr>\r\n\t<td><div\
+        \ id=\"code\">\r\n\t\t<h3>About</h3>\r\n\t\t<p>A SQL injection attack consists\
+        \ of insertion or \"injection\" of a SQL query via the input data from the\
+        \ client to the application.\r\n\t\t\tA successful SQL injection exploit can\
+        \ read sensitive data from the database, modify database data (insert/update/delete),\
+        \ execute administration operations on the database\r\n\t\t\t(such as shutdown\
+        \ the DBMS), recover the content of a given file present on the DBMS file\
+        \ system (load_file) and in some cases issue commands to the operating system.</p>\r\
+        \n\r\n\t\t<p>SQL injection attacks are a type of injection attack, in which\
+        \ SQL commands are injected into data-plane input in order to effect the execution\
+        \ of predefined SQL commands.</p>\r\n\r\n\t\t<p>This attack may also be called\
+        \ \"SQLi\".</p>\r\n\r\n\t\t<br /><hr /><br />\r\n\r\n\t\t<h3>Objective</h3>\r\
+        \n\t\t<p>There are 5 users in the database, with id's from 1 to\n[… characters\
+        \ 67 to 1566 shown of a 3478-byte answer; full response in evidence/T-028-poc.har]"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦sqli⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […][…]\n\n<div class=\"body_padded\">\n\t<div class=\"body_padded\">\n\t⟦<h1>Help\
+        \ - SQL Injection</h1>⟧\n\n\t<div id=\"code\">\n\t<table width='100%' bgcolor='white'\
+        \ style=\"border:2px #C0C0C0 solid\">\n\t<tr>\n\t<td><div id=\"code\">\n\t\
+        \t<h3>About</h3>\n\t\t<p>A SQL injection attack consists of insertion or \"\
+        injection\" of a SQL query via the input data from the client to the application.\n\
+        \t\t\tA successful SQL injection exploit can read sensitive data from the\
+        \ database, modify database data (insert/update/delete), execute administration\
+        \ operations on the database\n[…]\n[…] excerpt; full record in HAR"
+      facts: []
+    - step: 3
+      request: 'GET /vulnerabilities/view_help.php?id=nonexistent_vrf65412949&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 2
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:43:18 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 488\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<br />\n<b>Warning</b>:  file_get_contents(../vulnerabilities/nonexistent_vrf65412949/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />\n\r\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n</html>"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦nonexistent_vrf65412949⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […]\n\n<div class=\"body_padded\">\n\t<br />\n⟦<b>Warning</b>:  file_get_contents(../vulnerabilities/nonexistent_vrf65412949/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />⟧\n\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n[…]"
+      facts: []
+    - step: 5
+      request: 'GET /vulnerabilities/view_help.php?id=fi%2Fhelp%2F..%2F..%2Fsqli%2Fhelp&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 2
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:43:53 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 479\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<br />\n<b>Warning</b>:  file_get_contents(../vulnerabilities/fi/help/../../sqli/help/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />\n\r\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n</html>"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦fi%2Fhelp%2F..%2F..%2Fsqli%2Fhelp⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […]\n\n<div class=\"body_padded\">\n\t<br />\n⟦<b>Warning</b>:  file_get_contents(../vulnerabilities/fi/help/../../sqli/help/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />⟧\n\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n[…]"
+      facts:
+      - 'input, decoded: fi/help/../../sqli/help'
+    - step: 6
+      request: 'GET /vulnerabilities/view_help.php?id=vrf65412949%2F..%2F..%2Fsqli&security=low&locale=en
+        HTTP/1.1
+
+        host: 127.0.0.1
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\ndate: Tue, 22 Dec 2026 19:44:07 GMT\nserver: Apache/2.4.69\
+        \ (Debian)\nx-powered-by: PHP/8.5.12\nexpires: Tue, 23 Jun 2009 12:00:00 GMT\n\
+        cache-control: no-cache, must-revalidate\npragma: no-cache\nvary: Accept-Encoding\n\
+        content-encoding: gzip\ncontent-length: 485\nkeep-alive: timeout=5, max=100\n\
+        connection: Keep-Alive\ncontent-type: text/html;charset=utf-8\n\n<!DOCTYPE\
+        \ html>\n\n<html lang=\"en-GB\">\n\n\t<head>\n\n\t\t<meta http-equiv=\"Content-Type\"\
+        \ content=\"text/html; charset=UTF-8\" />\n\n\t\t<title>Help :: Damn Vulnerable\
+        \ Web Application (DVWA)</title>\n\n\t\t<link rel=\"stylesheet\" type=\"text/css\"\
+        \ href=\"../dvwa/css/help.css\" />\n\n\t\t<link rel=\"icon\" type=\"\\image/ico\"\
+        \ href=\"../favicon.ico\" />\n\n\t</head>\n\n\t<body class=\"light\">\n\n\t\
+        <div id=\"container\">\n\n\t\t\t\r\n<script src='/vulnerabilities/help.js'></script>\r\
+        \n<link rel='stylesheet' type='text/css' href='/vulnerabilities/help.css'\
+        \ />\r\n\r\n<div class=\"body_padded\">\r\n\t<br />\n<b>Warning</b>:  file_get_contents(../vulnerabilities/vrf65412949/../../sqli/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />\n\r\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n</html>"
+      request_excerpt: 'GET /vulnerabilities/view_help.php?id=⟦vrf65412949%2F..%2F..%2Fsqli⟧&security=low&locale=en
+        HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 200 OK\ncontent-type: text/html;charset=utf-8\n\n\
+        […]\n\n<div class=\"body_padded\">\n\t<br />\n⟦<b>Warning</b>:  file_get_contents(../vulnerabilities/vrf65412949/../../sqli/help/help.php):\
+        \ Failed to open stream: No such file or directory in <b>/var/www/html/vulnerabilities/view_help.php</b>\
+        \ on line <b>20</b><br />⟧\n\n</div>\n\n\n\t\t</div>\n\n\t</body>\n\n[…]"
+      facts:
+      - 'input, decoded: vrf65412949/../../sqli'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-028
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 3
+      status: observed
+      review: 1
+      summary: Baseline nonexistent id triggers file_get_contents warning naming the
+        exact resolved path, confirming id is concatenated unsanitized into the file
+        path.
+    - step: 5
+      status: observed
+      review: 1
+      summary: Traversal payload in id changes the resolved path shown in the warning,
+        confirming attacker control over which file is read/eval'd.
+    - step: 9
+      status: open
+      review: 1
+      summary: Directory listing of /vulnerabilities/ returned 403, leaving unconfirmed
+        whether any attacker-writable or pre-existing file matches the required {id}/help/help.php
+        shape, so code execution via eval is not demonstrated.
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/view_help.php
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-22T19:42:55.118282Z'
+    finished: '2026-12-22T19:45:02.887228Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-004
+  finding_ref:
+    id: T-001
+    match_key: vulnerabilities/authbypass/change_user_details.php|CWE-89
+    instance: vulnerabilities/authbypass/change_user_details.php:48
+    title: SQL injection from concatenated request data
+    cwe: CWE-89
+    variant: variant-002
+    variant_digest: 76a9cdeb3fcc3dabf504f90718195deb0743c993e07ac8f29a3757273de377b4
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: not-attempted
+  confidence: null
+  rationale: 'not tested: the finding was already confirmed through variant-001'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: vulnerabilities/authbypass/change_user_details.php
+    source_line: null
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
