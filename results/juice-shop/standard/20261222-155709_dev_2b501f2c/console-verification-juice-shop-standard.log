@@ -1,0 +1,461 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.0a1 (2dab4daa, 2026-12-22) · verify[0m
+  [90mAssessment  :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/assessment/appsec-assessment-juice-shop-standard.yaml[0m
+                [90m· juice-shop · 2026-12-22T16:38:34Z[0m
+  [90mSelection   :[0m [1m62 findings[0m[90m (another 57 selected are outside supported runtime verification)[0m
+  [90mCategories  :[0m [1mSQL injection 3[0m[90m · [0m[1mNoSQL injection 6[0m[90m · [0m[1mCross-Site Scripting (XSS) 11[0m[90m · [0m[1mAccess control 27[0m[90m · [0m[1mCode injection 4[0m
+                [1mTemplate injection 2[0m[90m · [0m[1mServer-Side Request Forgery (SSRF) 1[0m[90m · [0m[1mPath traversal 3[0m[90m · [0m[1mSession cookies 3[0m[90m · [0m[1mOpen redirect 2[0m
+  [90mTarget      :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode        :[0m [33mintrusive · state-changing[0m
+  [90mProfile     :[0m [35mclaude · Claude CLI 2.1.311[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel       :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits      :[0m [1m≤ $30.00 · ≤ 500 model calls · ≤ 2000 requests · ≤ 30 min · 5 requests/s[0m
+  [90mParallel    :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts    :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the assessment) · a token[0m
+                [90mthe login returns is sent as Authorization header and as cookie[0m
+  [90mBrowser     :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mCallback    :[0m [1m127.0.0.1:39213[0m[90m (the target must reach this machine's loopback, not via docker -p)[0m
+  [90mMarker file :[0m [1m/juice-shop/verifier-marker.txt[0m[90m (must exist on the target)[0m
+  [90mReport      :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/verification.html[0m
+  [90mAccess      :[0m [1mrestrictions assumed where the scope declares none[0m
+  [90mResults     :[0m [31mverified: a weakness to fix[0m[90m · [0m[91mundecided · supporting evidence: review the comparison[0m[90m · [0m[33mundecided: check again[0m
+                [90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m19 ready[0m[90m · [0m[90m21 conditional[0m[90m · [0m[33m19 uncertain[0m[90m · [0m[33m3 blocked[0m[90m · [0m[90m57 unsupported[0m
+  [90mTime share :[0m [1m30.5s per scheduled finding on average[0m
+
+[1mTest plan[0m     59 of 62 findings will be tested (68 runs with their variants)
+
+  [1mSQL injection[0m[90m · 3 findings[0m
+  T-010  [90mcritical[0m  SQL injection in product search query — routes/search.ts:23[90m · GET /rest/products/search · conditional[0m
+  T-011  [90mcritical[0m  SQL injection in product search query — routes/search.ts:23[90m · GET /rest/products/search[0m
+  T-009  [90mcritical[0m  SQL injection in login query allows authentication bypass — routes/login.ts:34[90m · POST /rest/user/login · 3 variants ·[0m
+                   [90mconditional[0m
+
+  [1mNoSQL injection[0m[90m · 6 findings[0m
+  T-041  [90mhigh    [0m  NoSQL injection in product review lookup — routes/showProductReviews.ts:36[90m · GET /rest/products/{id}/reviews ·[0m
+                   [90mconditional[0m
+  T-043  [90mhigh    [0m  NoSQL $where injection in order tracking[90m · conditional[0m
+                   [90mvariant-001  GET /rest/track-order/:id  id (path)[0m
+                   [90mvariant-002  GET /rest/products/:id/reviews  id (path)[0m
+                   [90mvariant-003  GET /rest/track-order/{id}  id (path)[0m
+  T-044  [90mhigh    [0m  NoSQL operator injection in review update — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews · 2[0m
+                   [90mvariants · conditional[0m
+  T-040  [90mhigh    [0m  Input in executable NoSQL predicate — routes/showProductReviews.ts:36[90m · no request in the assessment · uncertain[0m
+  T-042  [90mhigh    [0m  Input in executable NoSQL predicate — routes/trackOrder.ts:18[90m · no request in the assessment · uncertain[0m
+  T-097  [90mmedium  [0m  NoSQL operator injection in review like — routes/likeProductReviews.ts:25[90m · POST /rest/products/reviews[0m
+
+  [1mCross-Site Scripting (XSS)[0m[90m · 11 findings[0m
+  T-006  [90mmedium  [0m  Angular Sanitizer Bypass DOM XSS[90m · conditional[0m
+                   [90mvariant-002  GET /#/search?q={html_probe}  q (query)[0m
+                   [90mvariant-001  POST /api/Feedbacks  comment (json)[0m
+                   variant-001: The proof browser navigates with GET; a payload in the write's own response is proven by rendering that
+                   recorded response, a stored payload by a page that renders it.
+  T-032  [90mhigh    [0m  Stored XSS in feedback gallery on About page — about.component.ts:120[90m · no request in the assessment · uncertain[0m
+  T-033  [90mhigh    [0m  Stored XSS in administration user — administration.component.ts:92[90m · no request in the assessment · uncertain[0m
+  T-034  [90mhigh    [0m  Stored XSS in product descriptions — search-result.component.ts:113[90m · no request in the assessment · uncertain[0m
+  T-035  [90mhigh    [0m  DOM XSS from search query trusted as HTML — search-result.component.ts:146[90m · no request in the assessment · uncertain[0m
+  T-078  [90mmedium  [0m  Stored unsanitized client IP header value — routes/saveLoginIp.ts:32[90m · no request in the assessment · uncertain[0m
+  T-080  [90mmedium  [0m  DOM XSS — data-export.component.ts:72[90m · no request in the assessment · uncertain[0m
+  T-081  [90mmedium  [0m  DOM XSS from last login IP in token — last-login-ip.component.ts:40[90m · no request in the assessment · uncertain[0m
+  T-082  [90mmedium  [0m  DOM XSS from order ID in track result — track-result.component.ts:49[90m · no request in the assessment · uncertain[0m
+  T-136  [90mlow     [0m  Sanitizer bypass on captcha markup rendered — data-export.component.ts:58[90m · no request in the assessment · uncertain[0m
+  T-137  [90mlow     [0m  Unquoted HTML attribute with templated email — views/dataErasureForm.hbs:38[90m · no request in the assessment · uncertain[0m
+
+  [1mAccess control[0m[90m · 27 findings[0m
+  T-004  [90mcritical[0m  Missing basket ownership checks across basket routes[90m · POST /api/BasketItems (prepares) · conditional[0m
+                   [90mvariant-001  GET /rest/basket/{id}  id (path)[0m
+                   [90mvariant-002  PUT /api/BasketItems/:id  id (path), BasketId (json), quantity (json)[0m
+  T-001  [90mcritical[0m  Missing ownership checks on basket items, memories, wallet and order history[90m · PUT /api/BasketItems/:id, POST[0m
+                   [90m/api/BasketItems (prepares) · conditional[0m
+  T-049  [90mhigh    [0m  Any authenticated user can list all user accounts — server.ts:393[90m · GET /api/Users[0m
+  T-051  [90mhigh    [0m  Unauthenticated listing and download of sensitive — routes/logfileServer.ts:14[90m · ALL /ftp/quarantine/:file, ALL[0m
+                   [90m/encryptionkeys/:file[0m
+  T-061  [90mhigh    [0m  Unauthenticated read of any recycle record by id — server.ts:418[90m · GET /api/Recycles/:id, POST /api/Recycles (prepares)[0m
+                   [90m· conditional[0m
+  T-065  [90mhigh    [0m  Log and encryption key files served — routes/logfileServer.ts:14[90m · ALL /encryptionkeys/:file, ALL /support/logs/:file[0m
+  T-005  [90mhigh    [0m  Missing ownership checks on address, passkey and basket routes[90m · PUT /api/Addresss/:id, POST /api/Addresss (prepares) ·[0m
+                   [90mconditional[0m
+  T-030  [90mhigh    [0m  Passkey registration overwrites another user's — routes/passkey.ts:142[90m · POST /rest/passkey/register-verify[0m
+  T-059  [90mhigh    [0m  Any user can edit any product review — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews[0m
+  T-067  [90mhigh    [0m  Any authenticated user can create products without a role check — server.ts:399[90m · POST /api/Products[0m
+  T-068  [90mhigh    [0m  Unauthenticated product update — server.ts:538[90m · PUT /api/Products/:id, POST /api/Products (prepares) · conditional[0m
+  T-069  [90mhigh    [0m  Missing authorization on generated PUT endpoints — server.ts:540[90m · PUT /api/Products/:id, POST /api/Products (prepares),[0m
+                   [90mPOST /api/Hints (prepares) · conditional[0m
+  T-070  [90mhigh    [0m  Sensitive Routes Registered Without Authentication Middleware[90m · POST /rest/web3/submitKey, POST /profile[0m
+  T-099  [90mmedium  [0m  Authentication details endpoint lists all — routes/authenticatedUsers.ts:12[90m · conditional[0m
+                   [90mvariant-001  GET /rest/user/authentication-details[0m
+                   [90mvariant-002  GET /rest/user/authentication-details  Authorization (header)[0m
+                   variant-002: The declared input needs a custom header, which the test tools cannot set; an evidenced alternative is
+                   needed.
+  T-105  [90mmedium  [0m  Unauthenticated application configuration — routes/appConfiguration.ts:15[90m · GET /rest/admin/application-configuration ·[0m
+                   [90mconditional[0m
+  T-108  [90mmedium  [0m  Unauthenticated access log browsing and download — routes/logfileServer.ts:14[90m · GET /support/logs/{file}[0m
+  T-121  [90mmedium  [0m  Order tracking returns orders without checking — routes/trackOrder.ts:18[90m · GET /rest/track-order/:id[0m
+  T-122  [90mmedium  [0m  Basket items readable and deletable across users — server.ts:538[90m · GET /api/BasketItems/:id, POST /api/BasketItems[0m
+                   [90m(prepares) · conditional[0m
+  T-127  [90mmedium  [0m  Unauthenticated metrics endpoint exposes operational data — server.ts:714[90m · GET /metrics[0m
+  T-128  [90mmedium  [0m  Metrics endpoint exposed without authentication — server.ts:769[90m · GET /metrics · conditional[0m
+  T-076  [90mmedium  [0m  Unauthenticated review creation — routes/createProductReviews.ts:26[90m · PUT /rest/products/:id/reviews[0m
+  T-120  [90mmedium  [0m  Basket item ownership check bypassed by duplicate — routes/basketItems.ts:42[90m · POST /api/BasketItems[0m
+  T-123  [90mmedium  [0m  Security answer creation accepts any user id — server.ts:538[90m · POST /api/SecurityAnswers · conditional[0m
+  T-125  [90mmedium  [0m  Chatbot coupon tool has no server-side permission — routes/chat.ts:185[90m · POST /rest/chat · conditional[0m
+  T-126  [90mmedium  [0m  Any authenticated user can delete feedback — server.ts:538[90m · DELETE /api/Feedbacks/:id · conditional[0m
+  T-107  [90mmedium  [0m  Encryption key files served without authentication — routes/keyServer.ts:14[90m · no request in the assessment · uncertain[0m
+  T-060  [90mhigh    [0m  Any authenticated user can read other users' records — server.ts:395[90m · GET /api/Users/:id, POST /api/Users (prepares) ·[0m
+                   [90muncertain[0m
+                   variant-001: The declared input needs a custom header, which the test tools cannot set; an evidenced alternative is
+                   needed.
+
+  [1mCode injection[0m[90m · 4 findings[0m
+  T-016  [90mcritical[0m  Code injection — routes/userProfile.ts:65[90m · POST /profile · conditional[0m
+  T-058  [90mcritical[0m  Code execution — routes/userProfile.ts:65[90m · GET /profile[0m
+  T-057  [90mhigh    [0m  Untrusted order lines evaluated in notevil sandbox — routes/b2bOrder.ts:23[90m · POST /b2b/v2/orders[0m
+  T-089  [90mmedium  [0m  Expression evaluation in B2B order endpoint — routes/b2bOrder.ts:23[90m · POST /b2b/v2/orders[0m
+
+  [1mTemplate injection[0m[90m · 2 findings[0m
+  T-072  [90mhigh    [0m  Template injection — routes/userProfile.ts:90[90m · GET /profile[0m
+  T-045  [90mhigh    [0m  Input compiled as template source — routes/userProfile.ts:90[90m · no request in the assessment · uncertain[0m
+
+  [1mServer-Side Request Forgery (SSRF)[0m[90m · 1 finding[0m
+  T-054  [90mhigh    [0m  Server-side request forgery — routes/profileImageUrlUpload.ts:24[90m · conditional[0m
+                   [90mvariant-001  POST /profile/image/url  imageUrl (json)[0m
+                   [90mvariant-002  POST /profile/image/url  imageUrl (form)[0m
+
+  [1mPath traversal[0m[90m · 3 findings[0m
+  T-037  [90mhigh    [0m  Data erasure layout injection and path traversal[90m · no request in the assessment · uncertain[0m
+  T-038  [90mhigh    [0m  Zip upload path traversal on extraction — routes/fileUpload.ts:34[90m · no request in the assessment · uncertain[0m
+  T-103  [90mmedium  [0m  Path traversal — routes/dataErasure.ts:104[90m · no request in the assessment · uncertain[0m
+
+  [1mOpen redirect[0m[90m · 2 findings[0m
+  T-075  [90mmedium  [0m  Open redirect — routes/redirect.ts:18[90m · GET /redirect[0m
+  T-079  [90mmedium  [0m  Redirect allow-list bypass — lib/insecurity.ts:136[90m · no request in the assessment · uncertain[0m
+
+[1mNot testable[0m  3 findings need what this run does not have (--test-all tries anyway)
+  [33msession check[0m  T-048, T-100, T-111 [90m→ identify the session cookie in session_checks in the scope file[0m
+  [90mhow to provide each, with lines to copy: appsec-verifier preflight, or docs/cli.md (Scope file)[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2:
+                 readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0062
+
+[90;1mTIME      FINDING      EVENT    PROGRESS  ELAPSED     ETA   BUDGET  DETAIL[0m
+[90m17:43:40[0m  1/59 T-010   [33m⚠      [0m  [90m      0%      39s           29m21s[0m  [33mstep 21[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[33mEstimated time to finish (1h27m) exceeds the remaining time budget (28m36s). Some findings may go untested.[0m
+[90m17:44:26[0m  [1m1/59 T-010 [0m  [31mdone   [0m  [90m      1%    1m24s  ~1h27m   28m36s[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 1m18s ·
+                                                                    run [95m$0.27[0m of $30.00 at API prices · engine error only for the syntax
+                                                                    break
+  1/59 findings · 1/68 variants attempted · [33mshort by 59m00s[0m
+[90m17:44:43[0m  2/59 T-011   [33m↻      [0m  [90m      1%    1m41s  ~1h27m   28m19s[0m  [33mstep 2[0m[33m · [0m[33mTest UNION SELECT injection via marker in search query[0m
+                                                                             [33mparameter.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: "%'" does not match[0m
+                                                                             [90m'^[\\s\'")(]*$'[0m[90m · [0m[90mrun [0m[95m$0.31[0m
+                                                                             [90mwhy: Source confirms raw string concatenation of q into SQL[0m
+                                                                             [90mwith no sanitization at the sink. A UNION SELECT marker test[0m
+                                                                             [90mproves a read primitive without needing real data, matching[0m
+                                                                             [90mthe finding's described UNION-based attack.[0m
+[90m17:45:12[0m  2/59 T-011   [33m⚠      [0m  [90m      1%    2m10s  ~1h26m   27m50s[0m  [33mstep 22[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m17:45:45[0m  [1m2/59 T-011 [0m  [31mdone   [0m  [90m      3%    2m44s  ~1h26m   27m16s[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 1m20s ·
+                                                                    run [95m$0.49[0m of $30.00 at API prices · engine error only for the syntax
+                                                                    break
+  2/59 findings · 2/68 variants attempted · [33mshort by 59m44s[0m
+[90m17:45:59[0m  3/59 T-009   [33m↻      [0m  [90m      3%    2m58s  ~1h26m   27m02s[0m  [33mstep 15[0m[33m · [0m[33mTesting SQL injection login bypass via crafted email[0m
+                                                                              [33mpredicate[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: login-bypass proof needs an operator-declared[0m
+                                                                              [90mauth_checks protected resource[0m
+                                                                              [90mwhy: This finding requires proving auth bypass via SQL[0m
+                                                                              [90minjection in the login email field, so I use sql_template[0m
+                                                                              [90mwith a predicate placeholder and auth_artifact true to let[0m
+                                                                              [90mthe Verifier check whether true-predicate controls yield a[0m
+                                                                              [90musable token while false controls and baseline do not.[0m
+[90m17:46:48[0m  4/59 T-041   [33m↻      [0m  [90m      5%    3m47s  ~1h13m   26m13s[0m  [33mstep 1[0m[33m · [0m[33mTesting NoSQL $where injection via product id path param[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                             [90mtext for a literal text a recorded page or text answer shows[0m[90m ·[0m
+                                                                             [90mmodel 15s[0m[90m · [0m[90mrun [0m[95m$0.68[0m
+                                                                             [90mwhy: Per finding description the id is concatenated into a[0m
+                                                                             [90m$where expression for reviews lookup. Using[0m
+                                                                             [90mjs_predicate_template with baseline id=1 lets the Verifier[0m
+                                                                             [90mgenerate true/false predicate controls to check if the[0m
+                                                                             [90mresponse (reviews list) differs consistently, confirming[0m
+                                                                             [90minjection without needing source read access since that tool[0m
+                                                                             [90mis unavailable here.[0m
+[90m17:47:36[0m  [1m4/59 T-041 [0m  [31mdone   [0m  [90m      6%    4m35s  ~1h11m   25m25s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m04s ·
+                                                                    run [95m$0.93[0m of $30.00 at API prices · response follows fresh controls
+  4/59 findings · 4/68 variants attempted · projected coverage ~23/59 findings · [33mshort by 46m23s[0m
+[90m17:49:37[0m  6/59 T-044   [90m·      [0m  [90m      8%    6m36s  ~1h17m   23m24s[0m  [95m$1.38[0m of $30.00 · 1 running · 5 of 68 done: T-044 step 4/12
+  5/59 findings · 5/68 variants attempted · projected coverage ~21/59 findings · [33mshort by 54m15s[0m
+[90m17:49:48[0m  6/59 T-044   [33m↻      [0m  [90m      8%    6m47s  ~1h17m   23m13s[0m  [33mstep 10[0m[33m · [0m[33mTesting operator injection on id field of review update.[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                              [90mtext for a literal text a recorded page or text answer shows[0m
+                                                                              [90mwhy: The sink uses req.body.id directly as _id filter with[0m
+                                                                              [90mmulti:true and no validation. An operator object like $ne[0m
+                                                                              [90mshould match many documents instead of one, observable via[0m
+                                                                              [90mresult.modified count. Using operator_challenge=nosql lets[0m
+                                                                              [90mthe tool generate proper membership-style controls for this[0m
+                                                                              [90mJSON input.[0m
+[90m17:50:48[0m  7/59 T-040   [33m↻      [0m  [90m     10%    7m47s  ~1h14m   22m13s[0m  [33mstep 2[0m[33m · [0m[33mTesting NoSQL $where injection on product reviews id parameter[0m
+                                                                             [33m→ [0m[33mfailed[0m
+                                                                             [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                             [90mtext for a literal text a recorded page or text answer shows[0m[90m ·[0m
+                                                                             [90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$1.52[0m
+                                                                             [90mwhy: The source shows req.params.id can flow unsanitized into[0m
+                                                                             [90ma $where string concatenation when the noSqlCommandChallenge[0m
+                                                                             [90mchallenge is active, bypassing Number() coercion via trunc().[0m
+                                                                             [90mI plan a boolean injection test with a js_predicate_template[0m
+                                                                             [90mtargeting the $where clause to see if true/false predicates[0m
+                                                                             [90mproduce stable distinguishable response classes (reviews[0m
+                                                                             [90mpresent vs empty).[0m
+[90m17:51:42[0m  [1m7/59 T-040 [0m  [31mdone   [0m  [90m     11%    8m41s  ~1h14m   21m19s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m21s ·
+                                                                    run [95m$1.78[0m of $30.00 at API prices · response follows fresh controls
+  7/59 findings · 7/68 variants attempted · projected coverage ~21/59 findings · [33mshort by 53m25s[0m
+[90m17:53:43[0m  8/59 T-042   [90m·      [0m  [90m     11%   10m41s  ~1h13m   19m19s[0m  [95m$1.91[0m of $30.00 · 1 running · 7 of 68 done: T-042 step 6/12
+  7/59 findings · 7/68 variants attempted · projected coverage ~20/59 findings · [33mshort by 54m12s[0m
+[90m17:53:56[0m  8/59 T-042   [33m↻      [0m  [90m     11%   10m55s  ~1h13m   19m05s[0m  [33mstep 20[0m[33m · [0m[33mTesting for engine-error control-character probe on NoSQL[0m
+                                                                              [33m$where sink.[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: a NoSQL engine-error proof needs a JSON input; for a[0m
+                                                                              [90mvalue spliced into a server-side JavaScript predicate,[0m
+                                                                              [90mdeclare a boolean plan with js_predicate_template instead[0m[90m ·[0m
+                                                                              [90mrun [0m[95m$1.97[0m
+                                                                              [90mwhy: The AND-chained predicate structure means[0m
+                                                                              [90mthis.orderId==='X' is always false (no known valid orderId[0m
+                                                                              [90mexists), so true/false predicate splits cannot be[0m
+                                                                              [90mdistinguished via boolean difference regardless of execution.[0m
+                                                                              [90mHowever step 2 already showed a lone quote triggers a 500 JS[0m
+                                                                              [90mSyntaxError, matching the error-probe proof form for syntax[0m
+                                                                              [90minjection. Switching to error_probe lets the Verifier run its[0m
+                                                                              [90mbalanced control-character probe and check the engine_error[0m
+                                                                              [90mfield directly, which is the appropriate proof mechanism[0m
+                                                                              [90mgiven the AND-literal constraint.[0m
+[90m17:54:55[0m  8/59 T-042   [33m↻      [0m  [90m     11%   11m54s  ~1h13m   18m06s[0m  [33mstep 26[0m[33m · [0m[33mRe-run NoSQL predicate injection using generated true/false[0m
+                                                                              [33mcontrols[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                              [90mtext for a literal text a recorded page or text answer shows[0m
+                                                                              [90m· [0m[90mrun [0m[95m$2.18[0m
+                                                                              [90mwhy: Previous agent-chosen timing payloads broke syntax (500[0m
+                                                                              [90merrors). The js_predicate_template tool generates well-formed[0m
+                                                                              [90mcomplementary predicates matching the evidenced sink, which[0m
+                                                                              [90mis the proper mechanism for this $where JS injection and[0m
+                                                                              [90mavoids malformed templates.[0m
+[90m17:55:10[0m  8/59 T-042   [33m⚠      [0m  [90m     11%   12m09s  ~1h13m   17m51s[0m  [33mstep 28[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m17:55:10[0m  [1m8/59 T-042 [0m  [33mdone   [0m  [90m     13%   12m09s  ~1h30m   17m51s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 3m28s ·
+                                                                    run [95m$2.23[0m of $30.00 at API prices · Agent stuck · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  8/59 findings · 8/68 variants attempted · projected coverage ~18/59 findings · [33mshort by 1h12m[0m
+[90m17:56:31[0m  9/59 T-097   [33m↻      [0m  [90m     13%   13m30s  ~1h29m   16m30s[0m  [33mstep 16[0m[33m · [0m[33mTesting $ne operator against unrelated review with fresh[0m
+                                                                              [33midentity[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: invalid plan_test arguments: {'$ne':[0m
+                                                                              [90m'nonexistent-vrfba062754'} is not of type 'string', 'number',[0m
+                                                                              [90m'boolean'[0m[90m · [0m[90mrun [0m[95m$2.41[0m
+                                                                              [90mwhy: Previous test with $in against the same id only[0m
+                                                                              [90mreproduced the literal-equivalent match; to show the[0m
+                                                                              [90minjection affects a record not specified, use account-2 (who[0m
+                                                                              [90mhasn't liked review YYettvyrtdTGdt2mR yet) with a $ne[0m
+                                                                              [90moperator that matches any existing review, contrasted with[0m
+                                                                              [90mthe literal nonexistent baseline giving 404. This isolates[0m
+                                                                              [90mthe operator's ability to select an arbitrary record outside[0m
+                                                                              [90mthe intended one.[0m
+[90m17:56:44[0m  9/59 T-097   [33m⚠      [0m  [90m     13%   13m42s  ~1h28m   16m18s[0m  [33mstep 18[0m[33m · [0m[33mStopped after repeated failed actions[0m[33m · [0m[33mrun [0m[95m$2.47[0m
+[90m17:56:44[0m  [1m9/59 T-097 [0m  [33mdone   [0m  [90m     15%   13m42s  ~1h29m   16m18s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 1m33s ·
+                                                                    run [95m$2.47[0m of $30.00 at API prices · Agent stuck
+  9/59 findings · 9/68 variants attempted · projected coverage ~18/59 findings · [33mshort by 1h12m[0m
+[90m17:58:44[0m  11/59 T-032  [90m·      [0m  [90m     16%   15m43s  ~1h21m   14m17s[0m  [95m$2.74[0m of $30.00 · 1 running · 10 of 68 done: T-032 step 8/12
+  10/59 findings · 10/68 variants attempted · projected coverage ~18/59 findings · [33mshort by 1h07m[0m
+[90m17:59:01[0m  11/59 T-032  [33m↻      [0m  [90m     16%   15m59s  ~1h21m   14m01s[0m  [33mstep 8[0m[33m · [0m[33mSubmitting final verdict: not-reproducible, sanitization[0m
+                                                                             [33mblocked stored payload.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid submit_verdict arguments: '' is too short[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$2.79[0m
+                                                                             [90mwhy: Server-side sanitizeHtml stripped the payload to empty[0m
+                                                                             [90mstring before storage (step 4 response), and the About page[0m
+                                                                             [90mshowed no execution (step 5), so the described chain is[0m
+                                                                             [90mblocked.[0m
+[90m17:59:08[0m  11/59 T-032  [33m↻      [0m  [90m     16%   16m07s  ~1h21m   13m53s[0m  [33mstep 9[0m[33m · [0m[33mSubmit not-reproducible verdict with fixed schema.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid submit_verdict arguments: args_json must be one[0m
+                                                                             [90mJSON object without duplicate keys[0m[90m · [0m[90mrun [0m[95m$2.83[0m
+                                                                             [90mwhy: Previous submission failed only due to empty[0m
+                                                                             [90mimage_explanation string violating schema; omitting that[0m
+                                                                             [90moptional field should resolve it while keeping the same[0m
+                                                                             [90mevidence-based verdict.[0m
+[90m17:59:16[0m  11/59 T-032  [33m↻      [0m  [90m     16%   16m15s  ~1h21m   13m45s[0m  [33mstep 10[0m[33m · [0m[33mResubmitting verdict without empty optional field[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: invalid submit_verdict arguments: args_json must be[0m
+                                                                              [90mone JSON object without duplicate keys[0m[90m · [0m[90mrun [0m[95m$2.86[0m
+                                                                              [90mwhy: Previous submission failed schema validation due to[0m
+                                                                              [90mempty image_explanation string; omitting it since verdict is[0m
+                                                                              [90mnot-reproducible, not confirmed, where that field is[0m
+                                                                              [90mirrelevant.[0m
+[90m17:59:24[0m  11/59 T-032  [33m↻      [0m  [90m     16%   16m22s  ~1h21m   13m38s[0m  [33mstep 11[0m[33m · [0m[33mSubmitting not-reproducible verdict with fixed schema[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90merror: invalid submit_verdict arguments: args_json must be[0m
+                                                                              [90mone JSON object without duplicate keys[0m[90m · [0m[90mrun [0m[95m$2.90[0m
+                                                                              [90mwhy: Payload was sanitized server-side before storage,[0m
+                                                                              [90mconfirmed by empty comment in response and no execution in[0m
+                                                                              [90mbrowser_check. Removing the too-short optional[0m
+                                                                              [90mimage_explanation field that caused schema rejection.[0m
+[90m17:59:24[0m  11/59 T-032  [33m⚠      [0m  [90m     16%   16m22s  ~1h21m   13m38s[0m  [33mstep 12[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[90m17:59:24[0m  [1m11/59 T-032[0m  [33mdone   [0m  [90m     18%   16m23s  ~1h24m   13m37s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence unavailable · 1m57s ·
+                                                                    run [95m$2.90[0m of $30.00 at API prices · Agent stuck
+  11/59 findings · 11/68 variants attempted · projected coverage ~18/59 findings · [33mshort by 1h10m[0m
+[90m18:01:25[0m  12/59 T-033  [90m·      [0m  [90m     18%   18m24s  ~1h22m   11m36s[0m  [95m$3.08[0m of $30.00 · 1 running · 11 of 68 done: T-033 step 9/12
+  11/59 findings · 11/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h11m[0m
+[90m18:01:52[0m  [1m12/59 T-033[0m  [33mdone   [0m  [90m     20%   18m50s  ~1h27m   11m10s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 2m28s ·
+                                                                    run [95m$3.22[0m of $30.00 at API prices · No conclusive proof
+  12/59 findings · 12/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h16m[0m
+[90m18:03:52[0m  13/59 T-034  [90m·      [0m  [90m     20%   20m51s  ~1h25m    9m09s[0m  [95m$3.45[0m of $30.00 · 1 running · 12 of 68 done: T-034 step 10/12
+  12/59 findings · 12/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h16m[0m
+[90m18:04:44[0m  [1m13/59 T-034[0m  [33mdone   [0m  [90m     22%   21m43s  ~1h31m    8m17s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 2m52s ·
+                                                                    run [95m$3.59[0m of $30.00 at API prices · No conclusive proof
+  13/59 findings · 13/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h23m[0m
+[90m18:06:44[0m  14/59 T-035  [90m·      [0m  [90m     22%   23m43s  ~1h29m    6m17s[0m  [95m$3.79[0m of $30.00 · 1 running · 13 of 68 done: T-035 step 4/12
+  13/59 findings · 13/68 variants attempted · projected coverage ~16/59 findings · [33mshort by 1h23m[0m
+[90m18:06:56[0m  [1m14/59 T-035[0m  [31mdone   [0m  [90m     23%   23m55s  ~1h31m    6m05s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence high · 2m12s ·
+                                                                    run [95m$3.85[0m of $30.00 at API prices · script executed in the browser · [33m3[0m
+                                                                    [33mopen evidence issues[0m
+  14/59 findings · 14/68 variants attempted · projected coverage ~16/59 findings · [33mshort by 1h25m[0m
+[90m18:07:24[0m  15/59 T-078  [33m↻      [0m  [90m     23%   24m22s  ~1h31m    5m38s[0m  [33mstep 2[0m[33m · [0m[33mCheck if header input can be set another way[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: that context field is unavailable; available:[0m
+                                                                             [90marchitecture, attack_chains, controls_in_place, dependencies,[0m
+                                                                             [90mevidence, evidence_basis, mechanism_trace, prior_results,[0m
+                                                                             [90mscenario, walkthrough[0m[90m · [0m[90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$3.88[0m
+                                                                             [90mwhy: The sink requires setting a custom HTTP header[0m
+                                                                             [90m(true-client-ip), but http_request tool has no headers[0m
+                                                                             [90mparameter and custom headers are stated unavailable. Need to[0m
+                                                                             [90mconfirm no alternate input path before concluding this is[0m
+                                                                             [90muntestable.[0m
+[90m18:08:25[0m  [1m15/59 T-078[0m  [33mdone   [0m  [90m     25%   25m24s  ~1h29m    4m36s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 1m29s ·
+                                                                    run [95m$4.08[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  15/59 findings · 15/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h24m[0m
+[90m18:09:45[0m  16/59 T-080  [33m↻      [0m  [90m     25%   26m44s  ~1h28m    3m16s[0m  [33mstep 8[0m[33m · [0m[33mStore XSS payload in a product review as marked author.[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mPUT /rest/products/1/reviews {"message":"<img src=x[0m
+                                                                             [90monerror=\"alert('vrfaa19d3d5'.concat… as account-1[0m[90m → [0m[90merror:[0m
+                                                                             [90mrequest has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: no route in this finding[0m
+                                                                             [90m· [0m[90mmodel 11s[0m[90m · [0m[90mrun [0m[95m$4.28[0m
+                                                                             [90mwhy: The export includes reviews authored by the logged-in[0m
+                                                                             [90muser's email unsanitized; storing payload there lets us test[0m
+                                                                             [90mthe document.write sink when export is requested.[0m
+[90m18:09:52[0m  16/59 T-080  [33m↻      [0m  [90m     25%   26m51s  ~1h27m    3m09s[0m  [33mstep 9[0m[33m · [0m[33mConfirm PUT reviews route is valid write target[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: only recorded source declarations and application links[0m
+                                                                             [90mor forms supply requests; a source search is not evidence:[0m
+                                                                             [90mread the declaring file with read_source and cite that step[0m[90m ·[0m
+                                                                             [90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$4.31[0m
+                                                                             [90mwhy: Previous write was refused for lacking a declared route;[0m
+                                                                             [90mderiving from the literal server.ts registration found in step[0m
+                                                                             [90m7 should establish this as a valid route for this finding's[0m
+                                                                             [90mwrite.[0m
+[90m18:10:02[0m  16/59 T-080  [33m↻      [0m  [90m     25%   27m01s  ~1h27m    2m59s[0m  [33mstep 11[0m[33m · [0m[33mStore XSS payload via review creation route for own account[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90mPUT /rest/products/1/reviews {"message":"<img src=x[0m
+                                                                              [90monerror=\"alert('vrfaa19d3d5'.concat… as account-1[0m[90m → [0m[90merror:[0m
+                                                                              [90mrequest has no matching route in this finding or its[0m
+                                                                              [90moperator-declared resources; allowed: no route in this[0m
+                                                                              [90mfinding[0m[90m · [0m[90mmodel 4s[0m[90m · [0m[90mrun [0m[95m$4.38[0m
+                                                                              [90mwhy: Route confirmed literally at server.ts:671. Author[0m
+                                                                              [90mmatches account-1's own email to avoid naming another[0m
+                                                                              [90maccount's record. Message contains marker-based payload that[0m
+                                                                              [90mexport later writes via document.write.[0m
+[90m18:10:25[0m  [1m16/59 T-080[0m  [33mdone   [0m  [90m     27%   27m24s  ~1h28m    2m36s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m00s ·
+                                                                    run [95m$4.48[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  16/59 findings · 16/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h26m[0m
+[90m18:12:25[0m  17/59 T-081  [90m·      [0m  [90m     27%   29m24s  ~1h26m      36s[0m  [95m$4.84[0m of $30.00 · 1 running · 16 of 68 done: T-081 step 10/12
+  16/59 findings · 16/68 variants attempted · projected coverage ~16/59 findings · [33mshort by 1h26m[0m
+[90m18:12:32[0m  [1m17/59 T-081[0m  [33mdone   [0m  [90m     28%   29m31s  ~1h28m      29s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence low · 2m07s ·
+                                                                    run [95m$4.91[0m of $30.00 at API prices · No conclusive proof · [33mTechnical QA[0m
+                                                                    [33mneeds attention[0m
+  17/59 findings · 17/68 variants attempted · projected coverage ~17/59 findings · [33mshort by 1h27m[0m
+[90m18:13:01[0m  18/59 T-082  [33m⚠      [0m  [90m     28%   30m00s  ~1h27m       0s[0m  [33mstep 3[0m[33m · [0m[33mstopped by limit: run time budget 1800s exceeded[0m
+[90m18:13:01[0m  [1m18/59 T-082[0m  [33mdone   [0m  [90m     30%   30m00s  ~1h23m       0s[0m  [33mmedium[0m · [33;1m? undecided[0m · confidence unavailable · 29s ·
+                                                                    run [95m$4.94[0m of $30.00 at API prices · Time limit
+  18/59 findings · 18/68 variants attempted · projected coverage ~18/59 findings · [33mshort by 1h23m[0m
+[90m18:13:01[0m  [1m3/59 T-009 [0m  [31mdone   [0m  [90m     30%   30m00s               0s[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 47s ·
+                                                                    run [95m$4.94[0m of $30.00 at API prices · 1/3 variants tested · engine error
+                                                                    only for the syntax break
+  18/59 findings · 18/68 variants attempted
+[90m18:13:01[0m  [1m5/59 T-043 [0m  [31mdone   [0m  [90m     30%   30m00s               0s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m42s ·
+                                                                    run [95m$4.94[0m of $30.00 at API prices · 1/3 variants tested · response
+                                                                    follows fresh controls
+  18/59 findings · 18/68 variants attempted
+[90m18:13:01[0m  [1m6/59 T-044 [0m  [31mdone   [0m  [90m     30%   30m00s               0s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m02s ·
+                                                                    run [95m$4.94[0m of $30.00 at API prices · 1/2 variants tested · engine error
+                                                                    only for the syntax break
+  18/59 findings · 18/68 variants attempted
+[90m18:13:01[0m  [1m10/59 T-006[0m  [31mdone   [0m  [90m     30%   30m00s               0s[0m  [33mmedium[0m · [31;1m● verified[0m · confidence high · 43s ·
+                                                                    run [95m$4.94[0m of $30.00 at API prices · 1/2 variants tested · script
+                                                                    executed in the browser
+  18/59 findings · 18/68 variants attempted
+[90m18:13:01[0m  10/59 T-006  [95mrating [0m  [90m     30%   30m00s               0s[0m  [1mseverity Medium → High[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                    [90mchecked proof[0m
+
+[1mResults[0m
+
+[31;1mVerified (9)[0m
+  [31;1m●[0m T-010  critical  SQL injection in product search query
+  [31;1m●[0m T-011  critical  SQL injection in product search query
+  [31;1m●[0m T-009  critical  SQL injection in login query allows authentication bypass[90m  1 verified, 2 not attempted[0m
+  [31;1m●[0m T-041  high      NoSQL injection in product review lookup
+  [31;1m●[0m T-043  high      NoSQL $where injection in order tracking[90m  1 verified, 2 not attempted[0m
+  [31;1m●[0m T-044  high      NoSQL operator injection in review update[90m  1 verified, 1 not attempted[0m
+  [31;1m●[0m T-040  high      Input in executable NoSQL predicate
+  [31;1m●[0m T-035  high      DOM XSS from search query trusted as HTML
+    [33m3 open evidence issues[0m
+  [31;1m●[0m T-006  medium    Angular Sanitizer Bypass DOM XSS[90m  1 verified, 1 not attempted[0m
+
+[33mUndecided (9)[0m
+  [33m?[0m T-042  high      Input in executable NoSQL predicate[90m  Agent stuck[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-032  high      Stored XSS in feedback gallery on About page[90m  Agent stuck[0m
+  [33m?[0m T-033  high      Stored XSS in administration user[90m  No conclusive proof[0m
+  [33m?[0m T-034  high      Stored XSS in product descriptions[90m  No conclusive proof[0m
+  [33m?[0m T-097  medium    NoSQL operator injection in review like[90m  Agent stuck[0m
+  [33m?[0m T-078  medium    Stored unsanitized client IP header value[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-080  medium    DOM XSS[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-081  medium    DOM XSS from last login IP in token[90m  No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [33m?[0m T-082  medium    DOM XSS from order ID in track result[90m  Time limit[0m
+
+[90mNot attempted (41)[0m
+  41  Time limit. Continue with --resume and a higher --max-duration.
+
+[90mMissing prerequisites (3)[0m
+  3  Session check
+
+[90m  57 unsupported or incomplete findings not listed (--print lists them)[0m
+
+[1mDone[0m
+  [90mReport           :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/verification.html[0m
+                     [90m(HTML; Markdown: verification.md)[0m
+  [90mData             :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/verification.yaml[0m
+                     [90m(YAML, for --resume and export)[0m
+  [90mEvidence         :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/evidence/[0m
+  [90mRun              :[0m [1m30m03s · 155 model calls · 433 requests · $4.94 of $30.00 at API prices[0m
+  [90mStatus           :[0m [1mPartial · time limit reached[0m
+  [90mCoverage         :[0m [1m18/59 scheduled findings started[0m[90m (30%) · 18/68 runs including variants[0m
+  [90mUndecided        :[0m [1m5 other · 3 no progress · 1 limit reached[0m[90m (by attempt)[0m
+  [90mTest agent       :[0m [1m115 model calls · 1027.49s · $3.1357 at API prices[0m
+  [90mTechnical QA     :[0m [1m8 model calls · 112.91s · $0.4994 at API prices[0m
+  [90mPresentation     :[0m [1m16 model calls · 189.25s · $0.7563 at API prices[0m
+  [90mEvidence QA      :[0m [1m13 model calls · 148.81s · $0.5370 at API prices[0m
+  [90mAction log       :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/agent-log.jsonl[0m
+  [90mDebug file       :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/failed-findings.json[0m
+                     [90m(private: why the test of 3 findings failed)[0m
+  [90mConsole          :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/console.log[0m
+  [90mAnnotated        :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/appsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/appsec-assessment-juice-shop-standard.annotated.html,[0m
+                     [90m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/appsec-assessment-juice-shop-standard.annotated.md[0m
+                     [90m(may show target data; review before sharing)[0m
+  [90mGuide            :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261222-155709/verification/README.md[0m
+  [90mVerdicts         :[0m [31m9 verified[0m[90m · [0m[33m9 undecided[0m[90m · [0m[90m44 not tested[0m[90m · [0m[90m57 unsupported or incomplete[0m
+  [90mReview           :[0m [33mT-042 (Technical QA needs attention)[0m[90m · [0m[33mT-035 (3 open evidence issues)[0m[90m · [0m[33mT-078 (Technical QA needs attention)[0m
+                     [33mT-080 (Technical QA needs attention)[0m[90m · [0m[33mT-081 (Technical QA needs attention)[0m
