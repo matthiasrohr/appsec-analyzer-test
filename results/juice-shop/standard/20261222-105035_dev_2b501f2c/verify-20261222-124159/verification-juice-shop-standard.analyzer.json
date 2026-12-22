@@ -1,0 +1,722 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-22T12:42:21.154889Z",
+    "verifier_version": "0.1.0a1 (83a31066, 2026-12-22)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261222-105035_dev_2b501f2c/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "07fd1349e4bdae300056dfc7d2232eadbe4243d749d9a3aa5fdc5b31eb7ee213",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/dataerasure.ts|CWE-22",
+      "instance": "routes/dataErasure.ts:107",
+      "class": "path-traversal",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "POST /dataerasure accepts a layout parameter that is passed through path.resolve and a weak substring deny-list before being used in res.render, allowing arbitrary local file read. Step 6 used a relative traversal path '../verifier-marker.txt' as the layout value while authenticated as account-1; the server returned HTTP 200 with body '[marker-file]......', confirming the operator-placed marker file at /juice-shop/verifier-marker.txt was read and rendered, with no dot segments in the URL path itself (traversal was in the body parameter).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T12:43:38.592842Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-033-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "routes/fileupload.ts|CWE-22",
+      "instance": "routes/fileUpload.ts:34",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The vulnerable extraction code (routes/fileUpload.ts:30-34) only executes when challenges.fileWriteChallenge is enabled (gated by utils.isChallengeEnabled). Step 7 queried the challenge status but returned an empty data array, so the runtime enablement state of fileWriteChallenge could not be confirmed. Additionally, exploiting this finding requires posting a real multipart/form-data request with a binary zip file part containing a crafted entry path; the available http_request tool only supports JSON or form-urlencoded bodies, not multipart file uploads, so a genuine zip upload with a traversal entry cannot be constructed with the tools available. Without confirming the prerequisite challenge is active and without the capability to send a real zip file upload, this finding cannot be proven or disproven at runtime.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T12:47:02.848614Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-097",
+      "match_key": "routes/fileserver.ts|CWE-22",
+      "instance": "routes/fileServer.ts:32",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The exploit requires an actual null byte (0x00) within the :file path segment, which must appear as a literal %00 in the URL since Express decodes it exactly once via decodeURIComponent. Two attempts to send this (percent-encoded %00 and a raw \\x00 character) were both refused by the http_request tool itself as 'out of scope: ambiguous (encoded separator)' or 'unparseable URL', before any request reached the target. No alternative encoding exists that would produce a genuine null byte server-side without being caught by the same refusal rule: double-encoding (%2500) would only decode to a literal '%00' string, not an actual null byte, and would not trigger the cutOffPoisonNullByte bypass described in the source (routes/fileServer.ts lines 26-32). Source review confirms the vulnerable logic exists (extension check before null-byte truncation), but this is a static code finding, not a request outcome. Because the test harness itself blocks the only valid encoding needed to exercise this path, the finding cannot be proven or disproven at runtime within the available tooling.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T12:48:18.804954Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-096",
+      "match_key": "routes/dataerasure.ts|CWE-22",
+      "instance": "routes/dataErasure.ts:107",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the vulnerable sink at routes/dataErasure.ts:107 (weak substring blacklist on req.body.layout used as render layout, gated by utils.isChallengeEnabled(challenges.lfrChallenge)). However, attempts to send the required POST to /dataerasure (and /dataerasure/) with a layout traversal payload were refused by the controller as not matching an allowed/evidenced route, and derive_request also refused because no prior POST to that path exists in the record. A POST to '/' (not the vulnerable route) returned the normal index page, which does not exercise the sink. No prerequisite check confirmed whether the lfrChallenge gate is enabled, and no successful write to the actual vulnerable endpoint was permitted within the remaining budget, so the marker file could not be retrieved through this sink.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T12:50:27.543147Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "routes/profileimageurlupload.ts|CWE-918",
+      "instance": "routes/profileImageUrlUpload.ts:24",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T12:51:11.425884Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:512",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": "low",
+      "rationale": "The finding's only request is DELETE /rest/passkey/credentials/:id. The Verifier's tooling explicitly refuses to send DELETE requests (schema rejects it in plan_test's change.method and http_request intrusive writes are limited to POST/PUT/PATCH per VER-014), and no proof method exists that covers a delete-only IDOR without performing the delete. There is no alternative read-based route or GET that could substitute for proving unauthorized deletion of another user's passkey credential. Therefore this finding cannot be tested under the current constraints.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "Account-1 created product 57 with marker vrfbfeaeb924afce441 (step2), confirmed via GET (step3). An unauthenticated PUT /api/Products/57 request changed description to second_marker vrfbfeaeb924afce441 without any credentials (step4), and account-1's subsequent GET shows the change persisted (step5). This proves PUT /api/Products/:id has no access control: any anonymous caller can modify another user's product.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and a request without a login wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-22T12:53:15.121981Z",
+      "result_ref": "VF-007",
+      "evidence_ref": "evidence/T-062-31b4a416592c2cc6-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-064",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:679",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: declare an access-control plan using an operator-supplied test resource. Agent's claim: server.ts:679 registers POST /rest/web3/submitKey via checkKeys() with no authentication middleware (read_source steps 2-4 confirm no isAuthorized/denyAll wrapper). Runtime test shows an anonymous request (step 5) and an authenticated account-1 request (step 7) to the same route with identical body produce byte-identical responses (same body_sha256, status 401, identical message/status object), demonstrating the sensitive state-changing handler (which can flip challenges.nftUnlockChallenge.solved) is reachable without any credential and treats anonymous and authenticated callers identically. This matches the cross-identity-contrast proof: access without credentials gets an account's identical answer, confirming the route requires no signed-in session despite being a state-changing operation on a sensitive resource.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T12:56:24.842106Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-094",
+      "match_key": "routes/authenticatedusers.ts|CWE-200",
+      "instance": "routes/authenticatedUsers.ts:25",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The endpoint requires authentication (401 without credentials, step 3), which differs from the account's 200 response (step 2), so the required cross-identity-contrast proof (identical answer without credentials) cannot be established. The finding's actual claim - that a low-privileged customer sees admin-level full user data - would need a signed_in-vs-reference(admin) comparison, but the tool refused that plan configuration for this proof method (step 6), leaving no permitted mechanism to establish the privileged-only exposure. No further evidenced route or test_resource is available within the allowed proof methods to confirm or refute the finding.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T12:57:37.161053Z",
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-098",
+      "match_key": "routes/memory.ts|CWE-200",
+      "instance": "routes/memory.ts:24",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "GET /rest/memories returned identical 200 responses (length 6183) both for signed-in account-1 and for unauthenticated requests, while a random adjacent path without credentials returned a 500, confirming the endpoint lacks authorization and exposes joined memory+user data to anonymous callers.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/memories",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-22T12:58:29.882959Z",
+      "result_ref": "VF-010",
+      "evidence_ref": "evidence/T-098-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-111",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:638",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "account-1 and account-2, both normal non-admin authenticated users, received an identical 200 response (length 8953) to GET /rest/user/authentication-details as admin-1 did, while an unauthenticated request was rejected with 401 and a random adjacent path returned a 500. This matches the cross-identity-contrast pattern: non-admin users get the same privileged data as admin, proving the missing role check at server.ts:638.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/rest/user/authentication-details",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-22T13:00:25.941250Z",
+      "result_ref": "VF-011",
+      "evidence_ref": "evidence/T-111-eaf926c9c5409133-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-115",
+      "match_key": "routes/trackorder.ts|CWE-639",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The existing-record proof for T-115 requires each normal account to have at least one known order to test ownership checks on /rest/track-order/:id. Both account-1 and account-2 /rest/order-history calls returned empty order lists (steps 5 and 7), so no concrete orderId exists for either account to use in the cross-identity-contrast test. The finding declares only the track-order route itself, with no evidenced order-creation route in scope for this finding, so there is no way to obtain a legitimate orderId for either test account without going outside the finding's declared/evidenced routes. This is a missing prerequisite (no test resource), not a negative result: we cannot confirm or refute the ownership-check bypass without an order record to attempt to read cross-account.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:02:54.396958Z",
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-116",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:418",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the owner's read does not show the marker. Agent's claim: account-1 created Recycle record id=10 (step2). GET /api/Recycles/10 as account-1 (step3), unauthenticated (step4), and as account-2 (step5) all returned byte-identical data including UserId:1 and AddressId:1, proving the endpoint performs no ownership check and leaks another user's record to any caller including no credentials at all.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:05:09.142791Z",
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-118",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:393",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "A normal account (account-1, account-2) received an identical response (length 6911) to GET /api/Users as the privileged admin-1 account, proving the user list is exposed to any authenticated caller regardless of role. Without credentials the request was rejected with 401, and a random path returned 500, confirming the match is specific to the real endpoint and not a generic response.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/Users",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-22T13:05:57.306535Z",
+      "result_ref": "VF-014",
+      "evidence_ref": "evidence/T-118-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-120",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:411",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/Complaints",
+        "scope": "cited requests only, on a resource account-1 created; the record with the marker stays on the target"
+      },
+      "verified_at": "2026-12-22T13:08:10.613182Z",
+      "result_ref": "VF-015",
+      "evidence_ref": "evidence/T-120-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-122",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:714",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: without credentials: the request without credentials did not receive the identical answer admin-1 received; an answer that changes between requests or names the signed-in user is never identical; if it changes between requests, a test_resources entry with anonymous_only: true and a text the answer always shows can prove it; with the privileged account: a request without a role got a 2xx answer, so the privileged-function comparison cannot confirm this finding; missing authentication is proven by the comparison without credentials (signed_in) or a configured test_resource. Agent's claim: GET /metrics returns HTTP 200 with the full Prometheus metrics body (request counts, upload counters, challenge statistics families) identically structured for an unauthenticated caller (step 5), account-1 (step 3), account-2 (step 4), and admin-1 (step 2). The endpoint is a live metrics scrape so byte-for-byte equality of counter values across sequential requests is not possible by design, but the metric family set, HELP/TYPE declarations, and overall structure are the same regardless of identity, and no distinct unauthenticated-only content (e.g., a 401/403) was ever returned. This shows the route performs no authentication or role check: any caller, including one with no credentials at all, obtains the same operational metrics data that a privileged admin account obtains. The random-path control (step 6) returned a different, unrelated 200 (9984 bytes, different content) confirming /metrics is a distinct, intentionally-registered route rather than a generic catch-all, and that the identical structural response at /metrics specifically is due to the missing auth check on that route.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:10:37.480633Z",
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-123",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:769",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: GET /metrics returns 200 for admin-1, account-1, account-2 and unauthenticated requests alike, all exposing the same Prometheus metric set (counters, gauges for uploads, HTTP status counts, startup durations) with no auth guard rejecting any role. This is consistent with the finding: no authentication check exists on /metrics. However the required cross-identity-contrast proof mechanism demands a byte-identical response between the unauthenticated request and the privileged account's response; since /metrics counters (http_requests_count, startup durations) change between requests due to live traffic, no two captures can be exactly identical, and no test_resources entry with an anonymous_only marker was configured to work around this. The automated proof check therefore could not certify equality even though the status codes, content structure, and metric families observed across all four identities (steps 2-6) are the same and access was granted without any credential in every case. This is a tooling/proof-mechanism limitation rather than evidence against the vulnerability, but it means the proof requirement is not met within the available budget. Earlier proof attempt was not accepted: without credentials: the request without credentials did not receive the identical answer admin-1 received; an answer that changes between requests or names the signed-in user is never identical; if it changes between requests, a test_resources entry with anonymous_only: true and a text the answer always shows can prove it; with the privileged account: a request without a role got a 2xx answer, so the privileged-function comparison cannot confirm this finding; missing authentication is proven by the comparison without credentials (signed_in) or a configured test_resource",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:12:29.134119Z",
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-113",
+      "match_key": "server.ts|CWE-285",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": "low",
+      "rationale": "The finding's only named request is DELETE /api/Feedbacks/:id, which deletes a record by identifier. The Verifier's tooling never sends DELETE requests (VER-014 restriction), and no proof method (own-resource, write-proof, existing-record, or function-read) covers a delete operation. plan_test rejected the attempt with an explicit schema error stating DELETE is not supported. Without an alternate evidenced route (e.g., a POST/PUT/PATCH that could substitute for testing the access-control gap), there is no permitted way to exercise or verify this finding's behavior, so it must be reported as not-attempted rather than guessed at.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-114",
+      "match_key": "routes/dataexport.ts|CWE-639",
+      "instance": "routes/dataExport.ts:33",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires two accounts whose e-mail addresses collide after vowel-masking so that POST /rest/user/data-export for one account returns the other's orders. The two available pre-existing identities (account-1: jim@juice-sh.op, account-2: bender@juice-sh.op) do not collide (checked in step 6: masks j*m@j**c*-sh.*p vs b*nd*r@j**c*-sh.*p differ). Registering a new account via POST /api/Users with a crafted colliding e-mail (e.g. jam@jeoce-sh.ip, which masks identically to jim@juice-sh.op) is theoretically possible, but the available tooling only supports authenticating as the fixed roles account-1, account-2 and admin-1; there is no mechanism in this session to log in as or send the data-export request as a newly self-registered account, so the second half of the cross-identity-contrast test (sending the request as the colliding account and observing account-1's orders) cannot be executed. This is a missing capability/prerequisite, not a negative result: the source code at dataExport.ts:33 does show the masked-email lookup (ordersCollection.find({email: updatedEmail})) which is consistent with the described weakness, but runtime proof across two colliding identities could not be obtained.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:16:04.531429Z",
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-119",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:399",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: plan_test (refused): request has no matching route in this finding or its operator-declared resources; allowed: POST /api/Products",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:17:48.199266Z",
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-121",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:18:02.728660Z",
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-124",
+      "match_key": "routes/basketitems.ts|CWE-863",
+      "instance": "routes/basketItems.ts:42",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the access-control flaw pattern at routes/basketItems.ts:42 (checks basketIds[0], stores basketIds[last]). However, the required proof could not be completed: attempts to have account-2 create a marker-bearing basket item for ProductId 1-5 in basket 3 all failed with stock/quantity-limit errors (steps 10-12,14), and the only valid write attempt lacked the required marker (step 13, rejected for missing marker). No marker-bearing record was ever created in account-2's basket, so the cross-account duplicate-BasketId write by account-1 could not be tested, and no owner read-back with the marker exists.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:20:52.935138Z",
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-101",
+      "match_key": "server.ts|CWE-548",
+      "instance": "server.ts:304",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at server.ts:304 shows /support/logs registered with serveIndexMiddleware/serveIndex before any auth middleware, consistent with the described unauthenticated directory listing. However, every attempt to issue the actual GET request or an access-control plan_test against /support/logs (and /support/logs/) was refused by the controller as having no matching route for this finding, and derive_request was also refused since no prior recorded GET to this path exists. Without a runtime request, the finding's live exposure could not be verified; only the static source evidence supports the hypothesis.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:22:58.838390Z",
+      "result_ref": "VF-023",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/about/about.component.ts:120",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the browser did not complete an unblocked execution attempt. Agent's claim: The POST /api/Feedbacks write (step 7) submitted the payload comment containing the required marker-calling script, but the server's own response (steps 7 and 9) shows the stored/returned comment field was empty string, not the submitted HTML - indicating server-side sanitization/stripping of the comment field before storage, contrary to the finding's premise that only client-side trust is at play. The subsequent browser_check of /#/about (step 8) did not show the payload executing, and no execution context or dialog firing the marker was recorded. Because the server discarded the HTML payload rather than storing it, the client's bypassSecurityTrustHtml sink was never reached with attacker content, so the stored-XSS chain described by the finding could not be completed with this test.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:25:16.401898Z",
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "frontend/src/app/administration/administration.component.ts|CWE-79",
+      "instance": "frontend/src/app/administration/administration.component.ts:74",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms the sink: administration.component.ts line 74 uses sanitizer.bypassSecurityTrustHtml on raw user.email interpolated into a span, then binds via innerHTML - this is a genuine unsanitized-at-sink pattern. A stored payload was successfully created via POST /api/Users (step 3) with email containing an onerror handler constructing the required marker expression. However, three browser_check attempts against /#/administration as admin-1 (steps 4, 5, 7) all failed to complete: the headless browser's socket.io polling requests were blocked/timed out repeatedly, preventing the Angular app from fully initializing and rendering the admin table, so no execution_contexts were ever observed and the payload's execution could not be confirmed or denied. This is an environment/tooling limitation (websocket polling blocked in read-only browser mode) rather than evidence about the target's actual vulnerability status. The controller's repetition budget (two identical browser_check attempts) has been exceeded, and no further distinct diagnostic is available within the remaining budget to resolve this. Earlier proof attempt was not accepted: the browser did not complete an unblocked execution attempt",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:27:47.972606Z",
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "frontend/src/app/search-result/search-result.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:113",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: The product description sink at search-result.component.ts:113 uses bypassSecurityTrustHtml without sanitization, and a product with an injected payload was successfully stored via POST /api/Products (step 6, id 58). However, three browser_check attempts against the search page (steps 7, 8, 11) and the hacking-instructor page (step 10) did not show the payload executing \u2014 execution_contexts remained empty and no dialog fired, likely because the stored product was not surfaced on the rendered search results page within the check window or search query did not match the stored record as expected. Per the proof rules, confirmed requires an observed browser execution of the marker; that was not obtained despite a valid stored payload and correct sink identification.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:31:10.508998Z",
+      "result_ref": "VF-026",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "frontend/src/app/search-result/search-result.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:146",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "DOM XSS confirmed: payload in q query param executed in browser via innerHTML sink without sanitization, alert fired with marker value.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T13:32:12.698585Z",
+      "result_ref": "VF-027",
+      "evidence_ref": "evidence/T-032-dom-xss-from-search-query-rendered-as-trusted.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/about/about.component.ts:120",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the browser did not complete an unblocked execution attempt. Agent's claim: The finding describes a client-side sanitizer bypass (bypassSecurityTrustHtml) rendering an unsanitized feedback comment via innerHTML. However, testing POST /api/Feedbacks/ with an <img onerror> payload showed the server-side sanitizeHtml (sanitize-html library, confirmed in lib/insecurity.ts and models/feedback.ts) strips the payload before storage: the stored and subsequently retrieved comment was empty (steps 5-6). Since the server never persists or returns the injected markup, the vulnerable client-side sink in about.component.ts is never reached with attacker HTML through this write route, so no browser execution could be attempted or proven for this variant.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:34:54.041243Z",
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-075",
+      "match_key": "frontend/src/app/last-login-ip/last-login-ip.component.ts|CWE-79",
+      "instance": "frontend/src/app/last-login-ip/last-login-ip.component.ts:40",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": "low",
+      "rationale": "no answered target request supports the proposed verdict",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-029",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-076",
+      "match_key": "frontend/src/app/track-result/track-result.component.ts|CWE-79",
+      "instance": "frontend/src/app/track-result/track-result.component.ts:49",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: Source review (steps 1,7) confirms trackOrder echoes the id parameter unsanitized into orderId when the reflectedXssChallenge flag is enabled, and step 8 confirmed the API reflects raw HTML (<img src=x onerror=alert(1)>) unescaped in the JSON response. The frontend component (step 1, line 49) then wraps results.data[0].orderId in sanitizer.bypassSecurityTrustHtml, which disables Angular's sanitizer, matching the CWE-79 mechanism described. However, two browser_check attempts (steps 9 and 10) with the marker payload in the id query parameter did not show the alert executing \u2014 the headless browser reported no execution_contexts and no dialogs, with several background requests timing out. Without an observed execution of the marker in the proof browser, the XSS cannot be confirmed per the proof rules for this finding class, even though server-side reflection and the sink's use of bypassSecurityTrustHtml strongly suggest the vulnerability is real.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T13:38:43.074679Z",
+      "result_ref": "VF-030",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-077",
+      "match_key": "models/product.ts|CWE-79",
+      "instance": "models/product.ts:61",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the vulnerable path (models/product.ts:61, restfulXssChallenge flag) and the POST /api/Products route (server.ts:399) exists, but every attempt to actually create the product with the marker payload was refused by the test controller: admin-1 is read-only and cannot write, and the subsequent account-1 write attempt was refused as the single permitted write for this finding having already been consumed/rejected (VER-008). No product record carrying the marker was ever successfully stored, so there is no page to render in browser_check and no executed alert to observe. Without a successful write, proof of stored XSS execution cannot be obtained within the remaining budget.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:40:08.481721Z",
+      "result_ref": "VF-031",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-129",
+      "match_key": "frontend/src/app/data-export/data-export.component.ts|CWE-79",
+      "instance": "frontend/src/app/data-export/data-export.component.ts:72",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at data-export.component.ts:72 calls document.write(this.userData) with no sanitization, confirming the vulnerable pattern exists in source. However, proving exploitation requires injecting markup into one of the fields (username, memory caption, order, or review message/author) that dataExport.ts assembles into userData, then triggering /rest/user/data-export and observing execution in a browser_check. The review-creation route (PUT /rest/products/:id/reviews) that could stock a payload into the 'author'/'message' fields consumed by dataExport is not a route declared for this finding, and both a direct http_request and a derive_request citing the route's declaration (routes/createProductReviews.ts) were refused by the controller as out of scope for this finding. Without an evidenced, in-scope write route to seed attacker-controlled data into userData, and without being able to call /rest/user/data-export itself as a write (it is a POST not named in the finding), the chain cannot be completed within the permitted test surface. No execution was observed because no payload could be stored and retrieved through this finding's declared/evidenced routes.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:42:03.047845Z",
+      "result_ref": "VF-032",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-130",
+      "match_key": "frontend/src/app/score-board/score-board.component.ts|CWE-79",
+      "instance": "frontend/src/app/score-board/score-board.component.ts:103",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": "low",
+      "rationale": "no answered target request supports the proposed verdict",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-033",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-041",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field is evaluated server-side via eval() when matching #{...}, confirmed by boolean injection controls: true-arithmetic expressions produced responses of consistent length (5132) matching each other across repeats, false-arithmetic expressions produced a different consistent length (5129), stably split across two repeated pairs, proving the expression inside #{} is executed by the backend and its result reflected in the profile page.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T13:45:59.313334Z",
+      "result_ref": "VF-034",
+      "evidence_ref": "evidence/T-041-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-072",
+      "match_key": "lib/insecurity.ts|CWE-601",
+      "instance": "lib/insecurity.ts:136",
+      "class": "open-redirect",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding's evidence (lib/insecurity.ts:136) defines isRedirectAllowed with substring matching, and routes/redirect.ts consumes it, but this route is not among the finding's named handlers (POST /rest/memories, GET /api/Users, POST /api/Products, POST /api/Challenges) and the tool repeatedly refused to derive a request to /redirect, stating a source search/declaration is insufficient evidence for deriving a request outside the recorded resource relationship. The context's own unknowns field confirms the redirect route consuming this helper is not in this component's served source. Without an evidenced route for sending 'to' with the marker host, no controlled-redirect test could be executed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T13:47:55.030415Z",
+      "result_ref": "VF-035",
+      "evidence_ref": null
+    }
+  ]
+}
