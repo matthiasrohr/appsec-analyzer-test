@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-22T09:06:07.155115Z",
+    "verifier_version": "0.1.0a1 (f97663b9, 2026-12-22)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261222-054836_dev_dfc2caa8/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "494dc66073eac69a22f40cc3b01b6a5a07e3472c615416925845d5ac7c332a8b",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "frontend/src/app/search-result/search-result.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:146",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "The q query parameter is rendered unsanitized as innerHTML via bypassSecurityTrustHtml at search-result.component.ts:146. A payload in the q parameter executed JavaScript in the browser context, proving DOM XSS.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T09:07:09.859005Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-030-94627ca3e45de7bb-dom-xss-from-search-query-bound-as-trusted-html.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/about/about.component.ts:120",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The only permitted write attempt to POST /api/Feedbacks/ with the XSS marker payload failed with HTTP 500 because the captchaId/captcha fields were required and not satisfied in that single allowed write (step 3). A follow-up with a valid captcha was refused by the controller as the one-write budget for this finding was already consumed. No stored record with the payload was ever created, so there is nothing to render for a browser_check proof of execution.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T09:09:26.111980Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "frontend/src/app/administration/administration.component.ts|CWE-79",
+      "instance": "frontend/src/app/administration/administration.component.ts:74",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Stored payload (img onerror with marker) was successfully created via POST /api/Users (step 6), confirming the sink accepts and stores unsanitized HTML in the email field. However, two browser_check attempts against the admin page (steps 7, 8) both failed to complete an unblocked execution attempt - the headless browser's requests were blocked/timed out on socket.io polling, preventing confirmation that the payload actually executed via bypassSecurityTrustHtml/innerHTML. Without an observed alert execution, the proof requirement for this XSS finding (browser-execution) is not met. Earlier proof attempt was not accepted: the browser did not complete an unblocked execution attempt",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T09:11:35.586554Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "frontend/src/app/search-result/search-result.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:113",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms product descriptions are rendered via bypassSecurityTrustHtml in search-result.component.ts:113, and a product with an HTML/script payload was successfully stored via POST /api/Products (step 6, marker vrf61b83d60). However, repeated browser_check attempts against /#/search with the stored payload (steps 7-10) did not observe the payload executing (executed:false) within the available time, and the tool reported timeouts/blocked resources preventing full page load verification. Budget for further browser_check attempts is exhausted per controller limits (2 identical checks already used, plus variants), so execution could not be confirmed or ruled out definitively.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T09:14:33.952010Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-077",
+      "match_key": "frontend/src/app/data-export/data-export.component.ts|CWE-79",
+      "instance": "frontend/src/app/data-export/data-export.component.ts:72",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: The sink (document.write of data.userData in data-export.component.ts:72) is confirmed by source as unsanitized. The server-side source (routes/dataExport.ts) confirms review.message is included verbatim in userData, and server.ts:671 declares PUT /rest/products/:id/reviews -> createProductReviews which stores req.body.message verbatim into reviewsCollection, giving a plausible stored-XSS chain. However, the remaining tool/decision budget was exhausted before the required write (storing the payload via the review route) and the subsequent browser_check against the data-export page could be executed. Per the proof rules for XSS, confirmed requires an observed browser execution of the marker payload, which was not obtained. No contradicting evidence was found either. Earlier proof attempt was not accepted: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066)",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-22T09:16:39.978488Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    }
+  ]
+}
