@@ -157,6 +157,8 @@ EXPORT_FILE, EVIDENCE_FILE = "analyzer-verification.json", "review-evidence.json
 # What `appsec-verifier analyze-run --reasons` prints for the run: coverage, times, and the steps
 # the verifier refused per finding with their recorded reasons.
 ANALYSIS_FILE, ANALYSIS_LIMIT = "run-analysis.txt", 1024 * 1024
+# combine-verifications.py: one report with the results of all verifications of the assessment.
+COMBINE_SCRIPT, COMBINED_FILE = ROOT / "combine-verifications.py", "combined.html"
 EXPORT_LIMIT, EXPORT_ROWS = 4 * 1024 * 1024, 4000
 VERDICTS = ("confirmed", "shown-without-exploit", "not-reproducible", "blocked-by-control",
             "inconclusive", "not-attempted")
@@ -993,6 +995,17 @@ def publish_verification(outdir: Path, dest: Path, slug: str, full: bool = True)
     return written
 
 
+def publish_combined(outdir: Path, dest: Path, slug: str, full: bool = True) -> int:
+    """Replace the combined report beside the assessment with the run's; without one, remove it, since it
+    would lack this run. Returns the number of files copied."""
+    combined, target = outdir / COMBINED_FILE, dest / f"appsec-assessment-{slug}.combined.html"
+    target.unlink(missing_ok=True)
+    if not full or combined.is_symlink() or not combined.is_file():
+        return 0
+    shutil.copyfile(combined, target)
+    return 1
+
+
 def manifests(run: Path, slug: str) -> tuple[Path, Path]:
     """Where a run keeps the manifests of its assessment and its verification. Each is written
     only when its part completed, so they mark what --publish may publish."""
@@ -1081,6 +1094,8 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
         vdest = dest / f"{PARTIAL_PREFIX}{run.name}" if selection or trial else dest
         count += len(publish_verification(verification.parent, vdest, slug, full)) + 1
         shutil.copyfile(verification, vdest / verification.name)
+        if not trial:
+            count += publish_combined(verification.parent, dest, slug, full)
         verifier = manifest["verifier"]
         verdicts = summary_value(manifest["summary"], "Verdicts")
         if subject:
@@ -1599,6 +1614,36 @@ class Verifier:
         say(paint((done.stderr.strip() or done.stdout.strip())[-2000:], DIM))
         return f"appsec-verifier analyze-run failed ({exit_text(done.returncode)})"
 
+    def combined(self, outdir: Path, assessment: Path, slug: str) -> str:
+        """Write COMBINED_FILE from this run and the published verifications of the same assessment,
+        with the verifier's own report code. '' when it is written or there is nothing to combine,
+        otherwise why not; the verification counts either way."""
+        results = assessment.parent
+        manifest = json.loads(manifests(outdir.parent, slug)[1].read_text())
+        published = [p for p in results.glob(f"**/run-verification-{slug}.json") if p.is_file()]
+        if manifest["verifier"]["branch"] != "main" or not published \
+                or not assessment.with_suffix(".html").is_file():
+            return ""
+        name = f"{PARTIAL_PREFIX}{outdir.parent.name}" if manifest.get("selection") else "."
+        args = [str(COMBINE_SCRIPT), str(results), slug, "--output", str(outdir / COMBINED_FILE),
+                "--run", str(outdir), "--run-name", name]
+        if self.local:
+            command = [str(self.venv / "bin" / "python"), *args]
+        else:  # it reads the runs' files and contacts nothing
+            command = ["docker", "run", "--rm", "--network", "none", "--user", self.user,
+                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                       "--volume", f"{results}:{results}:ro", "--volume", f"{outdir}:{outdir}",
+                       "--volume", f"{COMBINE_SCRIPT}:{COMBINE_SCRIPT}:ro",
+                       "--entrypoint", "python", self.image, *args]
+        try:
+            done = subprocess.run(command, cwd=outdir, text=True, capture_output=True,
+                                  stdin=subprocess.DEVNULL, timeout=300)
+        except (OSError, subprocess.SubprocessError) as error:
+            return f"no combined report: {error}"
+        if done.returncode:
+            return f"no combined report: {(done.stderr.strip() or exit_text(done.returncode))[-300:]}"
+        return ""
+
     def run(self, name: str, depth: str, dry_run: bool, steps: Steps,
             app: App | None = None, run_dir: Path | None = None, analyzer: str = "dev",
             profile: str = PLAIN_PROFILE) -> Outcome:
@@ -1748,12 +1793,16 @@ class Verifier:
         # Written last: it marks the verification as complete for --publish.
         manifests(outdir.parent, slug)[1].write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        if missing := self.combined(outdir, assessment, slug):
+            notes.append(("Combined", paint(missing, YELLOW)))
         if code == 3:
             notes.append(("Limit", "a limit ended the run; not every finding was tested"))
         files = [("Verification", shown(outdir / "verification.md"))]
         annotated = outdir / f"appsec-assessment-{slug}.annotated.html"
         if annotated.is_file():
             files.append(("Annotated", shown(annotated)))
+        if (outdir / COMBINED_FILE).is_file():
+            files.append(("Combined", shown(outdir / COMBINED_FILE)))
         if (outdir / EVIDENCE_FILE).is_file():
             files.append(("Review", shown(outdir / EVIDENCE_FILE)))
         if (outdir / ANALYSIS_FILE).is_file():

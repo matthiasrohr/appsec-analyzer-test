@@ -804,6 +804,31 @@ class Publish(unittest.TestCase):
         committed = self.git("show", "--name-only", "--format=", "HEAD").split()
         self.assertIn(str((dest / f"verification-{self.SLUG}.md").relative_to(self.root)), committed)
 
+    def test_the_combined_report_goes_beside_the_assessment_and_never_stays_outdated(self):
+        suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
+        tested = f"{self.DEV_DIR}/appsec-assessment-{self.SLUG}.yaml"
+        combined = self.root / self.DEV_DIR / f"appsec-assessment-{self.SLUG}.combined.html"
+
+        def publish(stamp, text=None, **changes):
+            run = self.run_of(stamp, assessment=False, verification=True, tested=tested)
+            manifest = suite.manifests(run, self.SLUG)[1]
+            manifest.write_text(json.dumps({**json.loads(manifest.read_text()), **changes}))
+            if text:
+                (run / "verification" / suite.COMBINED_FILE).write_text(text)
+            return suite.publish_run(run, "juice-shop", "standard")
+
+        publish("20261206-120000", "both", selection="findings T-026")
+        self.assertEqual(combined.read_text(), "both")
+        self.assertIn(str(combined.relative_to(self.root)),
+                      self.git("show", "--name-only", "--format=", "HEAD").split())
+        # A trial of another verifier branch is no part of it and leaves it alone.
+        publish("20261206-130000", "trial", verifier={"branch": "claude/x", "commit": "b" * 40,
+                                                       "version": "v1", "mode": "local"})
+        self.assertEqual(combined.read_text(), "both")
+        # A run whose combined report failed: the old one would lack its results.
+        publish("20261206-140000", selection="findings T-068")
+        self.assertFalse(combined.exists())
+
     def test_a_verification_by_another_verifier_branch_leaves_the_full_one_in_place(self):
         """A measuring run of a verifier branch before its merge goes beside the reference, like a selection."""
         suite.publish_run(self.run_of("20261206-100000"), "juice-shop", "standard")
@@ -1216,6 +1241,46 @@ class ReviewContext(unittest.TestCase):
         self.verifier.local, self.verifier.venv = True, Path("/venv")
         _, (command,) = self.run_analysis([(0, "ok\n")])
         self.assertEqual(command, ["/venv/bin/appsec-verifier", "analyze-run", ".", "--reasons"])
+
+    def run_combined(self, branch="main", selection="findings T-001", published=True, page=True, returncode=0):
+        slug = "juice-shop-standard"
+        suite.manifests(self.outdir.parent, slug)[1].write_text(
+            json.dumps({"verifier": {"branch": branch}, "selection": selection}))
+        # Results of their own: in setUp the assessment lies above the run directory.
+        results = self.outdir.parent / "results"
+        results.mkdir(exist_ok=True)
+        assessment = results / self.assessment.name
+        for path, wanted in ((results / f"run-verification-{slug}.json", published),
+                             (assessment.with_suffix(".html"), page)):
+            path.write_text("{}") if wanted else path.unlink(missing_ok=True)
+        done = subprocess.CompletedProcess([], returncode, "", "ValueError: no place")
+        with mock.patch.object(suite.subprocess, "run", return_value=done) as run:
+            return self.verifier.combined(self.outdir, assessment, slug), run
+
+    def test_the_combined_report_is_written_without_network_or_write_access_to_results(self):
+        result, run = self.run_combined()
+        command = run.call_args.args[0]
+        results = self.outdir.parent / "results"
+        self.assertEqual(result, "")
+        self.assertEqual(command[command.index("--network") + 1], "none")
+        self.assertIn(f"{results}:{results}:ro", command)
+        self.assertEqual(command[-2:], ["--run-name", f"verify-{self.outdir.parent.name}"])
+        self.assertEqual(self.run_combined(selection=None)[1].call_args.args[0][-1], ".")
+
+    def test_the_local_verifier_combines_with_the_python_of_its_venv(self):
+        self.verifier.local, self.verifier.venv = True, Path("/venv")
+        self.assertEqual(self.run_combined()[1].call_args.args[0][:2],
+                         ["/venv/bin/python", str(suite.COMBINE_SCRIPT)])
+
+    def test_no_combined_report_for_a_trial_a_first_verification_or_without_the_html_report(self):
+        for case in ({"branch": "claude/x"}, {"published": False}, {"page": False}):
+            with self.subTest(case):
+                result, run = self.run_combined(**case)
+                self.assertEqual(result, "")
+                run.assert_not_called()
+
+    def test_a_failed_combined_report_is_named(self):
+        self.assertIn("no place", self.run_combined(returncode=1)[0])
 
     def test_both_files_are_published_with_the_slug(self):
         for name in (*suite.VERIFIER_FILES, suite.EXPORT_FILE, suite.EVIDENCE_FILE):
