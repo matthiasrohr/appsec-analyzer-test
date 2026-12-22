@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-22T19:11:32.419876Z",
+    "verifier_version": "0.1.0a1 (5bd64373, 2026-12-22)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261222-155709_dev_2b501f2c/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "c6195acc0bfbb47443c4efe71f15c9d1d20e23fc7605905e43afba880b3b4fa7",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The id path parameter of GET /rest/track-order/:id is interpolated unsanitized into the MongoDB $where JS string expression. Using a real order id (5267-4c7a8049f7032a81, readable by admin-1) as baseline, injecting a quote-breaking && predicate that evaluates true preserved the matched record's totalPrice field (same value as baseline, length 351), while an && predicate evaluating false suppressed the match (empty/synthetic result, length 98). This held across two independent true/false pairs and was repeated twice, proving the attacker-controlled predicate directly alters the server-side JS evaluation, matching CWE-943 $where injection.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/track-order/:id",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T19:14:20.584955Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-043-bbfcbf5c0cd37dac-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-042",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The trackOrder route interpolates req.params.id unsanitized into a MongoDB $where JS predicate (this.orderId === '${id}'). Injecting a boolean AND-joined predicate after a valid orderId controls whether the matching record's _id is returned: true-predicate controls reproduced the baseline record's _id twice, false-predicate controls suppressed it (returned a synthetic placeholder without _id) twice, across two independent true/false pairs, proving the injected JS predicate is executed server-side as code rather than treated as literal data.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/track-order/:id",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-22T19:16:38.025035Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-042-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-097",
+      "match_key": "routes/likeproductreviews.ts|CWE-943",
+      "instance": "routes/likeProductReviews.ts:25",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The error-probe control-character checks on the id input did not raise an engine error, and the subsequent boolean operator_challenge=nosql control set could not be evaluated cleanly: the baseline request (step 14) itself performed the 'like' action, consuming the like for that review, so the following true-control request with the same underlying id via $in (step 15) returned 403 'Not allowed' only because the review was already liked by this user from the baseline call, not as a disproof of injection. This state-consumption confound means the recorded control set does not establish a stable true/false split distinguishing injected operator behavior from ordinary behavior. No further identical write attempts remain within budget to re-run with a fresh, unliked review id. Source review (step 1) confirms req.body.id flows unvalidated into _id predicates for findOne/update, which is consistent with the finding's described mechanism, but behavioral-difference proof requires a clean confirmed control set which was not obtained here.",
+      "tested_scope": {},
+      "verified_at": "2026-12-22T19:18:20.013160Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    }
+  ]
+}
