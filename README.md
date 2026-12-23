@@ -341,6 +341,14 @@ git diff --no-index results/juice-shop/quick/<lauf-a>/appsec-assessment-juice-sh
 
 Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<ziel>/`, je Slug nur der letzte Lauf; ältere Stände stehen in der Git-Historie.
 
+## Reports im Browser
+
+Die Reports und Diagramme aus `results/` stehen als Website unter <https://matthiasrohr.github.io/appsec-analyzer-test/>: eine Übersicht je Anwendung, neueste Läufe zuerst, mit Befunden, Ergebnis der Verifikation und Links auf Report, annotierten Report, weitere Verifikationen und Diagramme. Die Seite ist öffentlich wie das Repo. Sie enthält nur die `.html`- und `.svg`-Dateien; Markdown, YAML, SARIF und Logs verlinkt jeder Lauf auf GitHub. Läufe anderer Analyzer-Branches als `dev` und `main` haben keinen Report, siehe [Ablage](#ablage), und stehen nur mit ihren Zahlen da.
+
+`.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von Scan suite auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann alte Läufe aus `results/` löschen.
+
+`make site` baut dieselbe Seite lokal nach `.work/site/`; `index.html` lässt sich direkt im Browser öffnen.
+
 ## Im Container
 
 `--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur das Verzeichnis seines Laufs, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
