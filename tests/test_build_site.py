@@ -136,6 +136,17 @@ class BuildSite(unittest.TestCase):
         self.assertEqual([path.name for path in self.site.rglob("*") if path.is_file() and path.name != "index.html"],
                          [f"appsec-assessment-{SLUG}.html"])
 
+    def test_finding_cards_are_open_on_the_site_and_unchanged_in_results(self):
+        name = f"appsec-assessment-{SLUG}.html"
+        source = self.publish("20261220-080606_dev_4bd36fec", [name]) / name
+        folded = ('<details class="card medium">\r\n<details>x</details></details>'
+                  '<details class="card low" open></details><code>&lt;details class="card low"&gt;</code>').encode()
+        source.write_bytes(folded)
+        self.index()
+        self.assertEqual((self.site / source.relative_to(self.results)).read_bytes(),
+                         folded.replace(b'medium">', b'medium" open>'))
+        self.assertEqual(source.read_bytes(), folded)
+
     def test_newest_run_first_with_its_figures(self):
         self.publish("20261220-080606_dev_aaaaaaaa", manifest={"summary": ["Findings: 65 · High 29"]})
         self.publish("20261222-214156_dev_bbbbbbbb",

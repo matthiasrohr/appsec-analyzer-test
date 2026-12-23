@@ -3,11 +3,11 @@
 
   ./build-site.py        writes .work/site/; open .work/site/index.html in a browser
 
-Copies the HTML and SVG files of every published run, under their path in results/, and writes
-an overview and a page with the diagrams of each run. The overview shows per application the newest
-run and folds the others; each run has its verification above the static assessment it builds on.
-Everything else stays on GitHub; each run links to its directory there. The workflow
-.github/workflows/pages.yml publishes the result.
+Copies the HTML and SVG files of every published run, under their path in results/, with the finding
+cards of the reports unfolded, and writes an overview and a page with the diagrams of each run. The
+overview shows per application the newest run and folds the others; each run has its verification
+above the static assessment it builds on. Everything else stays on GitHub; each run links to its
+directory there. The workflow .github/workflows/pages.yml publishes the result.
 """
 
 from __future__ import annotations
@@ -31,6 +31,9 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyze
 ANALYZER = ("AppSec Analyzer", "https://github.com/appsec-foundry/appsec-analyzer")
 VERIFIER = ("AppSec Verifier", "https://github.com/appsec-foundry/appsec-verifier")
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
+
+# A finding's card that an older report folds: a link to the finding stops at its closed title.
+FOLDED_CARD = re.compile(rb'(<details class="card [a-z]+")>')
 
 SEVERITIES = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 # "14 verified · 1 undecided · supporting evidence · 37 not tested 53 unsupported": each number with its text.
@@ -170,7 +173,8 @@ def subdirectories(directory: Path) -> list[Path]:
 
 
 def copy(run: Path) -> list[Path]:
-    """The run's HTML and SVG files, copied to the site; their paths relative to the run."""
+    """The run's HTML and SVG files, copied to the site; their paths relative to the run. Finding cards
+    are open in the copy, so that links and the browser's search reach their text."""
     copied = []
     for directory, names, files in os.walk(run):  # does not follow links to directories
         names.sort()
@@ -180,7 +184,10 @@ def copy(run: Path) -> list[Path]:
                 continue
             target = SITE / source.relative_to(RESULTS)
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+            if source.suffix == ".html":
+                target.write_bytes(FOLDED_CARD.sub(rb"\1 open>", source.read_bytes()))
+            else:
+                shutil.copyfile(source, target)
             copied.append(source.relative_to(run))
     return copied
 
