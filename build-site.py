@@ -4,7 +4,8 @@
   ./build-site.py        writes .work/site/; open .work/site/index.html in a browser
 
 Copies the HTML and SVG files of every published run, under their path in results/, and writes
-an overview of all runs, newest first per application, and a page with the diagrams of each run.
+an overview and a page with the diagrams of each run. The overview shows per application the newest
+run and folds the others; each run has its verification above the static analysis it builds on.
 Everything else stays on GitHub; each run links to its directory there. The workflow
 .github/workflows/pages.yml publishes the result.
 """
@@ -29,35 +30,62 @@ RUN_TIME = re.compile(r"(?:verify-)?([0-9]{8}-[0-9]{6})(?:_|$)")
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyzer-test"
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
 
-# In the order of the links of a run; the suffix follows appsec-assessment-<target>-<depth>.
-REPORTS = (("annotated.html", "Report with Verification (AppSec Analyzer + Verifier)"),
-           ("html", "Report without Verification (only AppSec Analyzer)"))
-COMBINED = (("combined.html", "All verifications combined (AppSec Verifier)"),)
+SEVERITIES = re.compile(r"(Critical|High|Medium|Low) (\d+)")
+# "14 verified · 1 undecided · supporting evidence · 37 not tested 53 unsupported": each number with its text.
+VERDICTS = re.compile(r"(\d+) (.+?)(?=(?:\s*·)?\s+\d+ |$)")
 
 STYLE = """
-:root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1c2330; --muted: #5b6575;
-  --line: #d9dee6; --accent: #1f5fbf; }
-@media (prefers-color-scheme: dark) { :root { --bg: #12161d; --card: #1b212b; --text: #e4e8ee;
-  --muted: #9aa5b5; --line: #323b49; --accent: #86b3f7; } }
+:root { color-scheme: light dark; --bg: #f4f6f9; --card: #fff; --text: #1a2230; --muted: #5a6475;
+  --line: #d8dee7; --static: #2459b3; --static-bg: #f1f5fc; --verified: #13734a; --verified-bg: #edf8f2;
+  --critical: #a4161a; --high: #d1480f; --medium: #b98900; --low: #5a7d9a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #11151b; --card: #1a2029; --text: #e5e9ef;
+  --muted: #9ba6b6; --line: #313a47; --static: #8db5f5; --static-bg: #1a2433; --verified: #6fd0a0;
+  --verified-bg: #172a23; --critical: #ff7b7f; --high: #ff9a62; --medium: #e6bd4a; --low: #9dbbd3; } }
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 60rem; padding: 1.5rem 1rem 4rem; background: var(--bg); color: var(--text);
-  font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
-a { color: var(--accent); }
-h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; }
+body { margin: 0 auto; max-width: 64rem; padding: 2rem 1rem 4rem; background: var(--bg); color: var(--text);
+  font: .9375rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: var(--static); }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0; }
+h2 { font-size: 1.3rem; margin: 2.5rem 0 .75rem; }
 h3 { font-size: 1rem; margin: 0; }
 p { margin: .25rem 0; }
-.muted, dt { color: var(--muted); }
-nav, .links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; }
-article, figure { background: var(--card); border: 1px solid var(--line); border-radius: .5rem;
-  padding: 1rem; margin: 0 0 .75rem; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem 1rem; margin: .5rem 0 0; }
-dd { margin: 0; }
-details { margin-top: .75rem; }
+.muted { color: var(--muted); }
+.small { font-size: .8125rem; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin-top: 1rem; }
+.legend p { margin: 0; padding: .1rem 0 .1rem .75rem; border-left: .25rem solid var(--tone); }
+article, figure { background: var(--card); border: 1px solid var(--line); border-radius: .6rem;
+  margin: 0 0 1rem; overflow: hidden; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding: .7rem 1rem; }
+.verification { --tone: var(--verified); --tone-bg: var(--verified-bg); }
+.static { --tone: var(--static); --tone-bg: var(--static-bg); }
+.layer { display: grid; grid-template-columns: 12rem 1fr auto; gap: .5rem 1.25rem; align-items: center;
+  padding: .8rem 1rem .8rem .75rem; border-top: 1px solid var(--line); border-left: .25rem solid var(--tone);
+  background: var(--tone-bg); }
+.none { background: none; border-left-style: dashed; }
+.name { color: var(--tone); font-weight: 650; }
+.layer span.small { display: block; }
+.count { font-size: 1.15rem; font-weight: 650; }
+.parts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.parts b::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%;
+  margin-right: .4em; background: var(--level); }
+.critical { --level: var(--critical); } .high { --level: var(--high); }
+.medium { --level: var(--medium); } .low { --level: var(--low); }
+.links { display: flex; flex-wrap: wrap; gap: .4rem; }
+.links a { padding: .25rem .7rem; border: 1px solid var(--tone); border-radius: .4rem; color: var(--tone);
+  text-decoration: none; white-space: nowrap; }
+.links a.main { background: var(--tone); color: var(--card); font-weight: 600; }
+.links a:hover { text-decoration: underline; }
+.layer details { grid-column: 1 / -1; }
 summary { cursor: pointer; }
-li { margin: .5rem 0; }
+.more { list-style: none; margin: .5rem 0 0; padding: 0; }
+.more li { display: grid; grid-template-columns: 8.5rem 1fr 1fr auto; gap: .1rem 1rem; padding: .4rem 0;
+  border-top: 1px solid var(--line); }
+.others[open] > summary { margin-bottom: 1rem; }
+figure { padding: 1rem; }
 figcaption { margin-bottom: .75rem; }
 figure img { display: block; max-width: 100%; height: auto; }
+@media (max-width: 46rem) { .layer, .more li { grid-template-columns: 1fr; } }
 """
 
 
@@ -78,8 +106,10 @@ def page(title: str, body: str) -> str:
 """
 
 
-def link(href: str, text: str) -> str:
-    return f'<a href="{html.escape(href)}">{html.escape(text)}</a>'
+def link(href: str, text: str, title: str = "", main: bool = False) -> str:
+    """A link; the title says in full what a short text stands for."""
+    more = (f' title="{html.escape(title)}"' if title else "") + (' class="main"' if main else "")
+    return f'<a href="{html.escape(href)}"{more}>{html.escape(text)}</a>'
 
 
 def load(path: Path) -> dict:
@@ -127,7 +157,7 @@ def shown(time: datetime.datetime | None, directory: Path) -> str:
 def tool(manifest: dict, key: str) -> str:
     """Branch and short commit of the analyzer or verifier."""
     build = part(manifest, key)
-    return " ".join(str(value) for value in (build.get("branch"), str(build.get("commit") or "")[:8]) if value)
+    return " · ".join(str(value) for value in (build.get("branch"), str(build.get("commit") or "")[:8]) if value)
 
 
 def subdirectories(directory: Path) -> list[Path]:
@@ -152,15 +182,14 @@ def copy(run: Path) -> list[Path]:
     return copied
 
 
-def report_links(directory: Path, slug: str, reports: tuple = REPORTS) -> list[str]:
-    base = directory.relative_to(RESULTS).as_posix()
-    return [link(quote(f"{base}/appsec-assessment-{slug}.{suffix}"), text) for suffix, text in reports
-            if (SITE / base / f"appsec-assessment-{slug}.{suffix}").is_file()]
+def report(directory: Path, slug: str, suffix: str) -> str:
+    """The address of one of the reports on the site, or '' without it."""
+    path = f"{directory.relative_to(RESULTS).as_posix()}/appsec-assessment-{slug}.{suffix}"
+    return quote(path) if (SITE / path).is_file() else ""
 
 
-def source_link(directory: Path) -> str:
-    path = quote(directory.relative_to(RESULTS.parent).as_posix())
-    return link(f"https://github.com/{REPOSITORY}/tree/main/{path}", "All files on GitHub")
+def on_github(path: Path, kind: str = "tree") -> str:
+    return f"https://github.com/{REPOSITORY}/{kind}/main/{quote(path.relative_to(RESULTS.parent).as_posix())}"
 
 
 def caption(name: str) -> str:
@@ -203,57 +232,107 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
     return len(figures)
 
 
-def rows(pairs: list[tuple[str, str]]) -> str:
-    return "<dl>" + "".join(f"<dt>{html.escape(key)}</dt><dd>{html.escape(value)}</dd>"
-                            for key, value in pairs if value) + "</dl>"
+def verdicts(manifest: dict) -> list[tuple[str, str]]:
+    return VERDICTS.findall(summary(manifest, "Verdicts"))
+
+
+def layer(kind: str, name: str, details: list[str], figures: str, links: list[str], more: str = "") -> str:
+    """One of the two parts of a run: what was done by which tool, its figures and its links."""
+    small = "".join(f'<span class="small muted">{html.escape(text)}</span>' for text in details if text)
+    return (f'<section class="layer {kind}"><div><span class="name">{name}</span>{small}</div>'
+            f'<div>{figures}</div><div class="links">{"".join(links)}</div>{more}</section>')
 
 
 def partial(directory: Path, slug: str) -> str:
     """A verification of selected findings, or by another verifier branch, as a list item."""
     manifest = load(directory / f"run-verification-{slug}.json")
-    links = [*report_links(directory, slug), source_link(directory)]
-    return (f"<li>{html.escape(shown(when(manifest, directory), directory))}"
-            + rows([("Selection", str(manifest.get("selection") or "").replace(",", ", ")),
-                    ("Verdicts", summary(manifest, "Verdicts")), ("Verifier", tool(manifest, "verifier"))])
-            + f'<div class="links">{"".join(links)}</div></li>')
+    selection = str(manifest.get("selection") or "all findings").removeprefix("findings ")
+    ids = selection.split(",")
+    if len(ids) > 6:
+        selection = f"{', '.join(ids[:4])} and {len(ids) - 4} more"
+    else:
+        selection = ", ".join(ids)
+    href = report(directory, slug, "annotated.html")
+    target = (link(href, "Report", "Report with verification: AppSec Analyzer + AppSec Verifier") if href
+              else link(on_github(directory), "Files"))
+    result = " · ".join(f"{number} {text}" for number, text in verdicts(manifest))
+    return (f"<li><span>{html.escape(shown(when(manifest, directory), directory))}</span>"
+            f"<span>{html.escape(selection)}</span>"
+            f'<span>{html.escape(result)}<span class="small muted">{html.escape(tool(manifest, "verifier"))}</span>'
+            f"</span><span>{target}</span></li>")
 
 
-def entry(target: str, depth: str, run: Path) -> tuple[str, str]:
-    """A run's sort key and its card for the overview."""
+def verification_layer(run: Path, slug: str) -> str:
+    manifest = load(run / f"run-verification-{slug}.json")
+    links = []
+    href, markdown = report(run, slug, "annotated.html"), run / f"appsec-assessment-{slug}.annotated.md"
+    title = "Report with verification: AppSec Analyzer + AppSec Verifier"
+    if href:
+        links.append(link(href, "Report", title, main=True))
+    elif markdown.is_file() and not markdown.is_symlink():  # older verifiers wrote no HTML
+        links.append(link(on_github(markdown, "blob"), "Report (Markdown)", title, main=True))
+
+    items = [partial(path, slug) for path in reversed(subdirectories(run)) if path.name.startswith("verify-")]
+    combined = report(run, slug, "combined.html")
+    more = ""
+    if items or combined:
+        head = f"<p>{link(combined, 'All verifications in one report')}</p>" if combined else ""
+        more = (f"<details><summary>More verifications ({len(items)})</summary>{head}"
+                f'<ul class="more">{"".join(items)}</ul></details>')
+
+    found = verdicts(manifest)
+    if not manifest and not links:
+        return layer("verification none", "Verification", [], '<span class="muted">Not run in full</span>' if items
+                     else '<span class="muted">Not run</span>', [], more)
+    first = next((number for number, text in found if text == "verified"), "0")
+    rest = "".join(f"<span>{number} {html.escape(text)}</span>" for number, text in found if text != "verified")
+    figures = (f'<span class="count">{first} verified</span><div class="parts small muted">{rest}</div>'
+               if found else "")
+    return layer("verification", "Verification", ["AppSec Verifier", tool(manifest, "verifier")], figures, links, more)
+
+
+def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count: int) -> str:
+    links = []
+    href = report(run, slug, "html")
+    if href:
+        links.append(link(href, "Report", "Report without verification: only AppSec Analyzer", main=True))
+    prefix = f"appsec-assessment-{slug}."
+    names = {path.as_posix() for path in files}
+    if f"{prefix}figure1.svg" in names:
+        links.append(link(report(run, slug, "figure1.svg"), first_figure(names, prefix),
+                          "Architecture and threat overview"))
+    if count:
+        links.append(link(quote(f"{run.relative_to(RESULTS).as_posix()}/diagrams.html"), f"Diagrams ({count})"))
+
+    text = summary(manifest, "Findings")
+    total = re.match(r"\d+", text)
+    levels = "".join(f'<span class="{level.lower()}"><b></b>{number} {level}</span>'
+                     for level, number in SEVERITIES.findall(text))
+    figures = f'<span class="count">{total[0]} findings</span>' if total else ""
+    figures += f'<div class="parts small">{levels}</div>' if levels else ""
+    if not href:
+        figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev and main '
+                    "keep no report.</p>")
+    profile = manifest.get("profile")
+    return layer("static", "Static analysis",
+                 ["AppSec Analyzer", tool(manifest, "analyzer"),
+                  str(profile) if profile not in (None, "claude") else ""],
+                 figures, links)
+
+
+def entry(target: str, depth: str, run: Path) -> tuple[str, bool, str]:
+    """A run's sort key, whether it has a report, and its card for the overview: the verification
+    above the static analysis it builds on."""
     slug = f"{target}-{depth}"
     manifest = load(run / f"run-{slug}.json")
-    verification = load(run / f"run-verification-{slug}.json")
     time = when(manifest, run)
     title = f"{shown(time, run)} · {depth}"
     files = copy(run)
     count = diagrams(run, slug, files, f"{target} · {title}")
-    base = run.relative_to(RESULTS).as_posix()
-
-    links = report_links(run, slug)
-    prefix = f"appsec-assessment-{slug}."
-    names = {path.as_posix() for path in files}
-    if f"{prefix}figure1.svg" in names:
-        links.append(link(quote(f"{base}/{prefix}figure1.svg"),
-                          f"{first_figure(names, prefix)}: architecture and threats"))
-    links += report_links(run, slug, COMBINED)
-    if count:
-        links.append(link(quote(f"{base}/diagrams.html"), f"Diagrams ({count})"))
-    links.append(source_link(run))
-    profile = manifest.get("profile")
-    analyzer = tool(manifest, "analyzer") + (f" · {profile}" if profile not in (None, "claude") else "")
-    card = [f"<article><h3>{html.escape(title)}</h3>",
-            rows([("Findings", summary(manifest, "Findings")), ("Verdicts", summary(verification, "Verdicts")),
-                  ("Analyzer", analyzer), ("Verifier", tool(verification, "verifier"))]),
-            f'<div class="links">{"".join(links)}</div>']
-    if count == 0 and len(links) == 1:
-        card.append('<p class="muted">Data only: runs of analyzer branches other than dev and main '
-                    "keep no report.</p>")
-    more = [partial(path, slug) for path in reversed(subdirectories(run)) if path.name.startswith("verify-")]
-    if more:
-        card.append(f"<details><summary>Further verifications ({len(more)})</summary>"
-                    f'<ul>{"".join(more)}</ul></details>')
-    card.append("</article>")
-    return (time.isoformat() if time else "") + run.name, "".join(card)
+    card = (f'<article><header><h3>{html.escape(title)}</h3>'
+            f'<span class="small">{link(on_github(run), "All files on GitHub")}</span></header>'
+            f"{verification_layer(run, slug)}{static_layer(run, slug, manifest, files, count)}</article>")
+    return (time.isoformat() if time else "") + run.name, bool(report(run, slug, "html")), card
 
 
 def build() -> int:
@@ -264,22 +343,33 @@ def build() -> int:
         shutil.rmtree(SITE)
     SITE.mkdir(parents=True)
 
-    sections, names, total = [], [], 0
+    targets = []
     for target in subdirectories(RESULTS):
         runs = [entry(target.name, depth, run) for depth in DEPTHS for run in subdirectories(target / depth)]
-        if not runs:
-            continue
-        total += len(runs)
-        names.append(link(f"#{quote(target.name)}", f"{target.name} ({len(runs)})"))
-        sections.append(f'<h2 id="{html.escape(target.name)}">{html.escape(target.name)}</h2>')
-        sections += [card for _, card in sorted(runs, reverse=True)]
+        if runs:
+            targets.append((target.name, sorted(runs, reverse=True)))
+    # The application with the newest run first; of each the newest run with a report, the others folded.
+    targets.sort(key=lambda item: item[1][0][0], reverse=True)
+    sections, names = [], []
+    for name, runs in targets:
+        names.append(link(f"#{quote(name)}", name))
+        first = next((run for run in runs if run[1]), runs[0])
+        others = [card for run in runs if run is not first for card in run[2:]]
+        sections += [f'<h2 id="{html.escape(name)}">{html.escape(name)}</h2>', first[2]]
+        if others:
+            sections.append(f'<details class="others"><summary>Other runs ({len(others)})</summary>'
+                            f'{"".join(others)}</details>')
     body = "\n".join([
         "<h1>AppSec Analyzer test reports</h1>",
-        '<p class="muted">Assessments of deliberately vulnerable applications and reference projects, '
-        "newest first. Times are UTC.</p>",
-        f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"])])
+        '<div class="legend">'
+        '<p class="verification"><span class="name">Verification</span><br>AppSec Verifier tests the findings of the '
+        "static analysis against the running application. Its report is the analysis report with the results.</p>"
+        '<p class="static"><span class="name">Static analysis</span><br>AppSec Analyzer reads the source code and '
+        "reports architecture, threats and findings.</p></div>",
+        f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"]),
+        '<p class="small muted">Times are UTC.</p>'])
     (SITE / "index.html").write_text(page("AppSec Analyzer test reports", body), encoding="utf-8")
-    return total
+    return sum(len(runs) for _, runs in targets)
 
 
 def main() -> int:

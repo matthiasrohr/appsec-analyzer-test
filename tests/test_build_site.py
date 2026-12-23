@@ -18,6 +18,7 @@ site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(site)
 
 SLUG = "juice-shop-standard"
+LINK = re.compile(r'<a href="([^"]+)"[^>]*>([^<]+)</a>')
 
 
 class BuildSite(unittest.TestCase):
@@ -62,18 +63,54 @@ class BuildSite(unittest.TestCase):
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
         self.assertEqual(count, 6 + 1 + 5)  # reports, figure 1 and diagrams; back to the overview; two diagrams
 
-    def test_the_links_of_a_run_in_their_order(self):
+    def test_the_verification_stands_above_the_static_analysis(self):
         run = self.publish("20261220-080606_dev_4bd36fec",
                            [f"appsec-assessment-{SLUG}.{end}" for end in
-                            ("html", "annotated.html", "combined.html", "figure1.svg", "figure1b.svg")])
-        links = re.findall(r'<a href="([^"#]+)">([^<]+)</a>', self.index())
+                            ("html", "annotated.html", "figure1.svg", "figure1b.svg")])
+        verification, static = re.findall(r"<section.*?</section>", self.index())
         base = f"{run.relative_to(self.results)}/appsec-assessment-{SLUG}"
-        self.assertEqual(links[:3], [
-            (f"{base}.annotated.html", "Report with Verification (AppSec Analyzer + Verifier)"),
-            (f"{base}.html", "Report without Verification (only AppSec Analyzer)"),
-            (f"{base}.figure1.svg", "Figure 1a: architecture and threats")])
-        self.assertEqual([text for _, text in links[3:]],
-                         ["All verifications combined (AppSec Verifier)", "Diagrams (2)", "All files on GitHub"])
+        self.assertIn(">Verification<", verification)
+        self.assertEqual(LINK.findall(verification), [(f"{base}.annotated.html", "Report")])
+        self.assertIn(">Static analysis<", static)
+        self.assertEqual(LINK.findall(static), [
+            (f"{base}.html", "Report"), (f"{base}.figure1.svg", "Figure 1a"),
+            (f"{run.relative_to(self.results)}/diagrams.html", "Diagrams (2)")])
+
+    def test_a_verification_without_html_leads_to_its_markdown(self):
+        self.publish("20261206-165748_dev_63965279", [f"appsec-assessment-{SLUG}.annotated.md"], verification={})
+        self.assertRegex(self.index(), r'/blob/main/results/[^"]+\.annotated\.md"[^>]*>Report \(Markdown\)</a>')
+
+    def test_a_run_without_verification_says_so(self):
+        self.publish("20261206-194330_dev_00397ae0", [f"appsec-assessment-{SLUG}.html"], manifest={})
+        verification = re.search(r"<section.*?</section>", self.index())[0]
+        self.assertIn("Not run", verification)
+        self.assertNotIn("<a ", verification)
+
+    def test_more_verifications_are_listed_under_the_verification(self):
+        run = self.publish("20261220-080606_dev_4bd36fec", [f"appsec-assessment-{SLUG}.combined.html"])
+        for name, selection in (("verify-20261221-061340", "findings T-001,T-002"),
+                                ("verify-20261221-072048", "findings " + ",".join(f"T-{n:03}" for n in range(1, 36)))):
+            (run / name).mkdir()
+            (run / name / f"run-verification-{SLUG}.json").write_text(json.dumps({"selection": selection}))
+        verification = re.search(r"<section.*?</section>", self.index())[0]
+        for expected in ("More verifications (2)", "All verifications in one report", ">T-001, T-002<",
+                         ">T-001, T-002, T-003, T-004 and 31 more<"):
+            self.assertIn(expected, verification)
+
+    def test_the_verdicts_of_a_summary(self):
+        text = "13 verified · 1 undecided · supporting evidence · 37 not tested 53 unsupported or incomplete"
+        self.assertEqual(site.verdicts({"summary": [f"Verdicts: {text}"]}), [
+            ("13", "verified"), ("1", "undecided · supporting evidence"), ("37", "not tested"),
+            ("53", "unsupported or incomplete")])
+
+    def test_the_newest_run_with_a_report_is_shown_and_the_others_folded(self):
+        self.publish("20261220-080606_dev_aaaaaaaa", [f"appsec-assessment-{SLUG}.html"])
+        self.publish("20261221-080606_dev_bbbbbbbb", [f"appsec-assessment-{SLUG}.html"])
+        self.publish("20261222-080606_feat+x_cccccccc", manifest={})
+        shown, folded = self.index().split('<details class="others">')
+        self.assertIn("2026-12-21 08:06", shown)
+        self.assertIn("Other runs (2)", folded)
+        self.assertLess(folded.index("2026-12-22 08:06"), folded.index("2026-12-20 08:06"))
 
     def test_the_first_figure_is_linked_under_the_number_in_its_title(self):
         figure = f"appsec-assessment-{SLUG}.figure1.svg"
@@ -82,7 +119,7 @@ class BuildSite(unittest.TestCase):
         text = self.index()
         for run, number in ((first, "1"), (second, "1a")):
             path = run.relative_to(self.results)
-            self.assertIn(f'<a href="{path}/{figure}">Figure {number}: architecture and threats</a>', text)
+            self.assertIn((f"{path}/{figure}", f"Figure {number}"), LINK.findall(text))
             self.assertIn(f'<a href="{figure}">Figure {number}</a>', (self.site / path / "diagrams.html").read_text())
 
     def test_only_html_and_svg_reach_the_site(self):
@@ -104,7 +141,7 @@ class BuildSite(unittest.TestCase):
                      verification={"summary": ["Verdicts: 14 verified"], "verifier": {"branch": "main"}})
         text = self.index()
         self.assertLess(text.index("2026-12-22 21:42"), text.index("2026-12-20 08:06"))
-        for expected in ("123 · High 52", "65 · High 29", "14 verified", "dev bbbbbbbb · codex"):
+        for expected in ("123 findings", "52 High", "65 findings", "14 verified", "dev · bbbbbbbb", "codex"):
             self.assertIn(expected, text)
 
     def test_a_run_without_a_report_says_so(self):
