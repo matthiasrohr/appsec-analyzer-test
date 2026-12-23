@@ -5,7 +5,7 @@
 
 Copies the HTML and SVG files of every published run, under their path in results/, and writes
 an overview and a page with the diagrams of each run. The overview shows per application the newest
-run and folds the others; each run has its verification above the static analysis it builds on.
+run and folds the others; each run has its verification above the static assessment it builds on.
 Everything else stays on GitHub; each run links to its directory there. The workflow
 .github/workflows/pages.yml publishes the result.
 """
@@ -28,6 +28,8 @@ SITE = ROOT / ".work" / "site"
 DEPTHS = ("quick", "standard", "thorough")
 RUN_TIME = re.compile(r"(?:verify-)?([0-9]{8}-[0-9]{6})(?:_|$)")
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyzer-test"
+ANALYZER = ("AppSec Analyzer", "https://github.com/appsec-foundry/appsec-analyzer")
+VERIFIER = ("AppSec Verifier", "https://github.com/appsec-foundry/appsec-verifier")
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
 
 SEVERITIES = re.compile(r"(Critical|High|Medium|Low) (\d+)")
@@ -65,6 +67,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 .none { background: none; border-left-style: dashed; }
 .name { color: var(--tone); font-weight: 650; }
 .layer span.small { display: block; }
+.layer span.small a, .legend a { color: inherit; }
 .count { font-size: 1.15rem; font-weight: 650; }
 .parts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .parts b::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%;
@@ -236,9 +239,10 @@ def verdicts(manifest: dict) -> list[tuple[str, str]]:
     return VERDICTS.findall(summary(manifest, "Verdicts"))
 
 
-def layer(kind: str, name: str, details: list[str], figures: str, links: list[str], more: str = "") -> str:
+def layer(kind: str, name: str, source: tuple[str, str], details: list[str], figures: str, links: list[str],
+          more: str = "") -> str:
     """One of the two parts of a run: what was done by which tool, its figures and its links."""
-    small = "".join(f'<span class="small muted">{html.escape(text)}</span>' for text in details if text)
+    small = f'<span class="small">{link(source[1], source[0])}</span>' + "".join(f'<span class="small muted">{html.escape(text)}</span>' for text in details if text)
     return (f'<section class="layer {kind}"><div><span class="name">{name}</span>{small}</div>'
             f'<div>{figures}</div><div class="links">{"".join(links)}</div>{more}</section>')
 
@@ -282,13 +286,13 @@ def verification_layer(run: Path, slug: str) -> str:
 
     found = verdicts(manifest)
     if not manifest and not links:
-        return layer("verification none", "Verification", [], '<span class="muted">Not run in full</span>' if items
+        return layer("verification none", "Dynamic Verification", VERIFIER, [], '<span class="muted">Not run in full</span>' if items
                      else '<span class="muted">Not run</span>', [], more)
     first = next((number for number, text in found if text == "verified"), "0")
     rest = "".join(f"<span>{number} {html.escape(text)}</span>" for number, text in found if text != "verified")
     figures = (f'<span class="count">{first} verified</span><div class="parts small muted">{rest}</div>'
                if found else "")
-    return layer("verification", "Verification", ["AppSec Verifier", tool(manifest, "verifier")], figures, links, more)
+    return layer("verification", "Dynamic Verification", VERIFIER, [tool(manifest, "verifier")], figures, links, more)
 
 
 def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count: int) -> str:
@@ -314,15 +318,14 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
         figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev and main '
                     "keep no report.</p>")
     profile = manifest.get("profile")
-    return layer("static", "Static analysis",
-                 ["AppSec Analyzer", tool(manifest, "analyzer"),
-                  str(profile) if profile not in (None, "claude") else ""],
+    return layer("static", "Static Assessment", ANALYZER,
+                 [tool(manifest, "analyzer"), str(profile) if profile not in (None, "claude") else ""],
                  figures, links)
 
 
 def entry(target: str, depth: str, run: Path) -> tuple[str, bool, str]:
     """A run's sort key, whether it has a report, and its card for the overview: the verification
-    above the static analysis it builds on."""
+    above the static assessment it builds on."""
     slug = f"{target}-{depth}"
     manifest = load(run / f"run-{slug}.json")
     time = when(manifest, run)
@@ -362,10 +365,11 @@ def build() -> int:
     body = "\n".join([
         "<h1>AppSec Analyzer test reports</h1>",
         '<div class="legend">'
-        '<p class="verification"><span class="name">Verification</span><br>AppSec Verifier tests the findings of the '
-        "static analysis against the running application. Its report is the analysis report with the results.</p>"
-        '<p class="static"><span class="name">Static analysis</span><br>AppSec Analyzer reads the source code and '
-        "reports architecture, threats and findings.</p></div>",
+        f'<p class="verification"><span class="name">Dynamic Verification</span><br>{link(*reversed(VERIFIER))} tests '
+        "the findings of the static assessment against the running application. Its report is the assessment "
+        "report with the results.</p>"
+        f'<p class="static"><span class="name">Static Assessment</span><br>{link(*reversed(ANALYZER))} reads the source '
+        "code and reports architecture, threats and findings.</p></div>",
         f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"]),
         '<p class="small muted">Times are UTC.</p>'])
     (SITE / "index.html").write_text(page("AppSec Analyzer test reports", body), encoding="utf-8")

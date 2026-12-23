@@ -18,6 +18,8 @@ site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(site)
 
 SLUG = "juice-shop-standard"
+ANALYZER = ("https://github.com/appsec-foundry/appsec-analyzer", "AppSec Analyzer")
+VERIFIER = ("https://github.com/appsec-foundry/appsec-verifier", "AppSec Verifier")
 LINK = re.compile(r'<a href="([^"]+)"[^>]*>([^<]+)</a>')
 
 
@@ -63,16 +65,17 @@ class BuildSite(unittest.TestCase):
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
         self.assertEqual(count, 6 + 1 + 5)  # reports, figure 1 and diagrams; back to the overview; two diagrams
 
-    def test_the_verification_stands_above_the_static_analysis(self):
+    def test_the_verification_stands_above_the_static_assessment(self):
         run = self.publish("20261220-080606_dev_4bd36fec",
                            [f"appsec-assessment-{SLUG}.{end}" for end in
                             ("html", "annotated.html", "figure1.svg", "figure1b.svg")])
         verification, static = re.findall(r"<section.*?</section>", self.index())
         base = f"{run.relative_to(self.results)}/appsec-assessment-{SLUG}"
-        self.assertIn(">Verification<", verification)
-        self.assertEqual(LINK.findall(verification), [(f"{base}.annotated.html", "Report")])
-        self.assertIn(">Static analysis<", static)
+        self.assertIn(">Dynamic Verification<", verification)
+        self.assertEqual(LINK.findall(verification), [VERIFIER, (f"{base}.annotated.html", "Report")])
+        self.assertIn(">Static Assessment<", static)
         self.assertEqual(LINK.findall(static), [
+            ANALYZER,
             (f"{base}.html", "Report"), (f"{base}.figure1.svg", "Figure 1a"),
             (f"{run.relative_to(self.results)}/diagrams.html", "Diagrams (2)")])
 
@@ -84,7 +87,7 @@ class BuildSite(unittest.TestCase):
         self.publish("20261206-194330_dev_00397ae0", [f"appsec-assessment-{SLUG}.html"], manifest={})
         verification = re.search(r"<section.*?</section>", self.index())[0]
         self.assertIn("Not run", verification)
-        self.assertNotIn("<a ", verification)
+        self.assertEqual(LINK.findall(verification), [VERIFIER])
 
     def test_more_verifications_are_listed_under_the_verification(self):
         run = self.publish("20261220-080606_dev_4bd36fec", [f"appsec-assessment-{SLUG}.combined.html"])
