@@ -62,6 +62,13 @@ class BuildSite(unittest.TestCase):
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
         self.assertEqual(count, 5 + 1 + 5)  # reports and diagrams; back to the overview; two diagrams
 
+    def test_the_links_say_which_tool_a_report_is_from(self):
+        self.publish("20261220-080606_dev_4bd36fec",
+                     [f"appsec-assessment-{SLUG}.html", f"appsec-assessment-{SLUG}.annotated.html"])
+        text = self.index()
+        self.assertIn(f'{SLUG}.html">Report (AppSec Analyzer only)</a>', text)
+        self.assertIn(f'{SLUG}.annotated.html">Report with verification (AppSec Analyzer + Verifier)</a>', text)
+
     def test_only_html_and_svg_reach_the_site(self):
         run = self.publish("20261220-080606_dev_4bd36fec",
                            [f"appsec-assessment-{SLUG}.{end}" for end in ("html", "md", "yaml", "sarif.json")]

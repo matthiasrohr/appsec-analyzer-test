@@ -30,8 +30,9 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyze
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
 
 # In the order of the links of a run; the suffix follows appsec-assessment-<target>-<depth>.
-REPORTS = (("annotated.html", "Report with verification"), ("html", "Report"),
-           ("combined.html", "All verifications combined"))
+REPORTS = (("html", "Report (AppSec Analyzer only)"),
+           ("annotated.html", "Report with verification (AppSec Analyzer + Verifier)"),
+           ("combined.html", "All verifications combined (AppSec Verifier)"))
 
 STYLE = """
 :root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1c2330; --muted: #5b6575;
