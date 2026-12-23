@@ -30,9 +30,9 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyze
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
 
 # In the order of the links of a run; the suffix follows appsec-assessment-<target>-<depth>.
-REPORTS = (("html", "Report (AppSec Analyzer only)"),
-           ("annotated.html", "Report with verification (AppSec Analyzer + Verifier)"),
-           ("combined.html", "All verifications combined (AppSec Verifier)"))
+REPORTS = (("annotated.html", "Report with Verification (AppSec Analyzer + Verifier)"),
+           ("html", "Report without Verification (only AppSec Analyzer)"))
+COMBINED = (("combined.html", "All verifications combined (AppSec Verifier)"),)
 
 STYLE = """
 :root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1c2330; --muted: #5b6575;
@@ -152,9 +152,9 @@ def copy(run: Path) -> list[Path]:
     return copied
 
 
-def report_links(directory: Path, slug: str) -> list[str]:
+def report_links(directory: Path, slug: str, reports: tuple = REPORTS) -> list[str]:
     base = directory.relative_to(RESULTS).as_posix()
-    return [link(quote(f"{base}/appsec-assessment-{slug}.{suffix}"), text) for suffix, text in REPORTS
+    return [link(quote(f"{base}/appsec-assessment-{slug}.{suffix}"), text) for suffix, text in reports
             if (SITE / base / f"appsec-assessment-{slug}.{suffix}").is_file()]
 
 
@@ -235,6 +235,7 @@ def entry(target: str, depth: str, run: Path) -> tuple[str, str]:
     if f"{prefix}figure1.svg" in names:
         links.append(link(quote(f"{base}/{prefix}figure1.svg"),
                           f"{first_figure(names, prefix)}: architecture and threats"))
+    links += report_links(run, slug, COMBINED)
     if count:
         links.append(link(quote(f"{base}/diagrams.html"), f"Diagrams ({count})"))
     links.append(source_link(run))

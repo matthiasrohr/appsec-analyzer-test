@@ -62,12 +62,18 @@ class BuildSite(unittest.TestCase):
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
         self.assertEqual(count, 6 + 1 + 5)  # reports, figure 1 and diagrams; back to the overview; two diagrams
 
-    def test_the_links_say_which_tool_a_report_is_from(self):
-        self.publish("20261220-080606_dev_4bd36fec",
-                     [f"appsec-assessment-{SLUG}.html", f"appsec-assessment-{SLUG}.annotated.html"])
-        text = self.index()
-        self.assertIn(f'{SLUG}.html">Report (AppSec Analyzer only)</a>', text)
-        self.assertIn(f'{SLUG}.annotated.html">Report with verification (AppSec Analyzer + Verifier)</a>', text)
+    def test_the_links_of_a_run_in_their_order(self):
+        run = self.publish("20261220-080606_dev_4bd36fec",
+                           [f"appsec-assessment-{SLUG}.{end}" for end in
+                            ("html", "annotated.html", "combined.html", "figure1.svg", "figure1b.svg")])
+        links = re.findall(r'<a href="([^"#]+)">([^<]+)</a>', self.index())
+        base = f"{run.relative_to(self.results)}/appsec-assessment-{SLUG}"
+        self.assertEqual(links[:3], [
+            (f"{base}.annotated.html", "Report with Verification (AppSec Analyzer + Verifier)"),
+            (f"{base}.html", "Report without Verification (only AppSec Analyzer)"),
+            (f"{base}.figure1.svg", "Figure 1a: architecture and threats")])
+        self.assertEqual([text for _, text in links[3:]],
+                         ["All verifications combined (AppSec Verifier)", "Diagrams (2)", "All files on GitHub"])
 
     def test_the_first_figure_is_linked_under_the_number_in_its_title(self):
         figure = f"appsec-assessment-{SLUG}.figure1.svg"

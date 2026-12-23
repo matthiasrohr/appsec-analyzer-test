@@ -343,7 +343,7 @@ Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<zie
 
 ## Reports im Browser
 
-Die Reports und Diagramme aus `results/` stehen als Website unter <https://matthiasrohr.github.io/appsec-analyzer-test/>: eine Übersicht je Anwendung, neueste Läufe zuerst, mit Befunden, Ergebnis der Verifikation und Links auf Report, annotierten Report, Architekturdiagramm (Figure 1a), weitere Verifikationen und alle Diagramme. Die Seite ist öffentlich wie das Repo. Sie enthält nur die `.html`- und `.svg`-Dateien; Markdown, YAML, SARIF und Logs verlinkt jeder Lauf auf GitHub. Läufe anderer Analyzer-Branches als `dev` und `main` haben keinen Report, siehe [Ablage](#ablage), und stehen nur mit ihren Zahlen da.
+Die Reports und Diagramme aus `results/` stehen als Website unter <https://matthiasrohr.github.io/appsec-analyzer-test/>: eine Übersicht je Anwendung, neueste Läufe zuerst, mit Befunden, Ergebnis der Verifikation und Links auf den Report mit und ohne Verifikation, Architekturdiagramm (Figure 1a), weitere Verifikationen und alle Diagramme. Die Seite ist öffentlich wie das Repo. Sie enthält nur die `.html`- und `.svg`-Dateien; Markdown, YAML, SARIF und Logs verlinkt jeder Lauf auf GitHub. Läufe anderer Analyzer-Branches als `dev` und `main` haben keinen Report, siehe [Ablage](#ablage), und stehen nur mit ihren Zahlen da.
 
 `.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von Scan suite auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann alte Läufe aus `results/` löschen.
 
