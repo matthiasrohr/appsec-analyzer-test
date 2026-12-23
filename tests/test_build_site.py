@@ -60,7 +60,7 @@ class BuildSite(unittest.TestCase):
                 if not target.startswith("https://"):
                     count += 1
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
-        self.assertEqual(count, 5 + 1 + 5)  # reports and diagrams; back to the overview; two diagrams
+        self.assertEqual(count, 6 + 1 + 5)  # reports, figure 1 and diagrams; back to the overview; two diagrams
 
     def test_the_links_say_which_tool_a_report_is_from(self):
         self.publish("20261220-080606_dev_4bd36fec",
@@ -68,6 +68,16 @@ class BuildSite(unittest.TestCase):
         text = self.index()
         self.assertIn(f'{SLUG}.html">Report (AppSec Analyzer only)</a>', text)
         self.assertIn(f'{SLUG}.annotated.html">Report with verification (AppSec Analyzer + Verifier)</a>', text)
+
+    def test_the_first_figure_is_linked_under_the_number_in_its_title(self):
+        figure = f"appsec-assessment-{SLUG}.figure1.svg"
+        first = self.publish("20261220-080606_dev_aaaaaaaa", [figure])
+        second = self.publish("20261221-080606_dev_bbbbbbbb", [figure, f"appsec-assessment-{SLUG}.figure1b.svg"])
+        text = self.index()
+        for run, number in ((first, "1"), (second, "1a")):
+            path = run.relative_to(self.results)
+            self.assertIn(f'<a href="{path}/{figure}">Figure {number}: architecture and threats</a>', text)
+            self.assertIn(f'<a href="{figure}">Figure {number}</a>', (self.site / path / "diagrams.html").read_text())
 
     def test_only_html_and_svg_reach_the_site(self):
         run = self.publish("20261220-080606_dev_4bd36fec",

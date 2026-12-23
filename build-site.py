@@ -171,6 +171,11 @@ def caption(name: str) -> str:
     return re.sub(r"^(data-flow|abuse-case)-", lambda m: m[1].replace("-", " ").capitalize() + " ", name)
 
 
+def first_figure(names: set[str], prefix: str) -> str:
+    """The number of figure1.svg as its own title has it: 1a beside a figure1b.svg, otherwise 1."""
+    return "Figure 1a" if f"{prefix}figure1b.svg" in names else "Figure 1"
+
+
 def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
     """diagrams.html for a run with diagrams; how many it shows. A -dark file is the same diagram
     for dark mode, not one of its own."""
@@ -183,7 +188,8 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
         if name.endswith("-dark.svg") and light in names:
             continue
         dark = name.removesuffix(".svg") + "-dark.svg"
-        text = caption(name.rpartition("/")[2].removeprefix(prefix))
+        text = (first_figure(names, prefix) if name == f"{prefix}figure1.svg"
+                else caption(name.rpartition("/")[2].removeprefix(prefix)))
         source = (f'<source media="(prefers-color-scheme: dark)" srcset="{html.escape(quote(dark))}">'
                   if dark in names else "")
         figures.append(f'<figure><figcaption>{link(quote(name), text)}</figcaption><picture>{source}'
@@ -219,10 +225,16 @@ def entry(target: str, depth: str, run: Path) -> tuple[str, str]:
     verification = load(run / f"run-verification-{slug}.json")
     time = when(manifest, run)
     title = f"{shown(time, run)} · {depth}"
-    count = diagrams(run, slug, copy(run), f"{target} · {title}")
+    files = copy(run)
+    count = diagrams(run, slug, files, f"{target} · {title}")
     base = run.relative_to(RESULTS).as_posix()
 
     links = report_links(run, slug)
+    prefix = f"appsec-assessment-{slug}."
+    names = {path.as_posix() for path in files}
+    if f"{prefix}figure1.svg" in names:
+        links.append(link(quote(f"{base}/{prefix}figure1.svg"),
+                          f"{first_figure(names, prefix)}: architecture and threats"))
     if count:
         links.append(link(quote(f"{base}/diagrams.html"), f"Diagrams ({count})"))
     links.append(source_link(run))
