@@ -86,10 +86,9 @@ class DeleteRuns(unittest.TestCase):
         self.git("commit", "-qm", name)
 
     def vampi(self):
-        """Successful on day 1, 3, 4 and 6, the 4th at another depth; unsuccessful on day 2, 5, 7 and 8."""
+        """Successful on day 1, 3, 4 and 6; unsuccessful on day 2, 5, 7 and 8."""
         for day in range(1, 9):
-            self.add("vampi", "quick" if day == 4 else "standard", f"2026120{day}-080000_dev_eeeeeeee",
-                     day in (1, 3, 4, 6))
+            self.add("vampi", "standard", f"2026120{day}-080000_dev_eeeeeeee", day in (1, 3, 4, 6))
 
     def test_cleaning_up_leaves_three_successful_runs_and_the_unsuccessful_since(self):
         self.vampi()
@@ -99,6 +98,16 @@ class DeleteRuns(unittest.TestCase):
         # juice-shop has only three successful runs, dvwa none.
         self.assertEqual([name for name in self.left() if not name.startswith("vampi/")], before)
         self.assertIn("0 deleted", self.call("--clean-up", "--delete"))
+
+    def test_cleaning_up_counts_each_depth_on_its_own(self):
+        for day in range(1, 6):
+            self.add("vampi", "thorough", f"2026120{day}-070000_dev_eeeeeeee", day != 2)
+        self.add("vampi", "quick", "20261201-060000_dev_eeeeeeee", False)
+        self.vampi()  # the newer standard runs displace none of the others
+        self.call("--clean-up", "--delete")
+        left = {depth: [run.name[7] for run in sorted((self.root / "results/vampi" / depth).iterdir())]
+                for depth in ("quick", "standard", "thorough")}
+        self.assertEqual(left, {"quick": ["1"], "standard": list("34678"), "thorough": list("345")})
 
     def test_cleaning_up_leaves_the_protected_runs(self):
         for day in (5, 6, 7):

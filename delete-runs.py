@@ -8,8 +8,8 @@
   ./delete-runs.py 20261220-080606 --delete     deletes the run and commits that; does not push
 
 The runs in suite.toml under [results] keep are never deleted. A run is successful when it has its HTML
-report. --clean-up leaves of each app, of all depths together, the last three successful runs and the
-unsuccessful ones since the last successful. Git's history keeps what is deleted here. The workflow
+report. --clean-up leaves of each app and depth the last three successful runs and the unsuccessful
+ones since the last successful. Git's history keeps what is deleted here. The workflow
 .github/workflows/delete-runs.yml runs this on GitHub.
 """
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
-SUCCESSFUL = 3  # runs of each app that --clean-up leaves
+SUCCESSFUL = 3  # runs of each app and depth that --clean-up leaves
 DEPTHS = ("quick", "standard", "thorough")
 RUN = re.compile(r"[0-9]{8}-[0-9]{6}(_[A-Za-z0-9._+-]+)?")
 
@@ -54,14 +54,13 @@ def named(runs: list[Path], names: list[str]) -> list[Path]:
 
 
 def outdated(runs: list[Path]) -> list[Path]:
-    """Of each app, of any depth, all but the last successful runs and the unsuccessful ones since the last."""
+    """Of each app and depth all but the last successful runs and the unsuccessful ones since the last."""
     old = []
     successful: dict[Path, int] = {}
     for run in runs:  # the newest first
-        app = run.parent.parent
-        count = successful.get(app, 0)
+        count = successful.get(run.parent, 0)
         if has_report(run):
-            successful[app] = count + 1
+            successful[run.parent] = count + 1
             if count >= SUCCESSFUL:
                 old.append(run)
         elif count:
@@ -83,7 +82,8 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runs", nargs="*", metavar="RUN", help="time or directory name of a run")
     parser.add_argument("--clean-up", action="store_true",
-                        help="choose the runs of each app but the last three successful and the unsuccessful since")
+                        help="choose the runs of each app and depth but the last three successful and the "
+                             "unsuccessful since")
     parser.add_argument("--older-than", type=int, metavar="DAYS",
                         help="with --clean-up, spare the runs of the last DAYS")
     parser.add_argument("--delete", action="store_true", help="delete the chosen runs and commit; without it only list")
