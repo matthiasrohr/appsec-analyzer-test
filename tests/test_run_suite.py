@@ -1596,6 +1596,27 @@ class VerifyMinutes(unittest.TestCase):
     def test_without_the_option_the_verifier_keeps_its_own_limits(self):
         self.assertEqual(suite.verify_limits({}), [])
 
+    def test_suite_toml_sets_the_time_by_depth_and_the_option_replaces_it(self):
+        loaded = suite.load_suite()
+        self.assertEqual([suite.verify_minutes(loaded, depth) for depth in ("quick", "standard", "thorough")],
+                         [60, 120, 180])
+        self.assertEqual(suite.verify_limits(loaded, "standard"), ["--max-duration", "7200", "--max-calls", "2000"])
+        loaded["verify_minutes"] = 20
+        self.assertEqual(suite.verify_limits(loaded, "thorough"), ["--max-duration", "1200"])
+
+    def test_the_workflow_leaves_the_time_to_suite_toml(self):
+        text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+        block = text.split("      verify_minutes:\n", 1)[1].split("      verify_category:", 1)[0]
+        self.assertIn('default: ""', block)
+        minutes = suite.load_suite()["verifier"]["minutes"]
+        self.assertIn(", ".join(f"{depth} {value}" for depth, value in minutes.items()), block)
+        step = text.split("- name: Check the verification time limit", 1)[1].split("run: |\n", 1)[1]
+        script = textwrap.dedent(step.split("\n\n", 1)[0])
+        for value, taken in (("", True), ("1", True), ("300", True), ("0", False), ("301", False), ("5; id", False)):
+            with self.subTest(value=value):
+                done = subprocess.run(["bash", "-e", "-c", script], env={"VERIFY_MINUTES": value}, capture_output=True)
+                self.assertEqual(done.returncode == 0, taken)
+
     def test_the_time_goes_to_the_verifier_in_seconds(self):
         self.assertEqual(suite.verify_limits({"verify_minutes": 10}), ["--max-duration", "600"])
         self.assertEqual(suite.verify_limits({"verify_minutes": 30}), ["--max-duration", "1800"])

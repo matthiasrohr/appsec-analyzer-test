@@ -38,7 +38,7 @@
 #                                      the analyzer gets --base-url; no verifier
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-full-test ARGS="--verify-minutes 100"
-#                                      the verification with 100 minutes instead of the verifier's 30
+#                                      the verification with 100 minutes instead of 120 (standard)
 #   make juice-shop-verify ARGS="--verify-findings T-026,T-068"
 #                                      only these findings, or a class with --verify-category xss;
 #                                      published beside the assessment's full verification

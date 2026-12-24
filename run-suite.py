@@ -434,11 +434,17 @@ VERIFY_MINUTES = 30
 VERIFY_CALLS = 500
 
 
-def verify_limits(suite: dict) -> list[str]:
-    """The verifier's time limit from --verify-minutes; nothing without it, so its defaults hold.
+def verify_minutes(suite: dict, depth: str) -> float | None:
+    """The time limit of a verification: --verify-minutes, else [verifier] minutes in suite.toml for the
+    depth of the assessment; None where neither names one."""
+    return suite.get("verify_minutes", suite.get("verifier", {}).get("minutes", {}).get(depth))
+
+
+def verify_limits(suite: dict, depth: str = "standard") -> list[str]:
+    """The verifier's time limit; nothing where the suite sets none, so its defaults hold.
     Above its default time the limit of model calls grows in proportion, or it would end the run
     first. The cost limit stays as it is."""
-    minutes = suite.get("verify_minutes")
+    minutes = verify_minutes(suite, depth)
     if minutes is None:
         return []
     limits = ["--max-duration", str(round(minutes * 60))]
@@ -1719,7 +1725,8 @@ class Verifier:
                 args = ["preflight", *common]
             else:
                 args = ["verify", *common, "--output", str(outdir), "--cost-limit", f"{limit:g}",
-                        *verify_limits(self.suite), *verify_selection(self.suite), "--console-log", "color", "--overwrite",
+                        *verify_limits(self.suite, depth), *verify_selection(self.suite),
+                        "--console-log", "color", "--overwrite",
                         *(["--allow-intrusive"] if self.intrusive(name) else []),
                         *self.cfg.get("args", []), *cfg.get("args", [])]
             mounts = [(assessment.parent, True), (outdir, False)] + ([(source, True)] if source else [])
@@ -1779,7 +1786,7 @@ class Verifier:
             "accounts": [a["user"] for a in cfg.get("accounts", [])],
             "admin": cfg.get("admin", {}).get("user"),
             "cost_limit_usd": limit,
-            "time_limit_minutes": self.suite.get("verify_minutes", VERIFY_MINUTES),
+            "time_limit_minutes": verify_minutes(self.suite, depth) or VERIFY_MINUTES,
             "selection": selection_label(self.suite) or None,
             "profile": self.cfg["profile"],
             "command": ["appsec-verifier", *args],
@@ -2032,8 +2039,8 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
         field("App", paint("none in suite.toml, so no --base-url", YELLOW))
     budgets = ([f"assessment USD {budget(suite, name, depth):g}"] if assess else []) + \
               ([f"verification USD {cost_limit(suite, name):g}"] if app and verify else [])
-    if app and verify and suite.get("verify_minutes") is not None:
-        budgets.append(f"verification time {suite['verify_minutes']:g} minutes")
+    if app and verify and (minutes := verify_minutes(suite, depth)) is not None:
+        budgets.append(f"verification time {minutes:g} minutes")
     if app and verify and selection_label(suite):
         field("Verifies", f"only {selection_label(suite)}")
     if budgets and not dry_run:
@@ -2617,8 +2624,8 @@ def main() -> int:
     parser.add_argument("--budget", type=float, metavar="USD",
                         help="budget of each assessment in USD instead of the one in suite.toml")
     parser.add_argument("--verify-minutes", type=float, metavar="MINUTES",
-                        help="time limit of each verification instead of the verifier's "
-                             f"{VERIFY_MINUTES} minutes; above them its limit of model calls grows in "
+                        help="time limit of each verification instead of the one in suite.toml; above "
+                             f"{VERIFY_MINUTES} minutes the verifier's limit of model calls grows in "
                              "proportion, the cost limit stays")
     parser.add_argument("--verify-category", metavar="LIST",
                         help="verify only these classes or techniques, comma-separated as the "

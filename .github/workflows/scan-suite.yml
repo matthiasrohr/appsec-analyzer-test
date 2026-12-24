@@ -11,7 +11,7 @@
 #   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f verify_findings=T-068 -f verifier=claude/x
 # The numbers in the workflow names order them under Actions, which sorts by name.
 name: 1 Scan and verify
-run-name: "${{ inputs.app }}-${{ inputs.action }}${{ inputs.browser && !startsWith(inputs.action, 'assess') && '-browser' || '' }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.app }}-${{ inputs.action }}${{ inputs.browser && !startsWith(inputs.action, 'assess') && '-browser' || '' }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
@@ -88,9 +88,9 @@ on:
         type: string
         default: main
       verify_minutes:
-        description: "Time limit of the verification in minutes, for full-test and verify targets; 30 is the verifier's default"
+        description: "Time limit of the verification in minutes, up to 300. Empty: by depth, quick 60, standard 120, thorough 180. It ends earlier when all findings are tested"
         type: string
-        default: "30"
+        default: ""
       verify_category:
         description: "Verify only one class of findings, for full-test and verify targets; quick is XSS and SQL or NoSQL injection a read can reach"
         type: choice
@@ -163,6 +163,7 @@ jobs:
         env:
           VERIFY_MINUTES: ${{ inputs.verify_minutes }}
         run: |
+          if [ -z "$VERIFY_MINUTES" ]; then exit 0; fi
           if [[ ! "$VERIFY_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]] || (( VERIFY_MINUTES > 300 )); then
             echo "::error::verify_minutes takes whole minutes from 1 to 300"
             exit 1
@@ -291,8 +292,11 @@ jobs:
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
           args="--commit --checkout .work/analyzer-checkout --verifier-checkout .work/verifier-checkout"
           if [ "$DRY_RUN" = true ]; then args+=" --dry-run"; fi
-          # Only where a verification runs, and only when it differs from the verifier's default.
-          if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]] && [ "$VERIFY_MINUTES" != 30 ]; then
+          # Without a value the limits in suite.toml hold; all depths in one job need shorter ones, or the
+          # job ends before the last scan.
+          if [ -z "$VERIFY_MINUTES" ] && [ "$DEPTH" = all ]; then VERIFY_MINUTES=30; fi
+          # Only where a verification runs.
+          if [[ "$TARGET" == *-full-test* || "$TARGET" == *-verify* ]] && [ -n "$VERIFY_MINUTES" ]; then
             args+=" --verify-minutes $VERIFY_MINUTES"
           fi
           # A selection of findings, checked above; the numbers override the class.
