@@ -1,0 +1,548 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-24T14:40:50.861270Z",
+    "verifier_version": "0.1.0a1 (83fc175a, 2026-12-24)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/vampi/standard/20261224-143019/assessment/appsec-assessment-vampi-standard.yaml",
+    "source_assessment_sha256": "166624fc25f0e47605470d2bc8a0bb2b7273f472b3dd86cb726b1a7390453a1d",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "models/user_model.py|CWE-89",
+      "instance": "models/user_model.py:73",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The error-probe showed an unbalanced single quote breaks the SQL query (engine error) while the balanced counterpart does not, confirming unescaped interpolation. A follow-up UNION SELECT marker injection via the username path segment returned distinct, stable marker-dependent responses across baseline/true/false pairs, proving the attacker-controlled path segment is executed as SQL and its result reflected, matching the finding's described UNION SELECT read primitive.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/users/v1/{username}",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-24T14:41:48.484766Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-001-bfdc41ab0eece214-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "models/user_model.py|CWE-89",
+      "instance": "models/user_model.py:73",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding's evidence (models/user_model.py:73, api_views/users.py:47) traces a raw-SQL sink reached via get_by_username, and the only route mapping to that handler, GET /users/v1/{username} from openapi3.yml, was confirmed live and returning user data for a baseline username (step 7). However, the finding declares no variants, test_resources, or injection_inputs, and both plan_test (steps 4,5,8) and derive_request (step 6) were refused because this route is not registered as one of the finding's declared/operator-evidenced routes for injection testing purposes. Without an accepted plan, the Verifier's control-character probe could not run, so no boolean or error-based behavioural difference could be established. This is a missing-prerequisite situation (unresolved route mapping, as the unknowns field itself states), not evidence that the sink is unexploitable; it must be reported as inconclusive rather than confirmed or not-reproducible.",
+      "tested_scope": {},
+      "verified_at": "2026-12-24T14:43:40.227800Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "api_views/main.py|CWE-306",
+      "instance": "api_views/main.py:7",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "GET /createdb returned identical 200 responses both as an authenticated account and with no credentials at all, while a random neighboring path returned 404. This confirms the endpoint requires no authentication, matching the CWE-306 finding that any caller can trigger the database reset/reseed logic.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/createdb",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-24T14:44:19.991476Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-005-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "api_views/users.py|CWE-200",
+      "instance": "api_views/users.py:25",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The debug endpoint returned identical 200 responses with content to an authenticated account and to an unauthenticated caller, while a random neighboring path returned 404. This confirms the endpoint requires no authentication, exposing all users' data including plaintext passwords to any caller.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/users/v1/_debug",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-24T14:45:03.170937Z",
+      "result_ref": "VF-004",
+      "evidence_ref": "evidence/T-006-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "api_views/users.py|CWE-639",
+      "instance": "api_views/users.py:187",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The plan required creating a marker-bearing record and then a cross-account PUT to the password endpoint naming that record, followed by an owner read-back. No evidenced registration/creation route was available (derive_request was refused since it required a read_source citation, not a search_source hit), and the only executed write attempt (step 7) was refused by the controller because it named an existing record (account-1) in the path, which is disallowed without a valid change-plan sequence. No cross-identity write was ever actually sent to the target, so the core hypothesis (that the password endpoint trusts the path username over the token subject) was never exercised against the live target. Budget is exhausted (1 decision remaining), preventing further resolution.",
+      "tested_scope": {},
+      "verified_at": "2026-12-24T14:48:44.454555Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "api_views/users.py|CWE-639",
+      "instance": "api_views/users.py:187",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The variant under test (variant-002) requires a custom Authorization header input per its declared schema, which the available test tools cannot set as a raw header capability. plan_test was attempted twice with the access-control proof structure for this exact variant and both times was refused by the controller as requiring an unavailable 'header' capability. QA feedback suggested role-based auth could substitute, but the controller's refusal is based on the variant's declared request schema, and no override path was offered \u2014 retrying identical plan_test calls is disallowed after reaching the attempt limit. No HTTP request to /users/v1/{username}/password was ever sent, so there is no runtime evidence either confirming or refuting the cross-identity password overwrite for this specific variant. This is a missing prerequisite (declared custom header capability unavailable to the test tooling), not a negative finding about the target's behavior.",
+      "tested_scope": {},
+      "verified_at": "2026-12-24T14:49:57.309784Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-012",
+      "match_key": "api_views/users.py|CWE-862",
+      "instance": "api_views/users.py:25",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: a confirmed verdict must cite at least two steps in proof_steps. Agent's claim: The debug handler at api_views/users.py:25, registered at /users/v1/_debug (openapi3.yml line 88, operationId api_views.users.debug), calls User.get_all_users_debug() directly with no call to token_validator, unlike me() which does validate. A request to /users/v1/_debug sent without any credentials or role returned HTTP 200 with the full list of all three users including username, email, admin flag, and plaintext password for every account (name1, name2, and the admin account). This demonstrates that any unauthenticated caller can retrieve all accounts' credentials, matching the finding's description exactly and enabling full account takeover.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-24T14:51:15.975359Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-022",
+      "match_key": "api_views/users.py|CWE-862",
+      "instance": "api_views/users.py:46",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "GET /users/v1/name1 returns identical 200 responses with username and email whether requested by admin-1, account-1, account-2, or without any credentials at all. A random path returns 404, confirming the endpoint is reachable and the identical response is not a generic fallback. This demonstrates unauthenticated access to any user's profile data (email), matching the finding.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/users/v1/name1",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-24T14:52:11.369165Z",
+      "result_ref": "VF-008",
+      "evidence_ref": "evidence/T-022-3ee03b8b58c52d18-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-010",
+      "match_key": "api_views/books.py|CWE-639",
+      "instance": "api_views/books.py:51",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Variant-001 requires setting a custom Authorization header directly on the path request to test cross-identity access, which the available tooling explicitly cannot do (plan_test refused twice citing unavailable capability 'header', matching the finding's own declared proof_limitation). The source at api_views/books.py:51 shows an owner-filter is bypassed only when vuln flag is set, confirming the code path exists, but no runtime request could be constructed to exercise it for this variant since plan_test (required to get an accepted owner plan and create a marked test resource) cannot proceed without the header capability, and writes/preparation routes require that accepted plan. No http_request was sent because without an accepted plan no test resource could be created or read back to prove cross-identity exposure for this specific variant; sending ad hoc requests without a resource/plan would not constitute valid proof per the access-control proof rules.",
+      "tested_scope": {},
+      "verified_at": "2026-12-24T14:53:43.384038Z",
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-010",
+      "match_key": "api_views/books.py|CWE-639",
+      "instance": "api_views/books.py:51",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Variant-002 requires setting a custom Authorization header on GET /books/v1/{book_title}; the test tooling has no capability to set custom headers, and plan_test twice refused this variant as needing an unavailable 'header' capability. The role-based http_request mechanism applies role authentication internally but plan_test's access-control proof flow for this specific variant is gated on the declared header input and cannot be bypassed by omitting the variant label (same refusal recurred). No alternative evidenced route or mechanism was found to exercise this cross-owner lookup without that capability, so the proof cannot be constructed within the available tools.",
+      "tested_scope": {},
+      "verified_at": "2026-12-24T14:54:42.741920Z",
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "api_views/users.py|CWE-915",
+      "instance": "api_views/users.py:60",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-011",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "api_views/users.py|CWE-915",
+      "instance": "api_views/users.py:60",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "api_views/users.py|CWE-620",
+      "instance": "api_views/users.py:189",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-620",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-009",
+      "match_key": "api_views/users.py|password-weak",
+      "instance": "api_views/users.py:68",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-916",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-014",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-003",
+      "match_key": "config.py|hardcoded-key",
+      "instance": "config.py:13",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-015",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "api_views/users.py|password-weak",
+      "instance": "api_views/users.py:93",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-256",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "app.py|CWE-489",
+      "instance": "app.py:19",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-489",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "api_views/users.py|CWE-204",
+      "instance": "api_views/users.py:106",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-204",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-020",
+      "match_key": "api_views/users.py|CWE-307",
+      "instance": "api_views/users.py:93",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-307",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-014",
+      "match_key": ".github/workflows/docker-image.yml|sig-verify",
+      "instance": ".github/workflows/docker-image.yml:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-015",
+      "match_key": ".github/workflows/docker-image.yml|CWE-829",
+      "instance": ".github/workflows/docker-image.yml:22",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-829",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "dockerfile|CWE-1104",
+      "instance": "Dockerfile:8",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1104",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-017",
+      "match_key": "config.py|hardcoded-key",
+      "instance": "config.py:13",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-023",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-018",
+      "match_key": "api_views/users.py|CWE-204",
+      "instance": "api_views/users.py:103",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-204",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-021",
+      "match_key": "api_views/users.py|resource-exhaustion",
+      "instance": "api_views/users.py:145",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1333",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-023",
+      "match_key": "dockerfile|CWE-250",
+      "instance": "Dockerfile:8",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-250",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-026",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-024",
+      "match_key": ".github/workflows/docker-image.yml|CWE-732",
+      "instance": ".github/workflows/docker-image.yml:9",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-732",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-027",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "",
+      "instance": null,
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-693",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    }
+  ]
+}
