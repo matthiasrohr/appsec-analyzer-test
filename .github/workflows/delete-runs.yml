@@ -1,0 +1,75 @@
+# Lists the published runs in results/ and deletes old ones. Only who may write to the repository
+# can start it. Without "delete" it changes nothing and shows what would go.
+#   gh workflow run delete-runs.yml                                       every run
+#   gh workflow run delete-runs.yml -f runs=20261220-080606               what would go
+#   gh workflow run delete-runs.yml -f keep=3 -f delete=true              all but the newest 3 of each app and depth
+name: 4 Delete old runs
+run-name: "${{ inputs.delete && 'delete' || 'list only' }}${{ inputs.runs != '' && format(' · {0}', inputs.runs) || '' }}${{ inputs.keep != '' && format(' · keep the newest {0}', inputs.keep) || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Runs to delete, by the time in their directory name, e.g. 20261220-080606, separated by spaces. Empty: only list all runs"
+        type: string
+        default: ""
+      keep:
+        description: "Or a number instead: delete all but the newest N runs of each app and depth"
+        type: string
+        default: ""
+      delete:
+        description: "Really delete. Without it the run only shows what would go"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delete-runs
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    name: Delete old runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write  # push the commit
+    steps:
+      # Both reach a command line: only run names and a number.
+      - name: Check the inputs
+        env:
+          RUNS: ${{ inputs.runs }}
+          KEEP: ${{ inputs.keep }}
+        run: |
+          if [[ ! "$RUNS" =~ ^[A-Za-z0-9._+\ -]*$ || "$RUNS" =~ (^|\ )- ]]; then
+            echo "::error::runs takes directory names such as 20261220-080606, separated by spaces"
+            exit 1
+          fi
+          if [[ ! "$KEEP" =~ ^([1-9][0-9]{0,2})?$ ]]; then
+            echo "::error::keep takes a number from 1 to 999"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List and delete
+        env:
+          RUNS: ${{ inputs.runs }}
+          KEEP: ${{ inputs.keep }}
+          DELETE: ${{ inputs.delete }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          read -ra args <<< "$RUNS"
+          if [ -n "$KEEP" ]; then args+=(--keep "$KEEP"); fi
+          if [ "$DELETE" = true ]; then args+=(--delete); fi
+          set -o pipefail
+          python3 delete-runs.py "${args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the commit
+        if: ${{ inputs.delete }}
+        run: |
+          git pull --rebase --quiet origin "$GITHUB_REF_NAME"
+          git push --quiet origin "HEAD:$GITHUB_REF_NAME"

@@ -212,7 +212,7 @@ class BuildSite(unittest.TestCase):
     def test_the_workflow_follows_the_scan_workflow(self):
         workflows = ROOT / ".github" / "workflows"
         name = re.search(r"^name: (.+)$", (workflows / "scan-suite.yml").read_text(), re.M)[1]
-        self.assertIn(f"workflows: [{name}]", (workflows / "pages.yml").read_text())
+        self.assertIn(f"workflows: [{name}, ", (workflows / "pages.yml").read_text())
 
     def test_the_workflows_are_numbered_and_explained_in_the_readme(self):
         names = [re.search(r"^name: (.+)$", path.read_text(), re.M)[1]
