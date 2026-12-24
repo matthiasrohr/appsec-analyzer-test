@@ -3,14 +3,14 @@
 
   ./delete-runs.py                              every run, deletes nothing
   ./delete-runs.py 20261220-080606              what would go; the run's time or its whole directory name
-  ./delete-runs.py --clean-up                   the same for every app's runs before its last successful one
+  ./delete-runs.py --clean-up                   the same for the runs of every app that cleaning up removes
   ./delete-runs.py --clean-up --older-than 7    of these only the ones older than 7 days
   ./delete-runs.py 20261220-080606 --delete     deletes the run and commits that; does not push
 
 The runs in suite.toml under [results] keep are never deleted. A run is successful when it has its HTML
-report. --clean-up leaves that one and every run since, whatever became of it, and all runs of an app
-without a successful one. Git's history keeps what is deleted here. The workflow .github/workflows/delete-runs.yml
-runs this on GitHub.
+report. --clean-up leaves of each app, of all depths together, the last three successful runs and the
+unsuccessful ones since the last successful. Git's history keeps what is deleted here. The workflow
+.github/workflows/delete-runs.yml runs this on GitHub.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
+SUCCESSFUL = 3  # runs of each app that --clean-up leaves
 DEPTHS = ("quick", "standard", "thorough")
 RUN = re.compile(r"[0-9]{8}-[0-9]{6}(_[A-Za-z0-9._+-]+)?")
 
@@ -53,13 +54,19 @@ def named(runs: list[Path], names: list[str]) -> list[Path]:
 
 
 def outdated(runs: list[Path]) -> list[Path]:
-    """The runs of each app, of any depth, from before its last successful one."""
-    last: dict[Path, Path] = {}
+    """Of each app, of any depth, all but the last successful runs and the unsuccessful ones since the last."""
+    old = []
+    successful: dict[Path, int] = {}
     for run in runs:  # the newest first
+        app = run.parent.parent
+        count = successful.get(app, 0)
         if has_report(run):
-            last.setdefault(run.parent.parent, run)
-    return [run for run in runs if (kept := last.get(run.parent.parent))
-            and run != kept and run.name[:15] <= kept.name[:15]]
+            successful[app] = count + 1
+            if count >= SUCCESSFUL:
+                old.append(run)
+        elif count:
+            old.append(run)
+    return old
 
 
 def before(runs: list[Path], days: int) -> list[Path]:
@@ -76,7 +83,7 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runs", nargs="*", metavar="RUN", help="time or directory name of a run")
     parser.add_argument("--clean-up", action="store_true",
-                        help="choose the runs of each app from before its last successful one")
+                        help="choose the runs of each app but the last three successful and the unsuccessful since")
     parser.add_argument("--older-than", type=int, metavar="DAYS",
                         help="with --clean-up, spare the runs of the last DAYS")
     parser.add_argument("--delete", action="store_true", help="delete the chosen runs and commit; without it only list")

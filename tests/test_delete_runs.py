@@ -78,22 +78,41 @@ class DeleteRuns(unittest.TestCase):
         self.assertIn(REPORT, self.git("log", "-1", "--format=%B"))
         self.assertEqual(self.git("status", "--porcelain"), " M suite.toml\n")
 
-    def test_cleaning_up_leaves_the_last_successful_run_and_those_since(self):
-        quick = self.root / "results" / "juice-shop" / "quick" / OLD  # another depth of the same app
-        quick.mkdir(parents=True)
-        (quick / "x.yaml").write_text("x")
+    def add(self, app, depth, name, successful):
+        run = self.root / "results" / app / depth / name
+        run.mkdir(parents=True)
+        (run / (f"appsec-assessment-{app}-{depth}." + ("html" if successful else "yaml"))).write_text("x")
         self.git("add", ".")
-        self.git("commit", "-qm", "quick")
+        self.git("commit", "-qm", name)
+
+    def vampi(self):
+        """Successful on day 1, 3, 4 and 6, the 4th at another depth; unsuccessful on day 2, 5, 7 and 8."""
+        for day in range(1, 9):
+            self.add("vampi", "quick" if day == 4 else "standard", f"2026120{day}-080000_dev_eeeeeeee",
+                     day in (1, 3, 4, 6))
+
+    def test_cleaning_up_leaves_three_successful_runs_and_the_unsuccessful_since(self):
+        self.vampi()
+        before = [name for name in self.left() if not name.startswith("vampi/")]
         self.call("--clean-up", "--delete")
-        # NEW has no report, dvwa no successful run at all, REFERENCE is protected.
-        self.assertEqual(self.left(), [f"dvwa/{OLD}", *(f"juice-shop/{name}" for name in (REFERENCE, REPORT, NEW))])
+        self.assertEqual([name[13] for name in self.left() if name.startswith("vampi/")], list("34678"))
+        # juice-shop has only three successful runs, dvwa none.
+        self.assertEqual([name for name in self.left() if not name.startswith("vampi/")], before)
         self.assertIn("0 deleted", self.call("--clean-up", "--delete"))
 
+    def test_cleaning_up_leaves_the_protected_runs(self):
+        for day in (5, 6, 7):
+            self.add("juice-shop", "standard", f"2026120{day}-080000_dev_eeeeeeee", True)
+        self.call("--clean-up", "--delete")
+        self.assertEqual([name for name in self.left() if name.startswith("juice-shop/")], [
+            f"juice-shop/{REFERENCE}", *(f"juice-shop/2026120{day}-080000_dev_eeeeeeee" for day in (5, 6, 7))])
+
     def test_older_than_spares_recent_runs(self):
-        now = tool.datetime.datetime(2026, 12, 8, 8, 0, 1, tzinfo=tool.datetime.timezone.utc)
+        self.vampi()  # day 1, 2 and 5 would go
+        now = tool.datetime.datetime(2026, 12, 9, 8, 0, 1, tzinfo=tool.datetime.timezone.utc)
         with mock.patch.object(tool.datetime, "datetime", mock.Mock(now=lambda tz: now)):
-            self.assertIn("1 to delete", self.call("--clean-up", "--older-than", "7"))
-            self.assertIn("0 to delete", self.call("--clean-up", "--older-than", "8"))
+            for days, gone in (("4", 3), ("5", 2), ("7", 2), ("8", 1), ("9", 0)):
+                self.assertIn(f"{gone} to delete", self.call("--clean-up", "--older-than", days))
 
     def test_what_is_refused(self):
         before = self.left()
