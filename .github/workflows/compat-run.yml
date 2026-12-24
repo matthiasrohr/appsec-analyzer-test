@@ -5,13 +5,14 @@
 #   gh workflow run compat-run.yml -f app=juice-shop     one app (make compat)
 #   gh workflow run compat-run.yml -f app=dvwa -f pause_after=architecture -f analyzer=main
 #   gh workflow run compat-run.yml -f app=dvwa -f analyzer=feature/x   a feature branch
-name: Compatibility run
+name: 2 Compatibility check
+run-name: "${{ inputs.app == 'all' && 'all apps' || inputs.app }} · ${{ inputs.depth }} · up to ${{ inputs.pause_after }} · analyzer ${{ inputs.analyzer }}"
 
 on:
   workflow_dispatch:
     inputs:
       app:
-        description: "all, or one app from suite.toml"
+        description: "App to test, or all; no result is published"
         type: choice
         default: all
         options:
@@ -61,7 +62,7 @@ on:
           - wordpress
           - bookstack
       pause_after:
-        description: "Phase after which the analyzer stops"
+        description: "The app passes when the analyzer gets to the end of this phase; later phases cost more"
         type: choice
         options: [controls, reconnaissance, architecture, trust-boundaries, threat-analysis, consolidation, abuse-cases]
         default: controls

@@ -214,6 +214,14 @@ class BuildSite(unittest.TestCase):
         name = re.search(r"^name: (.+)$", (workflows / "scan-suite.yml").read_text(), re.M)[1]
         self.assertIn(f"workflows: [{name}]", (workflows / "pages.yml").read_text())
 
+    def test_the_workflows_are_numbered_and_explained_in_the_readme(self):
+        names = [re.search(r"^name: (.+)$", path.read_text(), re.M)[1]
+                 for path in (ROOT / ".github" / "workflows").glob("*.yml")]
+        self.assertEqual([name.split()[0] for name in sorted(names)], [str(n + 1) for n in range(len(names))])
+        readme = (ROOT / "README.md").read_text()
+        for name in names:
+            self.assertIn(f"| `{name}` |", readme)
+
 
 if __name__ == "__main__":
     unittest.main()

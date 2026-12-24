@@ -9,14 +9,15 @@
 #   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_category=xss
 #   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-026,T-068
 #   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-068 -f verifier=claude/x
-name: Scan suite
+# The numbers in the workflow names order them under Actions, which sorts by name.
+name: 1 Scan and verify
 run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Makefile target; full-test, assess-base-url, verify and check need an app in suite.toml; -browser: verifier with its proof browser"
+        description: "App and action. full-test: assessment, then verification · assess: assessment only · assess-base-url: assessment that may look at the running app · verify: verify the assessment in results/ · check: app and logins only · -browser: proves XSS in a browser"
         type: choice
         default: juice-shop-full-test
         options:
@@ -86,7 +87,7 @@ on:
           - wordpress-assess
           - bookstack-assess
       depth:
-        description: "Assessment depth"
+        description: "Depth of the assessment; deeper takes longer and costs more"
         type: choice
         options: [standard, quick, thorough, all]
         default: standard
@@ -95,7 +96,7 @@ on:
         type: string
         default: dev
       verifier:
-        description: "Verifier branch on GitHub: main or a feature branch; a verification by another branch goes beside the full one"
+        description: "Verifier branch on GitHub: main or a feature branch, whose result goes beside the full verification"
         type: string
         default: main
       verify_minutes:
@@ -122,7 +123,7 @@ on:
         type: string
         default: ""
       dry_run:
-        description: "Preflight only, no model calls"
+        description: "Dry run: check the setup only, no model calls and no costs"
         type: boolean
         default: false
 
@@ -297,7 +298,22 @@ jobs:
               args+=" --verify-category $VERIFY_CATEGORY"
             fi
           fi
-          make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" VERIFIER="$VERIFIER" ARGS="$args"
+          set -o pipefail
+          make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" VERIFIER="$VERIFIER" ARGS="$args" \
+            | tee "$RUNNER_TEMP/scan.log"
+
+      # The suite's own summary on the run's summary page: result, findings, costs and files.
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/scan.log" ] || exit 0
+          {
+            echo "Published reports: [website](https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/), a few minutes after a run on main · [results/]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/results). Evidence and logs: the artifact below."
+            echo
+            echo '```'
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/scan.log" | sed -n '/━━ Summary/,$p'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Everything the runs left under .work/runs, also of a failed run: evidence/ with the HAR
       # files and screenshots the reports link to, which results/ does not take.

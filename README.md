@@ -345,7 +345,7 @@ Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<zie
 
 Die Reports und Diagramme aus `results/` stehen als Website unter <https://matthiasrohr.github.io/appsec-analyzer-test/>. Je Anwendung ist der neueste Lauf mit Report zu sehen, die anderen lassen sich aufklappen. Jeder Lauf hat zwei Ebenen: oben `Dynamic Verification` mit dem Report samt Verifikation durch den Verifier und weiteren Verifikationen, darunter `Static Assessment` mit dem Report nur des Analyzers, dem Architekturdiagramm (Figure 1a) und allen Diagrammen. Bei jedem Lauf stehen die Modellkosten von Assessment und Verifikationen, im Kopf der Seite ihre Summe über alle Läufe in `results/`; es sind Beträge zu API-Preisen, und abgebrochene oder nicht veröffentlichte Läufe fehlen darin. Die Seite ist öffentlich wie das Repo. In den Reports sind dort alle Findings aufgeklappt, auch wo die Datei in `results/` sie einklappt. Die Seite enthält nur die `.html`- und `.svg`-Dateien; Markdown, YAML, SARIF und Logs verlinkt jeder Lauf auf GitHub. Läufe anderer Analyzer-Branches als `dev` und `main` haben keinen Report, siehe [Ablage](#ablage), und stehen nur mit ihren Zahlen da.
 
-`.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von Scan suite auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann alte Läufe aus `results/` löschen.
+`.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von `1 Scan and verify` auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann alte Läufe aus `results/` löschen.
 
 `make site` baut dieselbe Seite lokal nach `.work/site/`; `index.html` lässt sich direkt im Browser öffnen.
 
@@ -475,7 +475,28 @@ Für schon veröffentlichte Läufe erzeugt ihn `combine-verifications.py` mit de
 
 ## GitHub Actions
 
-Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem GitHub-Runner aus, mit `--commit`, und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → Scan suite oder mit:
+Unter Actions stehen vier Workflows, zuerst die zum Starten, zuletzt der automatische. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
+
+| Workflow | Wofür | Start | Modellkosten | Ergebnis |
+| --- | --- | --- | --- | --- |
+| `1 Scan and verify` | eine App scannen, verifizieren oder beides | von Hand | ja | Commit in `results/`, danach auf der [Website](https://matthiasrohr.github.io/appsec-analyzer-test/) |
+| `2 Compatibility check` | kommt der Analyzer bei jeder App bis zu einer bestimmten Phase? | von Hand | ja | nur Übersichtsseite und Artifact |
+| `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
+| `4 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
+
+Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` setzt sich `target` aus App und Aktion zusammen:
+
+| Aktion | Was läuft |
+| --- | --- |
+| `full-test` | Assessment, danach Verifikation gegen die laufende App |
+| `assess` | nur das Assessment; geht für jede App |
+| `assess-base-url` | nur das Assessment, der Analyzer bekommt die Adresse der laufenden App |
+| `verify` | nur die Verifikation eines Assessments aus `results/` |
+| `check` | App, Setup und Logins; prüft kein Finding |
+
+Mit der Endung `-browser` läuft der Verifier mit Proof-Browser, den er für den Nachweis von XSS braucht. Ergebnis, Findings und Kosten eines Laufs stehen auf seiner Übersichtsseite.
+
+Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem GitHub-Runner aus, mit `--commit`, und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → `1 Scan and verify` oder mit:
 
 ```sh
 gh workflow run scan-suite.yml -f target=juice-shop-full-test
