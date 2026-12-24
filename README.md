@@ -484,28 +484,28 @@ Unter Actions stehen vier Workflows, zuerst die zum Starten, zuletzt der automat
 | `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
 | `4 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 
-Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` setzt sich `target` aus App und Aktion zusammen:
+Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa` und `vampi` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch und nehmen nur `assess`, alles andere lehnt der Workflow ab, bevor Kosten entstehen.
 
 | Aktion | Was läuft |
 | --- | --- |
 | `full-test` | Assessment, danach Verifikation gegen die laufende App |
-| `assess` | nur das Assessment; geht für jede App |
+| `assess` | nur das Assessment; die einzige Aktion für alle Apps |
 | `assess-base-url` | nur das Assessment, der Analyzer bekommt die Adresse der laufenden App |
 | `verify` | nur die Verifikation eines Assessments aus `results/` |
 | `check` | App, Setup und Logins; prüft kein Finding |
 
-Mit der Endung `-browser` läuft der Verifier mit Proof-Browser, den er für den Nachweis von XSS braucht. Ergebnis, Findings und Kosten eines Laufs stehen auf seiner Übersichtsseite.
+Mit dem Haken bei `browser` läuft der Verifier mit Proof-Browser, den er für den Nachweis von XSS braucht. Ergebnis, Findings und Kosten eines Laufs stehen auf seiner Übersichtsseite.
 
 Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem GitHub-Runner aus, mit `--commit`, und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → `1 Scan and verify` oder mit:
 
 ```sh
-gh workflow run scan-suite.yml -f target=juice-shop-full-test
-gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
-gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
+gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test
+gh workflow run scan-suite.yml -f app=dvwa -f action=assess -f depth=quick
+gh workflow run scan-suite.yml -f app=juice-shop -f action=assess -f depth=quick -f analyzer=feature/x
 gh run watch
 ```
 
-Eingaben sind `target`, eine Auswahl der Make-Ziele `<ziel>-full-test`, `-assess-base-url`, `-verify`, `-check` (nur Ziele mit App) und `<ziel>-assess`, dazu `depth`, `analyzer`, `verifier` und `dry_run`. `analyzer` ist ein Freitextfeld für den Branch (Default `dev`, ebenso `main` oder ein Feature-Branch); der erste Schritt prüft den Namen wie im [Kompatibilitätslauf](#kompatibilitätslauf)-Workflow. Der Branch muss auf GitHub liegen. Seine Ergebnisse landen in einem eigenen Verzeichnis, siehe [Ablage](#ablage). Der Workflow ruft `make <target> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier`, vom Branch in `verifier` (Default `main`, geprüft wie `analyzer`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Mit einem anderen Verifier-Branch lässt sich eine Änderung vor ihrem Merge messen, etwa `-f target=juice-shop-verify-browser -f verify_findings=T-068 -f verifier=claude/x`; ihr Ergebnis legt die Suite wie das einer Auswahl unter `verify-<Zeit des Laufs>/` neben die vollständige Verifikation. Die Ziele `-full-test`, `-verify` und `-check` verifizieren im Container, ohne Proof-Browser. Ihre Varianten mit `-browser` nehmen `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` des Workflows.
+Eingaben sind `app`, `action` und `browser`, aus denen der Workflow das Make-Ziel bildet, etwa `juice-shop-full-test-browser`, dazu `depth`, `analyzer`, `verifier` und `dry_run`. `analyzer` ist ein Freitextfeld für den Branch (Default `dev`, ebenso `main` oder ein Feature-Branch); der erste Schritt prüft den Namen wie im [Kompatibilitätslauf](#kompatibilitätslauf)-Workflow. Der Branch muss auf GitHub liegen. Seine Ergebnisse landen in einem eigenen Verzeichnis, siehe [Ablage](#ablage). Der Workflow ruft `make <app>-<action> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier`, vom Branch in `verifier` (Default `main`, geprüft wie `analyzer`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Mit einem anderen Verifier-Branch lässt sich eine Änderung vor ihrem Merge messen, etwa `-f app=juice-shop -f action=verify -f browser=true -f verify_findings=T-068 -f verifier=claude/x`; ihr Ergebnis legt die Suite wie das einer Auswahl unter `verify-<Zeit des Laufs>/` neben die vollständige Verifikation. `full-test`, `verify` und `check` verifizieren im Container, ohne Proof-Browser. Mit `browser` nehmen sie `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` von `app`, alphabetisch und eines mit App vor den anderen; ein Test prüft das.
 
 Den [Kompatibilitätslauf](#kompatibilitätslauf) startet ein eigener Workflow, `.github/workflows/compat-run.yml`:
 
@@ -530,6 +530,6 @@ Eingaben sind `app`, `tools` (Branch von `appsec-foundry/appsec-tools`, Default 
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
 
-Was die Läufe unter `.work/runs` hinterlassen, auch nach einem Fehler, lädt der Workflow als Artefakt `runs-<target>-<run-id>` hoch (Actions → Lauf → Artifacts). Nur dort liegt `evidence/` mit HAR-Dateien und Screenshots, auf die `verification-*.md` verweist; `results/` übernimmt es nicht. Bei einem öffentlichen Repo kann jeder angemeldete GitHub-Nutzer die Artefakte herunterladen; sie enthalten Daten der Test-App, darunter die öffentlichen Seed-Passwörter.
+Was die Läufe unter `.work/runs` hinterlassen, auch nach einem Fehler, lädt der Workflow als Artefakt `runs-<app>-<action>-<run-id>` hoch (Actions → Lauf → Artifacts). Nur dort liegt `evidence/` mit HAR-Dateien und Screenshots, auf die `verification-*.md` verweist; `results/` übernimmt es nicht. Bei einem öffentlichen Repo kann jeder angemeldete GitHub-Nutzer die Artefakte herunterladen; sie enthalten Daten der Test-App, darunter die öffentlichen Seed-Passwörter.
 
 Grenzen: Ein Job läuft höchstens 6 Stunden, ein Scan, der dann noch läuft, geht verloren. `.work` überlebt den Job nicht, `--resume` gibt es nur lokal. Es läuft immer nur ein Workflow zur Zeit. Die Logs eines öffentlichen Repos sind öffentlich.

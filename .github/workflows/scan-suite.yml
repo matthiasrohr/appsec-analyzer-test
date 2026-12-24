@@ -1,91 +1,79 @@
 # Runs a Makefile target on a GitHub runner, analyzer and verifier in their own
 # container images, and pushes the result commits to the branch the workflow ran on.
-#   gh workflow run scan-suite.yml -f target=juice-shop-full-test
-#   gh workflow run scan-suite.yml -f target=dvwa-assess -f depth=quick
-#   gh workflow run scan-suite.yml -f target=juice-shop-assess-base-url
-#   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser
-#   gh workflow run scan-suite.yml -f target=juice-shop-assess -f depth=quick -f analyzer=feature/x
-#   gh workflow run scan-suite.yml -f target=juice-shop-full-test-browser -f verify_minutes=100
-#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_category=xss
-#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-026,T-068
-#   gh workflow run scan-suite.yml -f target=juice-shop-verify-browser -f verify_findings=T-068 -f verifier=claude/x
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test
+#   gh workflow run scan-suite.yml -f app=dvwa -f action=assess -f depth=quick
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=assess-base-url
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f browser=true
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=assess -f depth=quick -f analyzer=feature/x
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f browser=true -f verify_minutes=100
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_category=xss
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_findings=T-026,T-068
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_findings=T-068 -f verifier=claude/x
 # The numbers in the workflow names order them under Actions, which sorts by name.
 name: 1 Scan and verify
-run-name: "${{ inputs.target }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
+run-name: "${{ inputs.app }}-${{ inputs.action }}${{ inputs.browser && !startsWith(inputs.action, 'assess') && '-browser' || '' }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "App and action. full-test: assessment, then verification · assess: assessment only · assess-base-url: assessment that may look at the running app · verify: verify the assessment in results/ · check: app and logins only · -browser: proves XSS in a browser"
+      app:
+        description: "App. juice-shop, dvwa and vampi can be started and verified; the others, from A to Z, only take the action assess"
         type: choice
-        default: juice-shop-full-test
+        default: juice-shop
         options:
-          - juice-shop-full-test
-          - juice-shop-full-test-browser
-          - dvwa-full-test
-          - dvwa-full-test-browser
-          - vampi-full-test
-          - vampi-full-test-browser
-          - juice-shop-assess-base-url
-          - dvwa-assess-base-url
-          - vampi-assess-base-url
-          - juice-shop-verify
-          - juice-shop-verify-browser
-          - dvwa-verify
-          - dvwa-verify-browser
-          - vampi-verify
-          - vampi-verify-browser
-          - juice-shop-check
-          - juice-shop-check-browser
-          - dvwa-check
-          - dvwa-check-browser
-          - vampi-check
-          - vampi-check-browser
-          - juice-shop-assess
-          - dvwa-assess
-          - webgoat-assess
-          - vulnerableapp-assess
-          - nodegoat-assess
-          - crapi-assess
-          - vampi-assess
-          - dvga-assess
-          - pygoat-assess
-          - railsgoat-assess
-          - govwa-assess
-          - oopssec-store-assess
-          - aspgoat-assess
-          - dvla-assess
-          - finbot-assess
-          - dvmcp-assess
-          - terragoat-assess
-          - wrongsecrets-assess
-          - androgoat-assess
-          - insecure-spring-app-assess
-          - insecure-large-spring-app-assess
-          - insecure-python-app-assess
-          - insecure-ai-app-assess
-          - dvsa-assess
-          - vulnerable-mcp-lab-assess
-          - dvrestaurant-assess
-          - kubernetes-goat-assess
-          - dvwp-assess
-          - spring-petclinic-assess
-          - jhipster-sample-app-assess
-          - eshop-assess
-          - lobsters-assess
-          - miniflux-assess
-          - linkding-assess
-          - umami-assess
-          - saleor-assess
-          - ory-kratos-assess
-          - github-mcp-server-assess
-          - online-boutique-assess
-          - wagtail-assess
-          - strapi-assess
-          - ghost-assess
-          - wordpress-assess
-          - bookstack-assess
+          - juice-shop
+          - dvwa
+          - vampi
+          - androgoat
+          - aspgoat
+          - bookstack
+          - crapi
+          - dvga
+          - dvla
+          - dvmcp
+          - dvrestaurant
+          - dvsa
+          - dvwp
+          - eshop
+          - finbot
+          - ghost
+          - github-mcp-server
+          - govwa
+          - insecure-ai-app
+          - insecure-large-spring-app
+          - insecure-python-app
+          - insecure-spring-app
+          - jhipster-sample-app
+          - kubernetes-goat
+          - linkding
+          - lobsters
+          - miniflux
+          - nodegoat
+          - online-boutique
+          - oopssec-store
+          - ory-kratos
+          - pygoat
+          - railsgoat
+          - saleor
+          - spring-petclinic
+          - strapi
+          - terragoat
+          - umami
+          - vulnerable-mcp-lab
+          - vulnerableapp
+          - wagtail
+          - webgoat
+          - wordpress
+          - wrongsecrets
+      action:
+        description: "Action. full-test: assessment, then verification · assess: assessment only · assess-base-url: assessment that may look at the running app · verify: verify the assessment in results/ · check: app and logins only"
+        type: choice
+        default: full-test
+        options: [full-test, assess, assess-base-url, verify, check]
+      browser:
+        description: "Verify with the proof browser, which XSS needs; no effect on assess and assess-base-url"
+        type: boolean
+        default: false
       depth:
         description: "Depth of the assessment; deeper takes longer and costs more"
         type: choice
@@ -145,6 +133,8 @@ jobs:
       contents: write  # push the result commits
     env:
       FORCE_COLOR: "1"
+      # The Makefile target, such as juice-shop-full-test-browser.
+      TARGET: "${{ inputs.app }}-${{ inputs.action }}${{ inputs.browser && !startsWith(inputs.action, 'assess') && '-browser' || '' }}"
       # Console times in CET/CEST; a POSIX rule, since the container image has no time zone data.
       TZ: CET-1CEST,M3.5.0,M10.5.0/3
     steps:
@@ -195,6 +185,22 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Before any model call: without an app in suite.toml there is nothing to start or verify.
+      - name: Check that the app takes the action
+        env:
+          APP: ${{ inputs.app }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          python3 - <<'EOF'
+          import os, sys, tomllib
+          with open("suite.toml", "rb") as file:
+              targets = tomllib.load(file)["targets"]
+          app, action = os.environ["APP"], os.environ["ACTION"]
+          if action != "assess" and not targets[app].get("app"):
+              able = ", ".join(name for name, target in targets.items() if target.get("app"))
+              sys.exit(f"::error::{app} cannot be started here and only takes the action assess; {action} takes {able}")
+          EOF
+
       - name: Check out the analyzer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -216,7 +222,7 @@ jobs:
       # Only for the -browser targets: the verifier runs from a venv on the runner, and its proof
       # browser starts Chrome in a network namespace of its own (unshare --user --net).
       - name: Prepare the proof browser
-        if: endsWith(inputs.target, '-browser')
+        if: endsWith(env.TARGET, '-browser')
         run: |
           # Ubuntu 24.04 lets AppArmor refuse unprivileged user namespaces; the runner is discarded after the job.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -267,7 +273,6 @@ jobs:
       # Inputs reach the shell only as environment variables, never as expanded text.
       - name: Run the Makefile target
         env:
-          TARGET: ${{ inputs.target }}
           DEPTH: ${{ inputs.depth }}
           ANALYZER: ${{ inputs.analyzer }}
           VERIFIER: ${{ inputs.verifier }}
@@ -321,7 +326,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: runs-${{ inputs.target }}-${{ github.run_id }}
+          name: runs-${{ env.TARGET }}-${{ github.run_id }}
           path: .work/runs
           if-no-files-found: ignore
           include-hidden-files: true

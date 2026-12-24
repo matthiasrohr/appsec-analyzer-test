@@ -1935,7 +1935,7 @@ def list_branches(suite: dict) -> int:
         field("Run", f"git -C {checkout} branch --track {first['name']} origin/{first['name']}")
         say(" " * (LABEL_WIDTH + 3) + f"make {target}-assess ANALYZER={first['name']} DEPTH=quick ARGS=--commit")
     if "origin" in first:
-        field("On GitHub", f"gh workflow run scan-suite.yml -f target={target}-assess -f depth=quick "
+        field("On GitHub", f"gh workflow run scan-suite.yml -f app={target} -f action=assess -f depth=quick "
                            f"-f analyzer={first['name']}")
     field("Compare", f"./compare-runs.py {target} {first['name']} --depth quick")
     return 0

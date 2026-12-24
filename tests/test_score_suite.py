@@ -251,7 +251,7 @@ class Coverage(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "score-run.yml").read_text()
         block = text.split("      app:\n", 1)[1].split("      tools:", 1)[0]
         options = [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
-        self.assertEqual(options, ["all", *self.targets])
+        self.assertEqual(options, ["all", *sorted(self.targets)])
 
     def test_make_runs_every_target_or_one(self):
         def dry(target):

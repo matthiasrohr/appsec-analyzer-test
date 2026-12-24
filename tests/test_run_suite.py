@@ -1761,7 +1761,39 @@ class CompatWorkflow(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
         block = text.split("      app:\n", 1)[1].split("      pause_after:", 1)[0]
         options = [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
-        self.assertEqual(options, ["all", *suite.load_suite()["targets"]])
+        self.assertEqual(options, ["all", *sorted(suite.load_suite()["targets"])])
+
+    def scan_workflow(self):
+        return (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+
+    def test_the_scan_workflow_offers_the_apps_it_can_verify_first(self):
+        block = self.scan_workflow().split("      app:\n", 1)[1].split("      action:", 1)[0]
+        options = [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
+        targets = suite.load_suite()["targets"]
+        verifiable = [name for name in targets if targets[name].get("app")]
+        self.assertEqual(options, verifiable + sorted(set(targets) - set(verifiable)))
+        self.assertIn(f"{', '.join(verifiable[:-1])} and {verifiable[-1]} can be", block)
+
+    def test_every_action_of_the_scan_workflow_is_a_make_target(self):
+        text = self.scan_workflow()
+        actions = text.split("      action:\n", 1)[1].split("options: [", 1)[1].split("]", 1)[0].split(", ")
+        rules = (ROOT / "Makefile").read_text()
+        for action in actions:
+            self.assertIn(f"\n%-{action}:", rules)
+            if not action.startswith("assess"):  # as in the workflow's TARGET
+                self.assertIn(f"\n%-{action}-browser:", rules)
+
+    def test_the_scan_workflow_refuses_an_action_the_app_cannot_take(self):
+        step = self.scan_workflow().split("- name: Check that the app takes the action", 1)[1]
+        script = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n\n", 1)[0])
+        for app, action, taken in (("juice-shop", "full-test", True), ("webgoat", "assess", True),
+                                   ("webgoat", "full-test", False), ("webgoat", "assess-base-url", False),
+                                   ("ghost", "verify", False)):
+            with self.subTest(app=app, action=action):
+                done = subprocess.run(["bash", "-e", "-c", script], cwd=ROOT, text=True, capture_output=True,
+                                      env={**os.environ, "APP": app, "ACTION": action})
+                self.assertEqual(done.returncode == 0, taken, done.stderr)
+                self.assertEqual("::error::" in done.stderr, not taken)
 
     def test_the_workflow_offers_every_phase(self):
         text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()
