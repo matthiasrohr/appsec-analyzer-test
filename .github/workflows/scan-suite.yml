@@ -1,14 +1,14 @@
 # Runs a Makefile target on a GitHub runner, analyzer and verifier in their own
 # container images, and pushes the result commits to the branch the workflow ran on.
 #   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f browser=false   without the proof browser
 #   gh workflow run scan-suite.yml -f app=dvwa -f action=assess -f depth=quick
 #   gh workflow run scan-suite.yml -f app=juice-shop -f action=assess-base-url
-#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f browser=true
 #   gh workflow run scan-suite.yml -f app=juice-shop -f action=assess -f depth=quick -f analyzer=feature/x
-#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f browser=true -f verify_minutes=100
-#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_category=xss
-#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_findings=T-026,T-068
-#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f browser=true -f verify_findings=T-068 -f verifier=claude/x
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=full-test -f verify_minutes=100
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f verify_category=xss
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f verify_findings=T-026,T-068
+#   gh workflow run scan-suite.yml -f app=juice-shop -f action=verify -f verify_findings=T-068 -f verifier=claude/x
 # The numbers in the workflow names order them under Actions, which sorts by name.
 name: 1 Scan and verify
 run-name: "${{ inputs.app }}-${{ inputs.action }}${{ inputs.browser && !startsWith(inputs.action, 'assess') && '-browser' || '' }} · ${{ inputs.depth }} · analyzer ${{ inputs.analyzer }}${{ inputs.verifier != 'main' && format(' · verifier {0}', inputs.verifier) || '' }}${{ inputs.verify_minutes != '30' && format(' · verify {0} min', inputs.verify_minutes) || '' }}${{ inputs.verify_findings != '' && format(' · only {0}', inputs.verify_findings) || inputs.verify_category != 'all' && format(' · only {0}', inputs.verify_category) || '' }}${{ inputs.dry_run && ' · dry-run' || '' }}"
@@ -71,9 +71,9 @@ on:
         default: full-test
         options: [full-test, assess, assess-base-url, verify, check]
       browser:
-        description: "Verify with the proof browser, which XSS needs; no effect on assess and assess-base-url"
+        description: "Test with a browser (full-test, verify, check). Without it, XSS findings cannot be confirmed"
         type: boolean
-        default: false
+        default: true
       depth:
         description: "Depth of the assessment; deeper takes longer and costs more"
         type: choice
