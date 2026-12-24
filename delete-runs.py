@@ -3,17 +3,20 @@
 
   ./delete-runs.py                              every run, deletes nothing
   ./delete-runs.py 20261220-080606              what would go; the run's time or its whole directory name
-  ./delete-runs.py --keep 3                     the same for all but the newest 3 of each app and depth
+  ./delete-runs.py --clean-up                   the same for every app's runs before its last successful one
+  ./delete-runs.py --clean-up --older-than 7    of these only the ones older than 7 days
   ./delete-runs.py 20261220-080606 --delete     deletes the run and commits that; does not push
 
-The runs in suite.toml under [results] keep are never deleted. With --keep, the newest run with a report
-stays as well. Git's history keeps what is deleted here. The workflow .github/workflows/delete-runs.yml
+The runs in suite.toml under [results] keep are never deleted. A run is successful when it has its HTML
+report. --clean-up leaves that one and every run since, whatever became of it, and all runs of an app
+without a successful one. Git's history keeps what is deleted here. The workflow .github/workflows/delete-runs.yml
 runs this on GitHub.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import re
 import subprocess
 import sys
@@ -49,14 +52,19 @@ def named(runs: list[Path], names: list[str]) -> list[Path]:
     return chosen
 
 
-def older(runs: list[Path], keep: int) -> list[Path]:
-    """All but the newest runs of each app and depth, and but the newest one with a report."""
-    old = []
-    for group in {run.parent for run in runs}:
-        own = [run for run in runs if run.parent == group]
-        report = next((run for run in own if has_report(run)), None)
-        old += [run for run in own[keep:] if run != report]
-    return old
+def outdated(runs: list[Path]) -> list[Path]:
+    """The runs of each app, of any depth, from before its last successful one."""
+    last: dict[Path, Path] = {}
+    for run in runs:  # the newest first
+        if has_report(run):
+            last.setdefault(run.parent.parent, run)
+    return [run for run in runs if (kept := last.get(run.parent.parent))
+            and run != kept and run.name[:15] <= kept.name[:15]]
+
+
+def before(runs: list[Path], days: int) -> list[Path]:
+    limit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+    return [run for run in runs if run.name[:15] < f"{limit:%Y%m%d-%H%M%S}"]
 
 
 def git(*args: str) -> None:
@@ -67,20 +75,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runs", nargs="*", metavar="RUN", help="time or directory name of a run")
-    parser.add_argument("--keep", type=int, metavar="N", help="choose all but the newest N runs of each app and depth")
+    parser.add_argument("--clean-up", action="store_true",
+                        help="choose the runs of each app from before its last successful one")
+    parser.add_argument("--older-than", type=int, metavar="DAYS",
+                        help="with --clean-up, spare the runs of the last DAYS")
     parser.add_argument("--delete", action="store_true", help="delete the chosen runs and commit; without it only list")
     opts = parser.parse_args()
-    if opts.runs and opts.keep is not None:
-        parser.error("give runs or --keep, not both")
-    if opts.keep is not None and opts.keep < 1:
-        parser.error("--keep takes 1 or more")
-    if opts.delete and not opts.runs and opts.keep is None:
-        parser.error("--delete needs runs or --keep")
+    if opts.runs and opts.clean_up:
+        parser.error("give runs or --clean-up, not both")
+    if opts.older_than is not None and (not opts.clean_up or opts.older_than < 1):
+        parser.error("--older-than takes 1 or more days and needs --clean-up")
+    if opts.delete and not opts.runs and not opts.clean_up:
+        parser.error("--delete needs runs or --clean-up")
 
     with open(ROOT / "suite.toml", "rb") as file:
         protected = set(tomllib.load(file).get("results", {}).get("keep", []))
     runs = published()
-    chosen = named(runs, opts.runs) if opts.runs else older(runs, opts.keep) if opts.keep else []
+    chosen = named(runs, opts.runs) if opts.runs else outdated(runs) if opts.clean_up else []
+    if opts.older_than:
+        chosen = before(chosen, opts.older_than)
     if opts.runs and (refused := [run.name for run in chosen if run.name in protected]):
         sys.exit(f"error: {', '.join(refused)}: kept by [results] keep in suite.toml")
     going = [run for run in runs if run in chosen and run.name not in protected]

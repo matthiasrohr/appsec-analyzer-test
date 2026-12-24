@@ -343,12 +343,12 @@ Bis Dezember 2026 lagen die Dateien ohne Laufverzeichnis direkt in `results/<zie
 
 ### Alte Läufe löschen
 
-Die Website hat bewusst keinen Lösch-Link, weil sie öffentlich ist. Gelöscht wird unter Actions → `4 Delete old runs`; starten kann das nur, wer Schreibrecht im Repo hat. Ohne den Haken bei `delete` ändert der Lauf nichts: Seine Übersichtsseite zeigt alle Läufe mit Größe und markiert, was wegkäme. In `runs` steht die Zeit aus dem Verzeichnisnamen, mehrere mit Leerzeichen getrennt; `keep` löscht stattdessen je App und Tiefe alle bis auf die neuesten N, behält aber immer den neuesten Lauf mit Report. Läufe unter `[results] keep` in `suite.toml` löscht das Skript nie; dort steht der Referenzlauf, gegen den Änderungen am Verifier gemessen werden. Nicht löschen, während eine Verifikation dieses Laufs noch läuft. Lokal geht dasselbe ohne Push:
+Die Website hat bewusst keinen Lösch-Link, weil sie öffentlich ist. Gelöscht wird unter Actions → `4 Clean up old runs`; starten kann das nur, wer Schreibrecht im Repo hat. Ohne den Haken bei `delete` ändert der Lauf nichts: Seine Übersichtsseite zeigt alle Läufe mit Größe und markiert, was wegkäme. Mit `clean_up` bleiben je App, über alle Tiefen, der letzte erfolgreiche Lauf und alles, was danach kam; ältere Läufe gehen. Erfolgreich heißt: Der Lauf hat einen HTML-Report, ob verifiziert oder nicht. Eine App ohne solchen Lauf behält alle. In `runs` lassen sich stattdessen einzelne Läufe nennen, mit der Zeit aus dem Verzeichnisnamen, mehrere mit Leerzeichen getrennt. Läufe unter `[results] keep` in `suite.toml` löscht das Skript nie; dort steht der Referenzlauf, gegen den Änderungen am Verifier gemessen werden. Jeden Montag räumt der Workflow von selbst nach der Regel von `clean_up` auf, löscht dabei aber nur Läufe, die älter als 7 Tage sind, damit neuere zum Vergleichen bleiben. Abstellen lässt sich das, indem man `schedule` in `delete-runs.yml` entfernt. Nicht löschen, während eine Verifikation dieses Laufs noch läuft. Lokal geht dasselbe ohne Push:
 
 ```sh
 ./delete-runs.py                             # alle Läufe zeigen
 ./delete-runs.py 20261220-080606             # zeigen, was wegkäme
-./delete-runs.py --keep 3 --delete           # löschen und committen
+./delete-runs.py --clean-up --delete         # aufräumen und committen
 ```
 
 Gelöschte Läufe fehlen danach auf der Website und in ihrer Kostensumme. In der Git-Historie bleiben sie erhalten, das Repo wird dadurch also nicht kleiner.
@@ -357,7 +357,7 @@ Gelöschte Läufe fehlen danach auf der Website und in ihrer Kostensumme. In der
 
 Die Reports und Diagramme aus `results/` stehen als Website unter <https://matthiasrohr.github.io/appsec-analyzer-test/>. Je Anwendung ist der neueste Lauf mit Report zu sehen, die anderen lassen sich aufklappen. Jeder Lauf hat zwei Ebenen: oben `Dynamic Verification` mit dem Report samt Verifikation durch den Verifier und weiteren Verifikationen, darunter `Static Assessment` mit dem Report nur des Analyzers, dem Architekturdiagramm (Figure 1a) und allen Diagrammen. Bei jedem Lauf stehen die Modellkosten von Assessment und Verifikationen, im Kopf der Seite ihre Summe über alle Läufe in `results/`; es sind Beträge zu API-Preisen, und abgebrochene oder nicht veröffentlichte Läufe fehlen darin. Die Seite ist öffentlich wie das Repo. In den Reports sind dort alle Findings aufgeklappt, auch wo die Datei in `results/` sie einklappt. Die Seite enthält nur die `.html`- und `.svg`-Dateien; Markdown, YAML, SARIF und Logs verlinkt jeder Lauf auf GitHub. Läufe anderer Analyzer-Branches als `dev` und `main` haben keinen Report, siehe [Ablage](#ablage), und stehen nur mit ihren Zahlen da.
 
-`.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von `1 Scan and verify` und `4 Delete old runs` auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann [alte Läufe löschen](#alte-läufe-löschen).
+`.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von `1 Scan and verify` und `4 Clean up old runs` auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann [alte Läufe löschen](#alte-läufe-löschen).
 
 `make site` baut dieselbe Seite lokal nach `.work/site/`; `index.html` lässt sich direkt im Browser öffnen.
 
@@ -494,7 +494,7 @@ Unter Actions stehen fünf Workflows, zuerst die zum Starten, zuletzt der automa
 | `1 Scan and verify` | eine App scannen, verifizieren oder beides | von Hand | ja | Commit in `results/`, danach auf der [Website](https://matthiasrohr.github.io/appsec-analyzer-test/) |
 | `2 Compatibility check` | kommt der Analyzer bei jeder App bis zu einer bestimmten Phase? | von Hand | ja | nur Übersichtsseite und Artifact |
 | `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
-| `4 Delete old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand | nein | Commit, danach die Website ohne diese Läufe |
+| `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa` und `vampi` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch und nehmen nur `assess`, alles andere lehnt der Workflow ab, bevor Kosten entstehen.

@@ -78,15 +78,29 @@ class DeleteRuns(unittest.TestCase):
         self.assertIn(REPORT, self.git("log", "-1", "--format=%B"))
         self.assertEqual(self.git("status", "--porcelain"), " M suite.toml\n")
 
-    def test_keep_spares_the_newest_the_newest_report_and_the_protected(self):
-        self.call("--keep", "1", "--delete")
+    def test_cleaning_up_leaves_the_last_successful_run_and_those_since(self):
+        quick = self.root / "results" / "juice-shop" / "quick" / OLD  # another depth of the same app
+        quick.mkdir(parents=True)
+        (quick / "x.yaml").write_text("x")
+        self.git("add", ".")
+        self.git("commit", "-qm", "quick")
+        self.call("--clean-up", "--delete")
+        # NEW has no report, dvwa no successful run at all, REFERENCE is protected.
         self.assertEqual(self.left(), [f"dvwa/{OLD}", *(f"juice-shop/{name}" for name in (REFERENCE, REPORT, NEW))])
+        self.assertIn("0 deleted", self.call("--clean-up", "--delete"))
+
+    def test_older_than_spares_recent_runs(self):
+        now = tool.datetime.datetime(2026, 12, 8, 8, 0, 1, tzinfo=tool.datetime.timezone.utc)
+        with mock.patch.object(tool.datetime, "datetime", mock.Mock(now=lambda tz: now)):
+            self.assertIn("1 to delete", self.call("--clean-up", "--older-than", "7"))
+            self.assertIn("0 to delete", self.call("--clean-up", "--older-than", "8"))
 
     def test_what_is_refused(self):
         before = self.left()
         for args in ((REFERENCE, "--delete"), ("20269999-000000", "--delete"), ("../juice-shop", "--delete"),
                      (OLD, "--delete"),  # two apps have a run of that name
-                     ("--delete",), ("--keep", "0", "--delete"), (NEW, "--keep", "1", "--delete")):
+                     ("--delete",), ("--older-than", "7"),
+                     ("--clean-up", "--older-than", "0", "--delete"), (NEW, "--clean-up", "--delete")):
             with self.subTest(args=args), self.assertRaises(SystemExit) as stop:
                 self.call(*args)
             self.assertNotIn(stop.exception.code, (0, None))
@@ -101,11 +115,10 @@ class DeleteRuns(unittest.TestCase):
         workflows = ROOT / ".github" / "workflows"
         text = (workflows / "delete-runs.yml").read_text()
         step = text.split("- name: Check the inputs", 1)[1].split("run: |\n", 1)[1].split("\n\n", 1)[0]
-        for runs, keep, taken in (("", "", True), (f"{OLD} {NEW}", "", True), ("", "3", True), ("x; id", "", False),
-                                  ("$(id)", "", False), ("--delete", "", False), ("a --keep", "", False),
-                                  ("", "0", False), ("", "-1", False), ("", "3 x", False)):
-            with self.subTest(runs=runs, keep=keep):
-                done = subprocess.run(["bash", "-e", "-c", textwrap.dedent(step)], env={"RUNS": runs, "KEEP": keep},
+        for runs, taken in (("", True), (f"{OLD} {NEW}", True), ("x; id", False), ("$(id)", False),
+                            ("--delete", False), ("a --clean-up", False)):
+            with self.subTest(runs=runs):
+                done = subprocess.run(["bash", "-e", "-c", textwrap.dedent(step)], env={"RUNS": runs},
                                       capture_output=True)
                 self.assertEqual(done.returncode == 0, taken)
         name = re.search(r"^name: (.+)$", text, re.M)[1]

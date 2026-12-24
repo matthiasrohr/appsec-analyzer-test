@@ -1,20 +1,24 @@
 # Lists the published runs in results/ and deletes old ones. Only who may write to the repository
-# can start it. Without "delete" it changes nothing and shows what would go.
+# can start it. Without "delete" it changes nothing and shows what would go. Every Monday it cleans up
+# by itself and deletes only runs older than 7 days, so that recent ones stay for comparison.
 #   gh workflow run delete-runs.yml                                       every run
 #   gh workflow run delete-runs.yml -f runs=20261220-080606               what would go
-#   gh workflow run delete-runs.yml -f keep=3 -f delete=true              all but the newest 3 of each app and depth
-name: 4 Delete old runs
-run-name: "${{ inputs.delete && 'delete' || 'list only' }}${{ inputs.runs != '' && format(' · {0}', inputs.runs) || '' }}${{ inputs.keep != '' && format(' · keep the newest {0}', inputs.keep) || '' }}"
+#   gh workflow run delete-runs.yml -f clean_up=true                      what cleaning up would delete
+#   gh workflow run delete-runs.yml -f clean_up=true -f delete=true       every app's runs before its last successful one
+name: 4 Clean up old runs
+run-name: "${{ github.event_name == 'schedule' && 'weekly clean-up' || inputs.delete && 'delete' || 'list only' }}${{ inputs.runs != '' && format(' · {0}', inputs.runs) || '' }}${{ inputs.clean_up && ' · clean up' || '' }}"
 
 on:
+  schedule:
+    - cron: "17 4 * * 1"  # UTC
   workflow_dispatch:
     inputs:
+      clean_up:
+        description: "Clean up: of each app keep the last successful run and everything since, choose all older ones"
+        type: boolean
+        default: false
       runs:
-        description: "Runs to delete, by the time in their directory name, e.g. 20261220-080606, separated by spaces. Empty: only list all runs"
-        type: string
-        default: ""
-      keep:
-        description: "Or a number instead: delete all but the newest N runs of each app and depth"
+        description: "Or only these runs, by the time in their directory name, e.g. 20261220-080606, separated by spaces"
         type: string
         default: ""
       delete:
@@ -31,24 +35,19 @@ concurrency:
 
 jobs:
   delete:
-    name: Delete old runs
+    name: Clean up
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write  # push the commit
     steps:
-      # Both reach a command line: only run names and a number.
+      # It reaches a command line: only run names.
       - name: Check the inputs
         env:
           RUNS: ${{ inputs.runs }}
-          KEEP: ${{ inputs.keep }}
         run: |
           if [[ ! "$RUNS" =~ ^[A-Za-z0-9._+\ -]*$ || "$RUNS" =~ (^|\ )- ]]; then
             echo "::error::runs takes directory names such as 20261220-080606, separated by spaces"
-            exit 1
-          fi
-          if [[ ! "$KEEP" =~ ^([1-9][0-9]{0,2})?$ ]]; then
-            echo "::error::keep takes a number from 1 to 999"
             exit 1
           fi
 
@@ -57,19 +56,25 @@ jobs:
       - name: List and delete
         env:
           RUNS: ${{ inputs.runs }}
-          KEEP: ${{ inputs.keep }}
+          WEEKLY: ${{ github.event_name == 'schedule' }}
+          CLEAN_UP: ${{ inputs.clean_up }}
           DELETE: ${{ inputs.delete }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           read -ra args <<< "$RUNS"
-          if [ -n "$KEEP" ]; then args+=(--keep "$KEEP"); fi
+          if [ "$CLEAN_UP" = true ]; then args+=(--clean-up); fi
           if [ "$DELETE" = true ]; then args+=(--delete); fi
+          if [ "$WEEKLY" = true ]; then args=(--clean-up --older-than 7 --delete); fi
           set -o pipefail
           python3 delete-runs.py "${args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Push the commit
-        if: ${{ inputs.delete }}
+        if: ${{ inputs.delete || github.event_name == 'schedule' }}
         run: |
+          if [ -z "$(git log --oneline "origin/$GITHUB_REF_NAME..HEAD")" ]; then
+            echo "Nothing deleted, no commit to push."
+            exit 0
+          fi
           git pull --rebase --quiet origin "$GITHUB_REF_NAME"
           git push --quiet origin "HEAD:$GITHUB_REF_NAME"
