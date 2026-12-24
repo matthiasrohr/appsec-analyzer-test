@@ -158,6 +158,32 @@ class BuildSite(unittest.TestCase):
         for expected in ("123 findings", "52 High", "65 findings", "14 verified", "dev · bbbbbbbb", "codex"):
             self.assertIn(expected, text)
 
+    def test_costs_per_run_and_in_total(self):
+        run = self.publish("20261220-080606_dev_aaaaaaaa",
+                           manifest={"summary": ["Cost: ≈ USD 20.21 at API prices · 198 model calls"]},
+                           verification={"summary": ["Run: 50m02s · 271 model calls · $9.75 of $30.00 at API prices"]})
+        (run / "verify-20261221-061340").mkdir()
+        (run / "verify-20261221-061340" / f"run-verification-{SLUG}.json").write_text(
+            json.dumps({"summary": ["Run: 5m · $1.50 of $30.00"]}))
+        self.publish("20261221-080606_dev_bbbbbbbb", manifest={"summary": ["Cost: USD 1000.00"]})
+        self.publish("20261222-080606_dev_cccccccc", manifest={})
+        text = self.index()
+        for expected in ("$1,031.46 model costs", "$11.25 Dynamic Verification (2)", "$1,020.21 Static Assessment (3)",
+                         "; 1 without an amount.", ">$31.46 in total<", ">$20.21<", ">$9.75<", ">$1.50<"):
+            self.assertIn(expected, text)
+        self.assertEqual(text.count(" in total<"), 2)
+
+    def test_without_costs_none_are_shown(self):
+        self.publish("20261220-080606_dev_aaaaaaaa", manifest={}, verification={})
+        self.assertNotIn("$", self.index())
+
+    def test_the_head_links_to_the_repository(self):
+        repository = f"https://github.com/{site.REPOSITORY}"
+        head = self.index().partition("</header>")[0]
+        self.assertEqual(LINK.findall(head), [
+            (repository, "GitHub repository"), (f"{repository}/tree/main/results", "All results"),
+            (f"{repository}/actions", "Workflow runs")])
+
     def test_a_run_without_a_report_says_so(self):
         self.publish("20261213-061308_feat+x_c05623fa", [f"appsec-assessment-{SLUG}.yaml"], manifest={})
         text = self.index()

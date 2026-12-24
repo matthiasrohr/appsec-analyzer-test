@@ -6,8 +6,8 @@
 Copies the HTML and SVG files of every published run, under their path in results/, with the finding
 cards of the reports unfolded, and writes an overview and a page with the diagrams of each run. The
 overview shows per application the newest run and folds the others; each run has its verification
-above the static assessment it builds on. Everything else stays on GitHub; each run links to its
-directory there. The workflow .github/workflows/pages.yml publishes the result.
+above the static assessment it builds on. Both show what the models cost, and the head of the page adds
+it up over all runs. Everything else stays on GitHub; each run links to its directory there. The workflow .github/workflows/pages.yml publishes the result.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ SITE = ROOT / ".work" / "site"
 DEPTHS = ("quick", "standard", "thorough")
 RUN_TIME = re.compile(r"(?:verify-)?([0-9]{8}-[0-9]{6})(?:_|$)")
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyzer-test"
+REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 ANALYZER = ("AppSec Analyzer", "https://github.com/appsec-foundry/appsec-analyzer")
 VERIFIER = ("AppSec Verifier", "https://github.com/appsec-foundry/appsec-verifier")
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
@@ -38,6 +39,10 @@ FOLDED_CARD = re.compile(rb'(<details class="card [a-z]+")>')
 SEVERITIES = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 # "14 verified · 1 undecided · supporting evidence · 37 not tested 53 unsupported": each number with its text.
 VERDICTS = re.compile(r"(\d+) (.+?)(?=(?:\s*·)?\s+\d+ |$)")
+# What the models cost: "≈ USD 20.21 at API prices · …" of the analyzer, "… · $9.75 of $30.00 at API prices"
+# of the verifier.
+ANALYZER_COST = re.compile(r"USD (\d+(?:\.\d+)?)")
+VERIFIER_COST = re.compile(r"\$(\d+(?:\.\d+)?) of \$")
 
 STYLE = """
 :root { color-scheme: light dark; --bg: #f4f6f9; --card: #fff; --text: #1a2230; --muted: #5a6475;
@@ -57,6 +62,9 @@ p { margin: .25rem 0; }
 .muted { color: var(--muted); }
 .small { font-size: .8125rem; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; }
+.top { padding: 0; }
+.top .links { --tone: var(--static); }
+.costs { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1.25rem; margin-top: 1.25rem; }
 .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin-top: 1rem; }
 .legend p { margin: 0; padding: .1rem 0 .1rem .75rem; border-left: .25rem solid var(--tone); }
 article, figure { background: var(--card); border: 1px solid var(--line); border-radius: .6rem;
@@ -142,6 +150,28 @@ def summary(manifest: dict, label: str) -> str:
     return ""
 
 
+def cost(manifest: dict, label: str, pattern: re.Pattern) -> float | None:
+    """What the models of a run cost in USD, from its summary; None where it has no amount."""
+    match = pattern.search(summary(manifest, label))
+    return float(match[1]) if match else None
+
+
+def costs(run: Path, slug: str) -> tuple[float | None, list[float | None]]:
+    """What the static assessment of a run cost, and each of its verifications."""
+    verifications = [load(directory / f"run-verification-{slug}.json") for directory in
+                     (run, *(path for path in subdirectories(run) if path.name.startswith("verify-")))]
+    return (cost(load(run / f"run-{slug}.json"), "Cost", ANALYZER_COST),
+            [cost(manifest, "Run", VERIFIER_COST) for manifest in verifications if manifest])
+
+
+def total(amounts: list[float | None]) -> float:
+    return sum(amount for amount in amounts if amount is not None)
+
+
+def dollars(amount: float | None) -> str:
+    return "" if amount is None else f"${amount:,.2f}"
+
+
 def when(manifest: dict, directory: Path) -> datetime.datetime | None:
     """The start of a run in UTC; without one in the manifest, the time in the directory's name."""
     try:
@@ -199,7 +229,7 @@ def report(directory: Path, slug: str, suffix: str) -> str:
 
 
 def on_github(path: Path, kind: str = "tree") -> str:
-    return f"https://github.com/{REPOSITORY}/{kind}/main/{quote(path.relative_to(RESULTS.parent).as_posix())}"
+    return f"{REPOSITORY_URL}/{kind}/main/{quote(path.relative_to(RESULTS.parent).as_posix())}"
 
 
 def caption(name: str) -> str:
@@ -236,7 +266,7 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
                        "</picture></figure>")
     if figures:
         up = "../" * len(run.relative_to(RESULTS).parts)
-        body = "\n".join([f"<h1>{html.escape(title)}</h1>", f"<p>{link(up + 'index.html', 'All reports')}</p>",
+        body = "\n".join([f"<h1>{html.escape(title)}</h1>", f"<p>{link(up + 'index.html', 'All reports')} · {link(on_github(run), 'All files on GitHub')}</p>",
                           "<h2>Diagrams</h2>", *figures])
         (SITE / run.relative_to(RESULTS) / "diagrams.html").write_text(page(title, body), encoding="utf-8")
     return len(figures)
@@ -267,9 +297,10 @@ def partial(directory: Path, slug: str) -> str:
     target = (link(href, "Report", "Report with verification: AppSec Analyzer + AppSec Verifier") if href
               else link(on_github(directory), "Files"))
     result = " · ".join(f"{number} {text}" for number, text in verdicts(manifest))
+    details = " · ".join(filter(None, (tool(manifest, "verifier"), dollars(cost(manifest, "Run", VERIFIER_COST)))))
     return (f"<li><span>{html.escape(shown(when(manifest, directory), directory))}</span>"
             f"<span>{html.escape(selection)}</span>"
-            f'<span>{html.escape(result)}<span class="small muted">{html.escape(tool(manifest, "verifier"))}</span>'
+            f'<span>{html.escape(result)}<span class="small muted">{html.escape(details)}</span>'
             f"</span><span>{target}</span></li>")
 
 
@@ -299,7 +330,7 @@ def verification_layer(run: Path, slug: str) -> str:
     rest = "".join(f"<span>{number} {html.escape(text)}</span>" for number, text in found if text != "verified")
     figures = (f'<span class="count">{first} verified</span><div class="parts small muted">{rest}</div>'
                if found else "")
-    return layer("verification", "Dynamic Verification", VERIFIER, [tool(manifest, "verifier")], figures, links, more)
+    return layer("verification", "Dynamic Verification", VERIFIER, [tool(manifest, "verifier"), dollars(cost(manifest, "Run", VERIFIER_COST))], figures, links, more)
 
 
 def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count: int) -> str:
@@ -326,8 +357,24 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
                     "keep no report.</p>")
     profile = manifest.get("profile")
     return layer("static", "Static Assessment", ANALYZER,
-                 [tool(manifest, "analyzer"), str(profile) if profile not in (None, "claude") else ""],
+                 [tool(manifest, "analyzer"), str(profile) if profile not in (None, "claude") else "",
+                  dollars(cost(manifest, "Cost", ANALYZER_COST))],
                  figures, links)
+
+
+def cost_overview(amounts: list[tuple[float | None, list[float | None]]]) -> str:
+    """What the models of all runs on the page cost, or nothing where no run has an amount."""
+    static = [assessment for assessment, _ in amounts]
+    dynamic = [verification for _, verifications in amounts for verification in verifications]
+    known = [amount for amount in static + dynamic if amount is not None]
+    if not known:
+        return ""
+    missing = len(static + dynamic) - len(known)
+    note = "At API prices, over all runs on this page" + (f"; {missing} without an amount" if missing else "") + "."
+    return (f'<p class="costs"><span class="count">{dollars(total(known))} model costs</span>'
+            f"<span>{dollars(total(dynamic))} Dynamic Verification ({len(dynamic)})</span>"
+            f"<span>{dollars(total(static))} Static Assessment ({len(static)})</span>"
+            f'<span class="small muted">{note}</span></p>')
 
 
 def entry(target: str, depth: str, run: Path) -> tuple[str, bool, str]:
@@ -339,8 +386,11 @@ def entry(target: str, depth: str, run: Path) -> tuple[str, bool, str]:
     title = f"{shown(time, run)} · {depth}"
     files = copy(run)
     count = diagrams(run, slug, files, f"{target} · {title}")
+    assessment, verifications = costs(run, slug)
+    spent = dollars(total([assessment, *verifications]) or None)
+    spent = f'<span title="Model costs at API prices, with all verifications">{spent} in total</span> · ' if spent else ""
     card = (f'<article><header><h3>{html.escape(title)}</h3>'
-            f'<span class="small">{link(on_github(run), "All files on GitHub")}</span></header>'
+            f'<span class="small">{spent}{link(on_github(run), "All files on GitHub")}</span></header>'
             f"{verification_layer(run, slug)}{static_layer(run, slug, manifest, files, count)}</article>")
     return (time.isoformat() if time else "") + run.name, bool(report(run, slug, "html")), card
 
@@ -353,8 +403,9 @@ def build() -> int:
         shutil.rmtree(SITE)
     SITE.mkdir(parents=True)
 
-    targets = []
+    targets, amounts = [], []
     for target in subdirectories(RESULTS):
+        amounts += [costs(run, f"{target.name}-{depth}") for depth in DEPTHS for run in subdirectories(target / depth)]
         runs = [entry(target.name, depth, run) for depth in DEPTHS for run in subdirectories(target / depth)]
         if runs:
             targets.append((target.name, sorted(runs, reverse=True)))
@@ -370,13 +421,17 @@ def build() -> int:
             sections.append(f'<details class="others"><summary>Other runs ({len(others)})</summary>'
                             f'{"".join(others)}</details>')
     body = "\n".join([
-        "<h1>AppSec Analyzer test reports</h1>",
+        '<header class="top"><h1>AppSec Analyzer test reports</h1><div class="links">'
+        f'{link(REPOSITORY_URL, "GitHub repository", REPOSITORY, main=True)}'
+        f'{link(on_github(RESULTS), "All results")}'
+        f'{link(f"{REPOSITORY_URL}/actions", "Workflow runs")}</div></header>',
         '<div class="legend">'
         f'<p class="verification"><span class="name">Dynamic Verification</span><br>{link(*reversed(VERIFIER))} tests '
         "the findings of the static assessment against the running application. Its report is the assessment "
         "report with the results.</p>"
         f'<p class="static"><span class="name">Static Assessment</span><br>{link(*reversed(ANALYZER))} reads the source '
         "code and reports architecture, threats and findings.</p></div>",
+        cost_overview(amounts),
         f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"]),
         '<p class="small muted">Times are UTC.</p>'])
     (SITE / "index.html").write_text(page("AppSec Analyzer test reports", body), encoding="utf-8")
