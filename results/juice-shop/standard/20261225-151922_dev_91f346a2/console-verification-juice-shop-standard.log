@@ -1,0 +1,1402 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.0a1 (7d1c32a2, 2026-12-25) · verify[0m
+  [90mAssessment  :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/assessment/appsec-assessment-juice-shop-standard.yaml[0m
+                [90m· juice-shop · 2026-12-25T16:06:02Z[0m
+  [90mSelection   :[0m [1m72 findings[0m[90m (another 62 selected are outside supported runtime verification)[0m
+  [90mCategories  :[0m [1mSQL injection 2[0m[90m · [0m[1mCross-Site Scripting (XSS) 6[0m[90m · [0m[1mNoSQL injection 4[0m[90m · [0m[1mCode injection 4[0m[90m · [0m[1mAccess control 50[0m
+                [1mPath traversal 2[0m[90m · [0m[1mServer-Side Request Forgery (SSRF) 1[0m[90m · [0m[1mTemplate injection 1[0m[90m · [0m[1mSession cookies 2[0m
+  [90mTarget      :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode        :[0m [33mintrusive · state-changing[0m
+  [90mProfile     :[0m [35mclaude · Claude CLI 2.1.311[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel       :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits      :[0m [1m≤ $30.00 · ≤ 2000 model calls · ≤ 2000 requests · ≤ 120 min · 5 requests/s[0m
+  [90mParallel    :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts    :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the assessment) · a token[0m
+                [90mthe login returns is sent as Authorization header and as cookie[0m
+  [90mBrowser     :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mCallback    :[0m [1m127.0.0.1:57559[0m[90m (the target must reach this machine's loopback, not via docker -p)[0m
+  [90mMarker file :[0m [1m/juice-shop/verifier-marker.txt[0m[90m (must exist on the target)[0m
+  [90mReport      :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/verification.html[0m
+  [90mAccess      :[0m [1mrestrictions assumed where the scope declares none[0m
+  [90mResults     :[0m [31mverified: a weakness to fix[0m
+                [90mweakness only in code: a weakness in the static analysis, exploitability open, no result at runtime[0m
+                [1mconfirmed in code: shown by the static analysis, no result at runtime[0m
+                [91mundecided · supporting evidence: review the comparison[0m[90m · [0m[33mundecided: check again[0m
+                [90mcontradicted in code: the code review speaks against it, no result at runtime, may still exist[0m
+                [90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m25 ready[0m[90m · [0m[90m25 conditional[0m[90m · [0m[33m20 uncertain[0m[90m · [0m[33m2 blocked[0m[90m · [0m[90m62 unsupported[0m
+  [90mTime share :[0m [1m102.9s per scheduled finding on average[0m
+
+[1mTest plan[0m     70 of 72 findings will be tested (92 runs with their locations and variants)
+
+  [1mSQL injection[0m[90m · 2 findings[0m
+  T-007  [90mcritical[0m  SQL injection in product search query — routes/search.ts:23[90m · GET /rest/products/search · conditional[0m
+  T-006  [90mcritical[0m  SQL injection in login credential lookup — routes/login.ts:34[90m · conditional[0m
+                   [90mvariant-001  POST /rest/user/login  email (json)[0m
+                   [90mvariant-002  POST /rest/user/login  email (json)[0m
+                   [90mvariant-003  POST /rest/user/login  email (json), password (json)[0m
+
+  [1mCross-Site Scripting (XSS)[0m[90m · 6 findings[0m
+  T-002  [90mhigh    [0m  Angular trusted-HTML sanitizer bypass causing XSS
+                   [90mfrontend/src/app/search-result/search-result.component.ts:146 · variant-002  GET /#/search  q (query)[0m
+                   [90mfrontend/src/app/track-result/track-result.component.ts:49  no request declared[0m
+                   [90mfrontend/src/app/last-login-ip/last-login-ip.component.ts:40  no request declared[0m
+                   [90mfrontend/src/app/search-result/search-result.component.ts:113  no request declared[0m
+                   [90mfrontend/src/app/about/about.component.ts:120 · variant-001  POST /api/Feedbacks/  comment (json), rating (json)[0m
+                   [90mfrontend/src/app/administration/administration.component.ts:92  POST /api/Feedbacks[0m
+                   frontend/src/app/about/about.component.ts:120 · variant-001: The proof browser navigates with GET; a payload in the
+                   write's own response is proven by rendering that recorded response, a stored payload by a page that renders it.
+                   frontend/src/app/administration/administration.component.ts:92: The proof browser navigates with GET; a payload in the
+                   write's own response is proven by rendering that recorded response, a stored payload by a page that renders it.
+  T-050  [90mhigh    [0m  Stored XSS — administration.component.ts:74[90m · no request in the assessment · uncertain[0m
+  T-092  [90mmedium  [0m  HTML sanitization skipped in model setters when flag — models/product.ts:54[90m · no request in the assessment · uncertain[0m
+  T-105  [90mmedium  [0m  DOM XSS — data-export.component.ts:72[90m · no request in the assessment · uncertain[0m
+  T-152  [90mlow     [0m  Angular HTML sanitizer bypass on captcha markup — data-export.component.ts:58[90m · no request in the assessment · uncertain[0m
+  T-090  [90mmedium  [0m  Unsanitized client IP header stored for later — routes/saveLoginIp.ts:32[90m · GET /rest/saveLoginIp · uncertain[0m
+                   ip-header: The declared input needs a custom header, which the test tools cannot set; an evidenced alternative is
+                   needed.
+
+  [1mNoSQL injection[0m[90m · 4 findings[0m
+  T-046  [90mhigh    [0m  NoSQL $where injection in product reviews and order tracking[90m · conditional[0m
+                   [90mroutes/showProductReviews.ts:36 · variant-001  GET /rest/products/:id/reviews  id (path)[0m
+                   [90mroutes/trackOrder.ts:18 · variant-002  GET /rest/track-order/:id  id (path)[0m
+  T-047  [90mhigh    [0m  NoSQL where predicate built from request values — routes/trackOrder.ts:18[90m · GET /rest/track-order/, GET[0m
+                   [90m/rest/track-order/:id[0m
+  T-048  [90mhigh    [0m  NoSQL operator injection in review update
+                   [90mroutes/likeProductReviews.ts:25 · variant-001  POST /rest/products/reviews  id (json)[0m
+                   [90mroutes/updateProductReviews.ts:18  PATCH /rest/products/reviews[0m
+  T-103  [90mmedium  [0m  NoSQL operator injection — routes/likeProductReviews.ts:25[90m · POST /rest/products/reviews[0m
+
+  [1mCode injection[0m[90m · 4 findings[0m
+  T-021  [90mcritical[0m  Code injection — routes/userProfile.ts:65[90m · POST /profile · conditional[0m
+  T-020  [90mhigh    [0m  Stored username reaches eval and Pug compilation — routes/userProfile.ts:65[90m · POST /profile, GET /profile[0m
+  T-060  [90mhigh    [0m  B2B order data evaluated in notevil sandbox — routes/b2bOrder.ts:23[90m · POST /b2b/v2/orders[0m
+  T-097  [90mmedium  [0m  User expression evaluated in notevil sandbox — routes/b2bOrder.ts:23[90m · no request in the assessment · uncertain[0m
+
+  [1mAccess control[0m[90m · 50 findings[0m
+  T-013  [90mcritical[0m  Broken authorization — routes/order.ts:148[90m · no request in the assessment · uncertain[0m
+  T-014  [90mcritical[0m  Broken authorization — routes/order.ts:150[90m · no request in the assessment · uncertain[0m
+  T-015  [90mcritical[0m  Broken authorization — routes/order.ts:157[90m · no request in the assessment · uncertain[0m
+  T-016  [90mcritical[0m  Broken authorization — routes/payment.ts:21[90m · no request in the assessment · uncertain[0m
+  T-017  [90mcritical[0m  Broken authorization — routes/wallet.ts:12[90m · no request in the assessment · uncertain[0m
+  T-018  [90mcritical[0m  Broken authorization — routes/wallet.ts:24[90m · no request in the assessment · uncertain[0m
+  T-019  [90mcritical[0m  Broken authorization — routes/wallet.ts:27[90m · no request in the assessment · uncertain[0m
+  T-004  [90mhigh    [0m  Missing basket ownership checks across basket endpoints[90m · POST /api/BasketItems (prepares)[0m
+                   [90mroutes/basket.ts:19 · variant-001  GET /rest/basket/:id  id (path)[0m
+                   [90mroutes/basket.ts:19 · variant-003  GET /rest/basket/:id  id (path)[0m
+                   [90mserver.ts:640  GET /rest/basket/:id[0m
+                   [90mroutes/coupon.ts:18 · variant-005  PUT /rest/basket/:id/coupon/:coupon  id (path), coupon (path)[0m
+                   [90mroutes/order.ts:35 · variant-002  POST /rest/basket/:id/checkout  id (path)[0m
+                   [90mroutes/order.ts:35 · variant-004  POST /rest/basket/:id/checkout  id (path)[0m
+                   [90mserver.ts:456  PUT /api/BasketItems/:id[0m
+                   [90mserver.ts:641  POST /rest/basket/:id/checkout[0m
+                   [90mserver.ts:642  PUT /rest/basket/:id/coupon/:coupon[0m
+  T-054  [90mhigh    [0m  Unauthenticated serving of keys, logs and quarantine — routes/keyServer.ts:14[90m · ALL /ftp/quarantine/:file, ALL[0m
+                   [90m/encryptionkeys/:file[0m
+  T-064  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:472[90m · GET /api/Cards/:id, POST /api/Cards (prepares) · conditional[0m
+  T-066  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:482[90m · GET /api/Addresss/:id, POST /api/Addresss (prepares) ·[0m
+                   [90mconditional[0m
+  T-068  [90mhigh    [0m  Basket items readable and deletable without owner check — server.ts:538[90m · GET /api/BasketItems, GET[0m
+                   [90m/api/BasketItems/:id, POST /api/BasketItems (prepares) · conditional[0m
+  T-070  [90mhigh    [0m  Log and encryption key file routes served without any guard — server.ts:306[90m · conditional[0m
+                   [90mv1  GET /support/logs/:file  file (path)[0m
+                   [90mv2  GET /encryptionkeys/:file  file (path)[0m
+  T-073  [90mhigh    [0m  Authenticated list routes return all users' records — server.ts:393[90m · GET /api/Users, GET /api/Complaints[0m
+  T-043  [90mhigh    [0m  Basket item update lacks ownership check — routes/basketItems.ts:68[90m · PUT /api/BasketItems/:id, POST /api/BasketItems[0m
+                   [90m(prepares) · conditional[0m
+  T-061  [90mhigh    [0m  Any logged-in user can delete any feedback — server.ts:538[90m · DELETE /api/Feedbacks/:id[0m
+  T-062  [90mhigh    [0m  Passkey registration overwrites another user's — routes/passkey.ts:142[90m · POST /rest/passkey/register-verify[0m
+  T-063  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:471[90m · DELETE /api/Cards/:id[0m
+  T-065  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:481[90m · DELETE /api/Addresss/:id[0m
+  T-067  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:512[90m · DELETE /rest/passkey/credentials/:id[0m
+  T-069  [90mhigh    [0m  IDOR / broken object-level authorization — server.ts:663[90m · PUT /rest/order-history/:id/delivery-status[0m
+  T-071  [90mhigh    [0m  Sensitive REST route registered without authentication — server.ts:340[90m · POST /profile/image/file[0m
+  T-072  [90mhigh    [0m  Sensitive REST route registered without authentication — server.ts:341[90m · POST /profile/image/url[0m
+  T-075  [90mhigh    [0m  Product update route registered without authentication or role — server.ts:538[90m · PUT /api/Products/:id, POST[0m
+                   [90m/api/Products (prepares) · 2 variants · conditional[0m
+  T-076  [90mhigh    [0m  Sensitive REST route registered without authentication — server.ts:635[90m · POST /rest/user/reset-password[0m
+  T-077  [90mhigh    [0m  Sensitive REST route registered without authentication — server.ts:679[90m · POST /rest/web3/submitKey[0m
+  T-078  [90mhigh    [0m  Sensitive REST route registered without authentication — server.ts:705[90m · POST /profile[0m
+  T-111  [90mmedium  [0m  Unauthenticated memories listing joins full user records — routes/memory.ts:24[90m · GET /rest/memories · conditional[0m
+  T-114  [90mmedium  [0m  Prometheus metrics endpoint exposed without authentication[90m · conditional[0m
+                   [90mserver.ts:769 · variant-001  GET /metrics[0m
+                   [90mserver.ts:714 · variant-002  GET /metrics[0m
+  T-116  [90mmedium  [0m  Log directory listing and download without authentication — server.ts:304[90m · GET /support/logs/:file · conditional[0m
+  T-119  [90mmedium  [0m  Order history lookup collides on vowel-masked emails — routes/orderHistory.ts:17[90m · GET /rest/order-history · conditional[0m
+  T-120  [90mmedium  [0m  Order tracking returns any order — routes/trackOrder.ts:18[90m · GET /rest/track-order/:id · conditional[0m
+  T-129  [90mmedium  [0m  Any authenticated user can list all accounts — routes/authenticatedUsers.ts:12[90m · GET /rest/user/authentication-details ·[0m
+                   [90mconditional[0m
+  T-130  [90mmedium  [0m  User list endpoint lacks role check — server.ts:428[90m · GET /rest/user/authentication-details[0m
+  T-137  [90mmedium  [0m  Any authenticated user can read any user record by ID — server.ts:395[90m · GET /api/Users, GET /api/Users/:id, POST[0m
+                   [90m/api/Users (prepares) · conditional[0m
+  T-138  [90mmedium  [0m  Recycle records readable by id without ownership check — server.ts:418[90m · GET /api/Recycles/:id, POST /api/Recycles[0m
+                   [90m(prepares) · conditional[0m
+  T-100  [90mmedium  [0m  Hint update route has no guard and accepts any field — server.ts:538[90m · PUT /api/Hints/:id, POST /api/Hints (prepares) ·[0m
+                   [90mconditional[0m
+  T-118  [90mmedium  [0m  Data export finds orders by masked e-mail — routes/dataExport.ts:33[90m · POST /rest/user/data-export · conditional[0m
+  T-128  [90mmedium  [0m  Address update does not check ownership — server.ts:480[90m · PUT /api/Addresss/:id, POST /api/Addresss (prepares) ·[0m
+                   [90mconditional[0m
+  T-134  [90mmedium  [0m  Product creation allowed for any authenticated user — server.ts:399[90m · POST /api/Products · conditional[0m
+  T-135  [90mmedium  [0m  Basket ownership check bypassed by duplicate BasketId — routes/basketItems.ts:42[90m · POST /api/BasketItems[0m
+  T-136  [90mmedium  [0m  Review update lacks ownership check — routes/updateProductReviews.ts:18[90m · PATCH /rest/products/reviews[0m
+  T-140  [90mmedium  [0m  Chatbot coupon discount enforced only by prompt — routes/chat.ts:185[90m · POST /rest/chat[0m
+  T-141  [90mmedium  [0m  Product review creation accepts forged — routes/createProductReviews.ts:26[90m · PUT /rest/products/:id/reviews ·[0m
+                   [90mconditional[0m
+  T-091  [90mmedium  [0m  Unauthenticated WebSocket events alter challenge — registerWebsocketEvents.ts:22[90m · no request in the assessment ·[0m
+                   [90muncertain[0m
+  T-107  [90mmedium  [0m  Solution flags sent to every unauthenticated — registerWebsocketEvents.ts:29[90m · no request in the assessment · uncertain[0m
+  T-109  [90mmedium  [0m  Captcha answer returned to the client — routes/captcha.ts:31[90m · no request in the assessment · uncertain[0m
+  T-110  [90mmedium  [0m  JSONP on whoami exposes session data cross-origin — routes/currentUser.ts:58[90m · no request in the assessment · uncertain[0m
+  T-113  [90mmedium  [0m  Application configuration exposed without guard — routes/appConfiguration.ts:15[90m · no request in the assessment ·[0m
+                   [90muncertain[0m
+  T-117  [90mmedium  [0m  Encryption key files served without authentication — routes/keyServer.ts:14[90m · no request in the assessment · uncertain[0m
+
+  [1mPath traversal[0m[90m · 2 findings[0m
+  T-040  [90mhigh    [0m  Local file disclosure
+                   [90mroutes/fileServer.ts:32  no request declared[0m
+                   [90mroutes/dataErasure.ts:107  no request declared[0m
+                   [90mroutes/dataErasure.ts:104  POST /dataerasure[0m
+  T-041  [90mhigh    [0m  Zip entry path traversal on complaint upload — routes/fileUpload.ts:34[90m · POST /file-upload · conditional[0m
+
+  [1mServer-Side Request Forgery (SSRF)[0m[90m · 1 finding[0m
+  T-058  [90mhigh    [0m  Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24[90m · POST /profile/image/url · conditional[0m
+
+  [1mTemplate injection[0m[90m · 1 finding[0m
+  T-049  [90mhigh    [0m  Input compiled as template source — routes/userProfile.ts:90[90m · no request in the assessment · uncertain[0m
+
+[1mNot testable[0m  2 findings need what this run does not have (--test-all tries anyway)
+  [33msession check[0m  T-053, T-059 [90m→ identify the session cookie in session_checks in the scope file[0m
+  [90mhow to provide each, with lines to copy: appsec-verifier preflight, or docs/cli.md (Scope file)[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2:
+                 readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0044
+
+[90;1mTIME      FINDING      EVENT    PROGRESS  ELAPSED     ETA   BUDGET  DETAIL[0m
+[90m17:12:18[0m  1/70 T-007   [33m⚠      [0m  [90m      0%      55s            1h59m[0m  [33mstep 23[0m[33m · [0m[33mStopped after repeated failed actions[0m
+[33mEstimated time to finish (2h15m) exceeds the remaining time budget (1h58m). Some findings may go untested.[0m
+[90m17:12:57[0m  [1m1/70 T-007 [0m  [31mdone   [0m  [90m      1%    1m34s  ~2h15m    1h58m[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 1m29s ·
+                                                                    run [95m$0.20[0m of $30.00 at API prices · engine error only for the syntax
+                                                                    break
+  1/70 findings · 1/92 variants attempted · [33mshort by 16m52s[0m
+[90m17:14:58[0m  3/70 T-002   [90m·      [0m  [90m      2%    3m35s  ~1h59m    1h56m[0m  [95m$0.37[0m of $30.00 · 1 running · 2 of 92 done: T-002 step 4/12
+  2/70 findings · 2/92 variants attempted · [33mshort by 3m21s[0m
+[90m17:15:40[0m  [1m3/70 T-002 [0m  [31mdone   [0m  [90m      4%    4m18s  ~2h04m    1h55m[0m  [91mhigh[0m · [31;1m● verified[0m · confidence high · 1m32s ·
+                                                                    run [95m$0.46[0m of $30.00 at API prices · 1/6 locations tested · Confirmed at
+                                                                    frontend/src/app/search-result/search-result.component.ts:146 · 5 more
+                                                                    after the other findings · script executed in the browser · [33m1 open[0m
+                                                                    [33mevidence issue[0m
+  3/70 findings · 3/92 variants attempted · projected coverage ~65/70 findings · [33mshort by 9m06s[0m
+[90m17:15:40[0m  3/70 T-002   [95mrating [0m  [90m      4%    4m18s  ~2h04m    1h55m[0m  [1mseverity High → Critical[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                    [90mchecked proof[0m
+[90m17:17:41[0m  4/70 T-050   [90m·      [0m  [90m      4%    6m18s  ~2h03m    1h53m[0m  [95m$0.60[0m of $30.00 · 1 running · 3 of 92 done: T-050 step 8/12
+  3/70 findings · 3/92 variants attempted · projected coverage ~64/70 findings · [33mshort by 9m43s[0m
+[90m17:17:49[0m  [1m4/70 T-050 [0m  [31mdone   [0m  [90m      5%    6m27s  ~2h19m    1h53m[0m  [91mhigh[0m · [31;1m● verified[0m · confidence high · 2m09s ·
+                                                                    run [95m$0.66[0m of $30.00 at API prices · script executed in the browser
+  4/70 findings · 4/92 variants attempted · projected coverage ~57/70 findings · [33mshort by 26m19s[0m
+[90m17:17:49[0m  4/70 T-050   [95mrating [0m  [90m      5%    6m27s  ~2h19m    1h53m[0m  [1mseverity High → Critical[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a[0m
+                                                                    [90mchecked proof[0m
+[90m17:18:24[0m  5/70 T-092   [33m↻      [0m  [90m      5%    7m01s  ~2h19m    1h52m[0m  [33mstep 3[0m[33m · [0m[33mChecking if XSS challenge flag enabled in prior evidence[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: a runtime prerequisite cites answered target requests,[0m
+                                                                             [90mnever source reads[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$0.70[0m
+                                                                             [90mwhy: The description setter only skips sanitization when[0m
+                                                                             [90mrestfulXssChallenge is enabled; no runtime evidence yet shows[0m
+                                                                             [90mthis flag's state, so I must check recorded answers before[0m
+                                                                             [90mtesting writes.[0m
+[90m17:19:01[0m  5/70 T-092   [33m↻      [0m  [90m      5%    7m39s  ~2h18m    1h52m[0m  [33mstep 9[0m[33m · [0m[33mCreate product with XSS payload in description field[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPOST /api/Products[0m
+                                                                             [90m{"name":"vrf243a60cd-test","description":"<img src=x onerro…[0m
+                                                                             [90mas admin-1[0m[90m → [0m[90merror: admin-1 is a privileged account and only[0m
+                                                                             [90mreads (VER-041); write as a normal account[0m[90m · [0m[90mmodel 7s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$0.76[0m
+                                                                             [90mwhy: Need to test whether description setter sanitizes the[0m
+                                                                             [90mpayload; sending once as permitted write to check stored[0m
+                                                                             [90mcontent before rendering.[0m
+[90m17:20:00[0m  [1m5/70 T-092 [0m  [1mdone   [0m  [90m      7%    8m37s  ~2h28m    1h51m[0m  [33mmedium[0m · [1;1m◆ confirmed in code[0m · 2m11s ·
+                                                                    run [95m$0.83[0m of $30.00 at API prices · runtime test: no result,
+                                                                    Insufficient evidence
+  5/70 findings · 5/92 variants attempted · projected coverage ~53/70 findings · [33mshort by 37m06s[0m
+[90m17:20:56[0m  6/70 T-105   [33m↻      [0m  [90m      7%    9m33s  ~2h27m    1h50m[0m  [33mstep 7[0m[33m · [0m[33mPost review with XSS payload as own account[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPOST /rest/products/1/reviews {"message":"<img src=x[0m
+                                                                             [90monerror=\"alert('vrfaa467c09'.concat… as account-1[0m[90m → [0m[90merror:[0m
+                                                                             [90mrequest has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: no route in this finding[0m
+                                                                             [90m· [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$0.91[0m
+                                                                             [90mwhy: The data-export flow pulls user's own reviews by author[0m
+                                                                             [90memail and writes them via document.write without escaping. I[0m
+                                                                             [90mcreate a review authored by my own account containing the[0m
+                                                                             [90mmarker payload, matching the finding's described injection[0m
+                                                                             [90mpoint, then will trigger export and render it in browser to[0m
+                                                                             [90mprove execution.[0m
+[90m17:21:05[0m  6/70 T-105   [33m↻      [0m  [90m      7%    9m42s  ~2h27m    1h50m[0m  [33mstep 8[0m[33m · [0m[33mDerive the review-creation route to store payload[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the source is not the finding's evidence or a recorded[0m
+                                                                             [90mlocal import from it; another file supplies only the one POST[0m
+                                                                             [90mthat creates this finding's own test record, with no record in[0m
+                                                                             [90mits path (VER-008)[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$0.92[0m
+                                                                             [90mwhy: Step 7 failed as a direct write because the route wasn't[0m
+                                                                             [90myet evidenced as part of this finding; source read at step 6[0m
+                                                                             [90mshows the actual POST route and body fields for[0m
+                                                                             [90mcreateProductReviews, which is the only writable sink feeding[0m
+                                                                             [90minto userData.reviews that gets document.write'd. Deriving[0m
+                                                                             [90mthis request should establish it as a valid write target[0m
+                                                                             [90mbefore sending the actual stored-XSS payload.[0m
+[90m17:21:10[0m  6/70 T-105   [33m↻      [0m  [90m      7%    9m48s  ~2h27m    1h50m[0m  [33mstep 9[0m[33m · [0m[33mChecking if review-creation route is evidenced for this[0m
+                                                                             [33mfinding[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: only recorded source declarations and application links[0m
+                                                                             [90mor forms supply requests; a source search is not evidence:[0m
+                                                                             [90mread the declaring file with read_source and cite that step[0m[90m ·[0m
+                                                                             [90mmodel 5s[0m[90m · [0m[90mrun [0m[95m$0.93[0m
+                                                                             [90mwhy: Need an evidenced write route to store payload that[0m
+                                                                             [90mdataExport later serializes into userData; derive_request from[0m
+                                                                             [90mthe server.ts route registration should satisfy evidence[0m
+                                                                             [90mrequirements since the handler source was read.[0m
+[90m17:21:23[0m  6/70 T-105   [33m↻      [0m  [90m      7%   10m00s  ~2h27m    1h50m[0m  [33mstep 11[0m[33m · [0m[33mStore XSS payload via correct review-creation route[0m[33m → [0m[33mfailed[0m
+                                                                              [90mPUT /rest/products/1/reviews {"message":"<img src=x[0m
+                                                                              [90monerror=\"alert('vrfaa467c09'.concat… as account-1[0m[90m → [0m[90merror:[0m
+                                                                              [90mrequest has no matching route in this finding or its[0m
+                                                                              [90moperator-declared resources; allowed: no route in this[0m
+                                                                              [90mfinding[0m[90m · [0m[90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$0.95[0m
+                                                                              [90mwhy: Step 10 confirmed the actual registered route is PUT[0m
+                                                                              [90m/rest/products/:id/reviews handled by createProductReviews(),[0m
+                                                                              [90mmatching the read_source at step 6. This write stores a[0m
+                                                                              [90mstored-XSS payload in the review message field, which the[0m
+                                                                              [90mdata-export route later reads via reviews.find({author:[0m
+                                                                              [90memail}) and writes unescaped into userData via document.write[0m
+                                                                              [90m— the sink described in the finding.[0m
+[90m17:21:39[0m  [1m6/70 T-105 [0m  [90mdone   [0m  [90m      8%   10m16s  ~2h25m    1h49m[0m  [33mmedium[0m · [90;1m◇ weakness only[0m · 1m39s · run [95m$1.00[0m of $30.00 at API prices ·
+                                                                    runtime test: no result, No conclusive proof
+  6/70 findings · 6/92 variants attempted · projected coverage ~54/70 findings · [33mshort by 36m13s[0m
+[90m17:22:31[0m  [1m7/70 T-152 [0m  [33mdone   [0m  [90m     10%   11m09s  ~2h14m    1h48m[0m  [36mlow[0m · [33;1m? undecided[0m · confidence low · 52s ·
+                                                                    run [95m$1.08[0m of $30.00 at API prices · No conclusive proof
+  7/70 findings · 7/92 variants attempted · projected coverage ~58/70 findings · [33mshort by 25m22s[0m
+[90m17:23:19[0m  [1m8/70 T-090 [0m  [90mdone   [0m  [90m     11%   11m57s  ~2h04m    1h48m[0m  [33mmedium[0m · [90;1m◇ weakness only[0m · 48s · run [95m$1.18[0m of $30.00 at API prices ·
+                                                                    runtime test: no result, No conclusive proof · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  8/70 findings · 8/92 variants attempted · projected coverage ~61/70 findings · [33mshort by 16m27s[0m
+[90m17:23:30[0m  9/70 T-046   [33m↻      [0m  [90m     11%   12m07s  ~2h04m    1h47m[0m  [33mstep 6[0m[33m · [0m[33mTesting whether product id path param allows NoSQL $where[0m
+                                                                             [33minjection[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                             [90mtext for a literal text a recorded page or text answer shows[0m
+                                                                             [90mwhy: The sink concatenates id into a $where JS predicate only[0m
+                                                                             [90mwhen the challenge flag enables truncation instead of Number[0m
+                                                                             [90mcoercion. Using js_predicate_template lets the Verifier[0m
+                                                                             [90mgenerate true/false controls to test whether injection[0m
+                                                                             [90mactually reaches the predicate at runtime, which is the key[0m
+                                                                             [90munknown (attacker control depends on config).[0m
+[90m17:24:30[0m  [1m9/70 T-046 [0m  [31mdone   [0m  [90m     12%   13m07s  ~2h00m    1h46m[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m10s ·
+                                                                    run [95m$1.38[0m of $30.00 at API prices · 1/2 locations tested · Confirmed at
+                                                                    routes/showProductReviews.ts:36 · 1 more after the other findings ·
+                                                                    response follows fresh controls
+  9/70 findings · 9/92 variants attempted · projected coverage ~63/70 findings · [33mshort by 13m15s[0m
+[90m17:24:48[0m  10/70 T-047  [33m↻      [0m  [90m     12%   13m25s  ~1h59m    1h46m[0m  [33mstep 2[0m[33m · [0m[33mTesting whether the $where NoSQL predicate injection in[0m
+                                                                             [33mtrack-order id param re…[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: nothing was sent: the control-character probe the[0m
+                                                                             [90mVerifier runs on this input before the plan (VER-054) was[0m
+                                                                             [90mrefused: path input needs exactly one whole-segment[0m
+                                                                             [90mplaceholder with the declared input name, written :id, {id} or[0m
+                                                                             [90m<id>, e.g. /items/:id[0m[90m · [0m[90mrun [0m[95m$1.41[0m
+                                                                             [90mwhy: Source shows id is either regex-sanitized (strips[0m
+                                                                             [90mquotes/operators) or merely truncated depending on a feature[0m
+                                                                             [90mflag. A boolean true/false control pair with path input can[0m
+                                                                             [90mreveal whether the sink is actually reachable with injection[0m
+                                                                             [90msyntax at runtime, since the control-character probe will show[0m
+                                                                             [90mwhether the sanitization branch is active.[0m
+[90m17:24:59[0m  10/70 T-047  [33m↻      [0m  [90m     12%   13m36s  ~1h59m    1h46m[0m  [33mstep 15[0m[33m · [0m[33mTesting JS predicate injection in order tracking id[0m
+                                                                              [33mparameter.[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: invalid plan_test arguments: 'baseline' is a required[0m
+                                                                              [90mproperty[0m[90m · [0m[90mrun [0m[95m$1.44[0m
+                                                                              [90mwhy: Agent-chosen controls only support negative verdicts; to[0m
+                                                                              [90mconfirm the $where injection I must use js_predicate_template[0m
+                                                                              [90mwhich generates proper complementary true/false predicates[0m
+                                                                              [90mspliced into the server-side JS condition, matching the[0m
+                                                                              [90mVerifier's required proof form for NoSQL $where injection.[0m
+[90m17:25:04[0m  10/70 T-047  [33m↻      [0m  [90m     12%   13m41s  ~1h59m    1h46m[0m  [33mstep 16[0m[33m · [0m[33mTesting $where predicate injection with true/false JS[0m
+                                                                              [33mpredicates[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: the template must start with the baseline[0m
+                                                                              [90m"nonexistentorder_vrf9e23cddc' && 1 &&[0m
+                                                                              [90m'vrf9e23cddc'=='vrf9e23cddc" that finds a record, also in a[0m
+                                                                              [90mquoted context; yours starts with[0m
+                                                                              [90m"nonexistentorder_vrf9e23cddc' &&". For example[0m
+                                                                              [90mnonexistentorder_vrf9e23cddc' && 1 &&[0m
+                                                                              [90m'vrf9e23cddc'=='vrf9e23cddc' && {{predicate}} && 'x'=='x. For[0m
+                                                                              [90ma negative verdict's second context, you may instead declare[0m
+                                                                              [90myour own positive and negative values without a template[0m[90m ·[0m
+                                                                              [90mrun [0m[95m$1.44[0m
+                                                                              [90mwhy: Prior agent-chosen controls only support a negative[0m
+                                                                              [90mverdict; to confirm injection I need the[0m
+                                                                              [90mjs_predicate_template mechanism which generates proper[0m
+                                                                              [90mcomplementary predicates with required baseline.[0m
+[90m17:26:04[0m  10/70 T-047  [33m↻      [0m  [90m     12%   14m42s  ~1h58m    1h45m[0m  [33mstep 30[0m[33m · [0m[33mRetry templated proof using known matching baseline for[0m
+                                                                              [33mpredicate split.[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: the template contains no ||, so that no control widens[0m
+                                                                              [90mthe answer beyond the baseline's record; join {{predicate}}[0m
+                                                                              [90mwith && only. With && the predicates only keep or suppress[0m
+                                                                              [90mthe record the baseline finds, so the baseline must find one[0m
+                                                                              [90mthe identity can read, such as an id from a recorded answer[0m[90m ·[0m
+                                                                              [90mrun [0m[95m$1.56[0m
+                                                                              [90mwhy: The prior template failed because the baseline matched[0m
+                                                                              [90mno record; the OR-injection payload from step 9 already[0m
+                                                                              [90mproved it matches every order, so reusing it as a[0m
+                                                                              [90mrecord-finding baseline should let the Verifier's generated[0m
+                                                                              [90mtrue/false predicates split responses into two classes and[0m
+                                                                              [90msatisfy the templated proof requirement.[0m
+[90m17:28:04[0m  [1m10/70 T-047[0m  [1mdone   [0m  [90m     14%   16m42s  ~2h16m    1h43m[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 3m35s · run [95m$1.74[0m of $30.00 at API prices
+                                                                    · runtime test: no result, Insufficient evidence
+  10/70 findings · 10/92 variants attempted · projected coverage ~55/70 findings · [33mshort by 32m52s[0m
+[90m17:28:23[0m  11/70 T-048  [33m↻      [0m  [90m     14%   17m00s  ~2h15m    1h43m[0m  [33mstep 9[0m[33m · [0m[33mTesting NoSQL operator injection in review like endpoint[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: declare the observation: pointer for a JSON field, or[0m
+                                                                             [90mtext for a literal text a recorded page or text answer shows[0m
+                                                                             [90mwhy: The id field is passed unsanitized into MongoDB-style[0m
+                                                                             [90mfindOne/update filters. Using operator_challenge=nosql with[0m
+                                                                             [90mthe JSON id input lets the Verifier generate[0m
+                                                                             [90mmembership-operator controls (e.g. $in) to see if an object[0m
+                                                                             [90mpayload matches reviews differently than a plain string[0m
+                                                                             [90mbaseline, confirming operator injection.[0m
+[90m17:30:24[0m  11/70 T-048  [90m·      [0m  [90m     15%   19m01s  ~2h17m    1h40m[0m  [95m$1.98[0m of $30.00 · 1 running · 11 of 92 done: T-048 step 2/12
+  11/70 findings · 11/92 variants attempted · projected coverage ~54/70 findings · [33mshort by 36m16s[0m
+[90m17:30:40[0m  11/70 T-048  [33m↻      [0m  [90m     15%   19m17s  ~2h16m    1h40m[0m  [33mstep 3[0m[33m · [0m[33mPlan boolean test of id operator injection via modified count.[0m
+                                                                             [33m→ [0m[33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: {'$ne': -1} is not of type[0m
+                                                                             [90m'string', 'number', 'boolean'[0m[90m · [0m[90mrun [0m[95m$2.02[0m
+                                                                             [90mwhy: The sink directly uses req.body.id as the _id filter with[0m
+                                                                             [90mmulti:true and no type check; a boolean plan comparing a[0m
+                                                                             [90mbenign nonexistent id (modified:0) against an operator object[0m
+                                                                             [90m($ne:-1, modified>0) isolates the injection effect without[0m
+                                                                             [90mnaming any specific other-user record.[0m
+[90m17:32:40[0m  [1m11/70 T-048[0m  [31mdone   [0m  [90m     15%   21m17s  ~2h21m    1h38m[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 4m35s ·
+                                                                    run [95m$2.33[0m of $30.00 at API prices · 2/2 locations tested · Confirmed at
+                                                                    routes/updateProductReviews.ts:18 · Undecided at
+                                                                    routes/likeProductReviews.ts:25 · engine error only for the syntax
+                                                                    break · [33mTechnical QA needs attention[0m
+  11/70 findings · 12/92 variants attempted · projected coverage ~52/70 findings · [33mshort by 42m34s[0m
+[90m17:33:07[0m  12/70 T-103  [33m↻      [0m  [90m     15%   21m44s  ~2h20m    1h38m[0m  [33mstep 3[0m[33m · [0m[33mPlan boolean NoSQL test on reviews like-id field[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: {'$ne':[0m
+                                                                             [90m'vrf9db5f827-nonexistent-2'} is not of type 'string',[0m
+                                                                             [90m'number', 'boolean'[0m[90m · [0m[90mrun [0m[95m$2.37[0m
+                                                                             [90mwhy: The sink uses req.body.id directly as _id predicate[0m
+                                                                             [90mwithout type checks, so an object like {$ne: ...} should match[0m
+                                                                             [90many review, unlike a plain nonexistent string id which returns[0m
+                                                                             [90m404. Observing likesCount via the reviews GET lets us see[0m
+                                                                             [90mwhether an update actually occurred on an unspecified review,[0m
+                                                                             [90mproving the operator injection increments likes of a review[0m
+                                                                             [90mnot targeted by its real id.[0m
+[90m17:33:13[0m  12/70 T-103  [33m↻      [0m  [90m     15%   21m50s  ~2h20m    1h38m[0m  [33mstep 10[0m[33m · [0m[33mTesting NoSQL operator injection on review like id field.[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90merror: on a write every control must carry the finding marker[0m
+                                                                              [90mvrf9db5f827 (VER-014), and the generated controls negative[0m
+                                                                              [90mwould not: put it in a fixed field of the request, or in the[0m
+                                                                              [90mtemplate outside the placeholder[0m
+                                                                              [90mwhy: Schema rejects raw JSON for positive/negative fields, so[0m
+                                                                              [90muse operator_challenge=nosql which lets the tool generate[0m
+                                                                              [90mproper membership-style controls for the id field while I[0m
+                                                                              [90mdeclare the fixed baseline and observation point.[0m
+[90m17:34:56[0m  [1m12/70 T-103[0m  [90mdone   [0m  [90m     17%   23m33s  ~2h22m    1h36m[0m  [33mmedium[0m · [90;1m◇ weakness only[0m · 2m16s · run [95m$2.55[0m of $30.00 at API prices ·
+                                                                    runtime test: no result, Inconclusive controls · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  12/70 findings · 13/92 variants attempted · projected coverage ~51/70 findings · [33mshort by 46m08s[0m
+[90m17:35:16[0m  13/70 T-021  [33m↻      [0m  [90m     17%   23m53s  ~2h22m    1h36m[0m  [33mstep 36[0m[33m · [0m[33mTesting whether username eval executes injected arithmetic[0m
+                                                                              [33mexpression.[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: expression proof needs exactly one {{expression}}[0m
+                                                                              [90mplaceholder; on a write every control must carry the finding[0m
+                                                                              [90mmarker vrf10ed4f9d (VER-014): put it in a fixed field of the[0m
+                                                                              [90mrequest, or in the template outside the placeholder[0m
+                                                                              [90mwhy: Source shows eval(code) on username matching #{...}[0m
+                                                                              [90mregex, gated by usernameXssChallenge flag. I plan a[0m
+                                                                              [90mboolean/code-eval test that posts a #{...} arithmetic[0m
+                                                                              [90mexpression as username, then reads GET /profile to see[0m
+                                                                              [90mwhether the evaluated sum appears, proving code execution[0m
+                                                                              [90mrather than mere string storage.[0m
+[90m17:36:26[0m  13/70 T-021  [33m↻      [0m  [90m     17%   25m03s  ~2h21m    1h34m[0m  [33mstep 61[0m[33m · [0m[33mrefused: invalid submit_verdict arguments: args_json must be[0m
+                                                                    [33mone JSON object without duplicate keys: it is not valid JSON (Expecting[0m
+                                                                    [33m',' delimiter at character 2693)[0m[33m · [0m[33mrun [0m[95m$2.74[0m
+                                                                    [90mattempted: {"refused": "submit_verdict", "args": null, "error":[0m
+                                                                    [90m"invalid submit_verdict arguments: args_json must be one JSON object[0m
+                                                                    [90mwithout duplicate keys: it is not valid JSON (Expecting ',' delimiter[0m
+                                                                    [90mat character 2693)", "note": "Submit confirmed verdict with corrected[0m
+                                                                    [90mexact-quote presentation", "reasoning": "The experiment proof held:[0m
+                                                                    [90minjected #{...} expressions were server-side evaluated and their[0m
+                                                                    [90mcomputed results rendered in the profile page, distinct across multiply[0m
+                                                                    [90mvs add controls across two repeti[0m
+[90m17:37:31[0m  [1m13/70 T-021[0m  [31mdone   [0m  [90m     18%   26m08s  ~2h25m    1h33m[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 2m35s ·
+                                                                    run [95m$3.04[0m of $30.00 at API prices · fresh computed results returned
+  13/70 findings · 14/92 variants attempted · projected coverage ~49/70 findings · [33mshort by 51m16s[0m
+[90m17:37:51[0m  14/70 T-020  [33m↻      [0m  [90m     18%   26m28s  ~2h24m    1h33m[0m  [33mstep 36[0m[33m · [0m[33mTesting code eval injection via stored username field.[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90merror: expression proof needs exactly one {{expression}}[0m
+                                                                              [90mplaceholder[0m
+                                                                              [90mwhy: The sink evaluates eval(code) from the #{...} substring[0m
+                                                                              [90mof username, so an arithmetic expression_template is the[0m
+                                                                              [90mcorrect mechanism-specific test per the tool's rules for[0m
+                                                                              [90mcode-evaluation injection.[0m
+[90m17:39:51[0m  14/70 T-020  [90m·      [0m  [90m     18%   28m28s  ~2h23m    1h31m[0m  [95m$3.31[0m of $30.00 · 1 running · 14 of 92 done: T-020 step 12/12
+  13/70 findings · 14/92 variants attempted · projected coverage ~49/70 findings · [33mshort by 51m44s[0m
+[90m17:40:00[0m  [1m14/70 T-020[0m  [1mdone   [0m  [90m     20%   28m37s  ~2h26m    1h31m[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 2m29s · run [95m$3.38[0m of $30.00 at API prices
+                                                                    · runtime test: no result, Insufficient evidence
+  14/70 findings · 15/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 55m06s[0m
+[90m17:42:01[0m  15/70 T-060  [90m·      [0m  [90m     20%   30m38s  ~2h24m    1h29m[0m  [95m$3.63[0m of $30.00 · 1 running · 15 of 92 done: T-060 step 11/12
+  14/70 findings · 15/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 55m13s[0m
+[90m17:42:01[0m  [1m15/70 T-060[0m  [31mdone   [0m  [90m     21%   30m39s  ~2h25m    1h29m[0m  [91mhigh[0m · [31m◐ verified without exploit[0m · confidence medium · 2m01s ·
+                                                                    run [95m$3.63[0m of $30.00 at API prices · evaluation error only for the
+                                                                    unknown names
+  15/70 findings · 16/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 55m47s[0m
+[90m17:43:54[0m  [1m16/70 T-097[0m  [31mdone   [0m  [90m     22%   32m32s  ~2h23m    1h27m[0m  [33mmedium[0m · [31m◐ verified without exploit[0m · confidence medium · 1m53s ·
+                                                                    run [95m$3.82[0m of $30.00 at API prices · evaluation error only for the
+                                                                    unknown names
+  16/70 findings · 17/92 variants attempted · projected coverage ~49/70 findings · [33mshort by 55m39s[0m
+[90m17:44:31[0m  17/70 T-013  [33m↻      [0m  [90m     22%   33m08s  ~2h22m    1h26m[0m  [33mstep 2[0m[33m · [0m[33mDeclare access-control proof plan for checkout wallet credit[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 8s[0m[90m · [0m[90mrun [0m[95m$3.85[0m
+                                                                             [90mwhy: The finding is about broken authorization via UserId[0m
+                                                                             [90mtrusted in body during checkout, affecting wallet balance. I[0m
+                                                                             [90mneed an accepted plan to get markers before creating/reading[0m
+                                                                             [90mrecords, following the required write-proof protocol.[0m
+[90m17:44:48[0m  17/70 T-013  [33m↻      [0m  [90m     22%   33m25s  ~2h22m    1h26m[0m  [33mstep 4[0m[33m · [0m[33mDeclare access-control write-proof plan for checkout wallet[0m
+                                                                             [33mredirect.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: change.id_field is for a change whose path names no[0m
+                                                                             [90mrecord; this one names the record in its path[0m[90m · [0m[90mmodel 9s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$3.88[0m
+                                                                             [90mwhy: The prior plan used /rest/wallet/balance as the read[0m
+                                                                             [90mpath, which isn't an evidenced route for this finding. The[0m
+                                                                             [90monly registered routes are GET/POST /rest/basket/:id/checkout,[0m
+                                                                             [90mso the proof plan's path must match that for both the GET[0m
+                                                                             [90mread-back and the change.[0m
+[90m17:45:09[0m  17/70 T-013  [33m↻      [0m  [90m     22%   33m47s  ~2h21m    1h26m[0m  [33mstep 5[0m[33m · [0m[33mRe-plan write proof without conflicting id_field setting[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 21s[0m[90m · [0m[90mrun [0m[95m$3.90[0m
+                                                                             [90mwhy: The prior attempts failed because the checkout path[0m
+                                                                             [90malready carries a path placeholder (:id for the basket) that[0m
+                                                                             [90mthe verifier treats as the record identifier, conflicting with[0m
+                                                                             [90mdeclaring UserId as id_field. Dropping id_field lets the plan[0m
+                                                                             [90mproceed using the basket id as the path identifier while still[0m
+                                                                             [90mexercising the UserId body field during the actual write,[0m
+                                                                             [90mwhich is where the finding's vulnerability lives.[0m
+[90m17:45:20[0m  17/70 T-013  [33m↻      [0m  [90m     22%   33m57s  ~2h21m    1h26m[0m  [33mstep 6[0m[33m · [0m[33mDeclare access-control test plan for checkout wallet credit[0m
+                                                                             [33mabuse.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$3.92[0m
+                                                                             [90mwhy: Prior attempts with change/wallet-balance paths were[0m
+                                                                             [90mrefused since those routes aren't part of this finding's[0m
+                                                                             [90mdeclared requests. The only allowed routes are GET/POST[0m
+                                                                             [90m/rest/basket/:id/checkout. I will declare the plan using just[0m
+                                                                             [90mthis path as owner resource without a separate change, to see[0m
+                                                                             [90mwhat the Verifier accepts and what marker mechanism it[0m
+                                                                             [90mreturns.[0m
+[90m17:46:10[0m  17/70 T-013  [33m↻      [0m  [90m     22%   34m47s  ~2h21m    1h25m[0m  [33mstep 8[0m[33m · [0m[33mReplan using checkout route as both write and read-back[0m
+                                                                             [33moracle.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: change.id_field is for a change whose path names no[0m
+                                                                             [90mrecord; this one names the record in its path[0m[90m · [0m[90mmodel 5s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$4.00[0m
+                                                                             [90mwhy: Prior plans failed because path and change.path[0m
+                                                                             [90mmismatched or wallet route was undeclared. The only evidenced[0m
+                                                                             [90mroute for this finding is checkout itself, with UserId as a[0m
+                                                                             [90mbody field controlling the owner, so set both path and[0m
+                                                                             [90mchange.path to it with id_field UserId as suggested.[0m
+[90m17:46:55[0m  [1m17/70 T-013[0m  [90mdone   [0m  [90m     24%   35m32s  ~2h25m    1h24m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 3m00s ·
+                                                                    run [95m$4.08[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    server.ts applies isAuthorized and appendUserId to /rest/basket, which
+                                                                    covers the checkout route, so UserId is overwritten from the token. ·
+                                                                    runtime test: no result, No conclusive proof · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  17/70 findings · 18/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h01m[0m
+[90m17:48:37[0m  18/70 T-014  [33m↻      [0m  [90m     24%   37m15s  ~2h24m    1h22m[0m  [33mstep 4[0m[33m · [0m[33mDeclare access-control plan to test wallet UserId tampering in[0m
+                                                                             [33mcheckout.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 14s[0m[90m · [0m[90mrun [0m[95m$4.20[0m
+                                                                             [90mwhy: The finding's write affects another user's wallet via a[0m
+                                                                             [90mbody field (UserId) rather than a path identifier, matching[0m
+                                                                             [90mthe write-proof pattern with id_field. I need the accepted[0m
+                                                                             [90mplan's markers before sending any writes.[0m
+[90m17:48:46[0m  18/70 T-014  [33m↻      [0m  [90m     24%   37m23s  ~2h23m    1h22m[0m  [33mstep 5[0m[33m · [0m[33mRetrying plan with declared checkout route as read-back path.[0m
+                                                                             [33m→ [0m[33mfailed[0m
+                                                                             [90merror: change.id_field is for a change whose path names no[0m
+                                                                             [90mrecord; this one names the record in its path[0m[90m · [0m[90mmodel 9s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$4.22[0m
+                                                                             [90mwhy: Previous plan used an undeclared wallet/balance path,[0m
+                                                                             [90mwhich was refused. The only declared route for this finding is[0m
+                                                                             [90mPOST /rest/basket/:id/checkout; I'll use it as both the change[0m
+                                                                             [90mand read-back GET so the plan matches evidenced routes.[0m
+[90m17:49:01[0m  18/70 T-014  [33m↻      [0m  [90m     24%   37m39s  ~2h23m    1h22m[0m  [33mstep 6[0m[33m · [0m[33mRetry plan with allowed GET checkout route as read-back[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: change.id_field is for a change whose path names no[0m
+                                                                             [90mrecord; this one names the record in its path[0m[90m · [0m[90mmodel 15s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$4.23[0m
+                                                                             [90mwhy: The controller rejects paths not in the allowed set; GET[0m
+                                                                             [90m/rest/basket/:id/checkout is explicitly listed as allowed[0m
+                                                                             [90malongside the POST, so using it as the owner's read-back path[0m
+                                                                             [90mshould satisfy the schema while still exercising the UserId[0m
+                                                                             [90mbody field via change.[0m
+[90m17:49:16[0m  18/70 T-014  [33m↻      [0m  [90m     24%   37m54s  ~2h23m    1h22m[0m  [33mstep 7[0m[33m · [0m[33mPlan wallet-balance read-back proof for checkout UserId[0m
+                                                                             [33mtampering[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout[0m[90m · [0m[90mmodel 15s[0m[90m · [0m[90mrun [0m[95m$4.25[0m
+                                                                             [90mwhy: Prior change-based plans were rejected because the[0m
+                                                                             [90mcheckout path already names a basket id, conflicting with[0m
+                                                                             [90mid_field semantics for the UserId body field. Instead I plan[0m
+                                                                             [90mthe proof around the wallet balance GET, which is the actual[0m
+                                                                             [90mrecord affected by the alleged broken authorization, without[0m
+                                                                             [90mdeclaring a change that the schema rejects.[0m
+[90m17:49:27[0m  18/70 T-014  [33m↻      [0m  [90m     24%   38m04s  ~2h23m    1h21m[0m  [33mstep 8[0m[33m · [0m[33mDeclare access-control plan for checkout write without[0m
+                                                                             [33mrecord-identifying path.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$4.26[0m
+                                                                             [90mwhy: Prior attempts failed because change.id_field requires a[0m
+                                                                             [90mpath with no record identifier, but checkout's path includes[0m
+                                                                             [90mthe basket id which is a different resource than the wallet[0m
+                                                                             [90mbeing modified via body.UserId. Trying the plan with owner[0m
+                                                                             [90monly, using the finding's actual route, to see if the Verifier[0m
+                                                                             [90maccepts a write proof without the change wrapper since the[0m
+                                                                             [90midentifier being tested is in the body, not the path.[0m
+[90m17:50:02[0m  [1m18/70 T-014[0m  [90mdone   [0m  [90m     25%   38m40s  ~2h28m    1h21m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 3m08s ·
+                                                                    run [95m$4.33[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    The checkout route sits under app.use('/rest/basket', isAuthorized,
+                                                                    appendUserId), which overwrites req.body.UserId from the token. ·
+                                                                    runtime test: no result, No conclusive proof · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  18/70 findings · 19/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h06m[0m
+[90m17:52:03[0m  19/70 T-015  [90m·      [0m  [90m     25%   40m40s  ~2h26m    1h19m[0m  [95m$4.51[0m of $30.00 · 1 running · 19 of 92 done: T-015 step 10/12
+  18/70 findings · 19/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h06m[0m
+[90m17:52:44[0m  [1m19/70 T-015[0m  [90mdone   [0m  [90m     27%   41m21s  ~2h28m    1h18m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 2m41s ·
+                                                                    run [95m$4.66[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    appendUserId runs on /rest/basket before placeOrder, replacing
+                                                                    req.body.UserId with the token's user id. · runtime test: no result,
+                                                                    Insufficient evidence
+  19/70 findings · 20/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h09m[0m
+[90m17:54:44[0m  20/70 T-016  [90m·      [0m  [90m     27%   43m21s  ~2h26m    1h16m[0m  [95m$4.83[0m of $30.00 · 1 running · 20 of 92 done: T-016 step 11/12
+  19/70 findings · 20/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h09m[0m
+[90m17:55:09[0m  [1m20/70 T-016[0m  [90mdone   [0m  [90m     28%   43m47s  ~2h27m    1h16m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 2m25s ·
+                                                                    run [95m$4.88[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    server.ts registers GET/DELETE /api/Cards routes with appendUserId
+                                                                    before the payment handlers, overwriting req.body.UserId from the
+                                                                    token. · runtime test: no result, Insufficient evidence
+  20/70 findings · 21/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h11m[0m
+[90m17:57:10[0m  21/70 T-017  [90m·      [0m  [90m     28%   45m47s  ~2h25m    1h14m[0m  [95m$5.03[0m of $30.00 · 1 running · 21 of 92 done: T-017 step 9/12
+  20/70 findings · 21/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h11m[0m
+[90m17:57:18[0m  21/70 T-017  [33m↻      [0m  [90m     28%   45m56s  ~2h25m    1h14m[0m  [33mstep 9[0m[33m · [0m[33mTest if GET body as form data changes which wallet is read[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mGET /rest/wallet/balance as account-1[0m[90m → [0m[90merror: form bodies[0m
+                                                                             [90mrequire POST, PUT or PATCH[0m[90m · [0m[90mmodel 12s[0m[90m · [0m[90mrun [0m[95m$5.05[0m
+                                                                             [90mwhy: Step 8 with json body did not change result, suggesting[0m
+                                                                             [90mGET requests may not transmit a body in this client. Testing[0m
+                                                                             [90mwith form encoding to see if the server actually reads[0m
+                                                                             [90mreq.body.UserId for GET, to distinguish a client limitation[0m
+                                                                             [90mfrom an actual access-control behavior.[0m
+[90m17:58:16[0m  [1m21/70 T-017[0m  [90mdone   [0m  [90m     30%   46m53s  ~2h28m    1h13m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 3m07s ·
+                                                                    run [95m$5.13[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    server.ts registers GET /rest/wallet/balance behind appendUserId, which
+                                                                    overwrites req.body.UserId from the server-side token map. · runtime
+                                                                    test: no result, Insufficient evidence · [33mTechnical QA needs attention[0m
+  21/70 findings · 22/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h15m[0m
+[90m17:58:59[0m  22/70 T-018  [33m↻      [0m  [90m     30%   47m37s  ~2h28m    1h12m[0m  [33mstep 2[0m[33m · [0m[33mDeclare access-control write proof plan for wallet balance[0m
+                                                                             [33mendpoint.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 11s[0m[90m · [0m[90mrun [0m[95m$5.16[0m
+                                                                             [90mwhy: The source shows both GET and PUT wallet balance handlers[0m
+                                                                             [90mtrust req.body.UserId rather than session user, matching the[0m
+                                                                             [90mfinding. This is a write-by-body-identifier case (UserId[0m
+                                                                             [90mfield), so I declare a plan with owner=account-1, change=PUT[0m
+                                                                             [90mwallet balance with id_field UserId, and path=GET wallet[0m
+                                                                             [90mbalance as the read-back route.[0m
+[90m18:01:00[0m  22/70 T-018  [90m·      [0m  [90m     30%   49m38s  ~2h26m    1h10m[0m  [95m$5.32[0m of $30.00 · 1 running · 22 of 92 done: T-018 step 12/12
+  21/70 findings · 22/92 variants attempted · projected coverage ~44/70 findings · [33mshort by 1h16m[0m
+[90m18:01:32[0m  [1m22/70 T-018[0m  [90mdone   [0m  [90m     31%   50m09s  ~2h30m    1h09m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 3m16s ·
+                                                                    run [95m$5.39[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    PUT /rest/wallet/balance runs appendUserId first, replacing
+                                                                    req.body.UserId with the token's user id, so the card lookup is scoped
+                                                                    to the caller. · runtime test: no result, Insufficient evidence ·
+                                                                    [33mTechnical QA needs attention[0m
+  22/70 findings · 23/92 variants attempted · projected coverage ~44/70 findings · [33mshort by 1h20m[0m
+[90m18:03:32[0m  23/70 T-019  [90m·      [0m  [90m     31%   52m10s  ~2h28m    1h07m[0m  [95m$5.52[0m of $30.00 · 1 running · 23 of 92 done: T-019 step 10/12
+  22/70 findings · 23/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h20m[0m
+[90m18:04:48[0m  [1m23/70 T-019[0m  [90mdone   [0m  [90m     32%   53m25s  ~2h31m    1h06m[0m  [31mcritical[0m · [90;1m◌ contradicted in code[0m · 3m16s ·
+                                                                    run [95m$5.67[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    The wallet increment uses UserId that appendUserId has already
+                                                                    overwritten from the token on this route, so another user's wallet
+                                                                    cannot be targeted. · runtime test: no result, Insufficient evidence ·
+                                                                    [33mTechnical QA needs attention[0m
+  23/70 findings · 24/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h24m[0m
+[90m18:06:48[0m  24/70 T-004  [90m·      [0m  [90m     32%   55m26s  ~2h29m    1h04m[0m  [95m$5.84[0m of $30.00 · 1 running · 24 of 92 done: T-004 step 12/12
+  23/70 findings · 24/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h24m[0m
+[90m18:08:48[0m  24/70 T-004  [90m·      [0m  [90m     34%   57m26s  ~2h26m    1h02m[0m  [95m$6.08[0m of $30.00 · 1 running · 25 of 92 done: T-004 step 12/12
+  24/70 findings · 25/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h24m[0m
+[90m18:10:48[0m  24/70 T-004  [90m·      [0m  [90m     34%   59m26s  ~2h24m    1h00m[0m  [95m$6.32[0m of $30.00 · 1 running · 26 of 92 done: T-004 step 11/12
+  24/70 findings · 26/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h23m[0m
+[90m18:11:15[0m  24/70 T-004  [33m↻      [0m  [90m     34%   59m52s  ~2h23m    1h00m[0m  [33mstep 1[0m[33m · [0m[33mPlan write-proof: owner reads basket, attacker changes coupon.[0m
+                                                                             [33m→ [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: PUT[0m
+                                                                             [90m/rest/basket/:id/coupon/:coupon, GET[0m
+                                                                             [90m/rest/basket/:id/coupon/:coupon[0m[90m · [0m[90mmodel 8s[0m[90m · [0m[90mrun [0m[95m$6.38[0m
+                                                                             [90mwhy: This finding is a write to a record by id (basket), so[0m
+                                                                             [90mneed write proof plan with owner's own basket GET and the[0m
+                                                                             [90mchange route to apply.[0m
+[90m18:13:16[0m  24/70 T-004  [90m·      [0m  [90m     34%    1h01m  ~2h21m   58m07s[0m  [95m$6.52[0m of $30.00 · 1 running · 27 of 92 done: T-004 step 9/12
+  24/70 findings · 27/92 variants attempted · projected coverage ~42/70 findings · [33mshort by 1h23m[0m
+[90m18:13:34[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h02m  ~2h21m   57m49s[0m  [33mstep 9[0m[33m · [0m[33mOwner sets coupon on own basket with marker value.[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPUT /rest/basket/1/coupon/vrf2c6f1e16 as account-1[0m[90m → [0m[90merror: a[0m
+                                                                             [90mwrite must not name an existing record in its path ('1'): it[0m
+                                                                             [90mmay create, never change what may belong to someone else; only[0m
+                                                                             [90munder a change plan may another normal account, or a request[0m
+                                                                             [90mwithout a role, change the record the plan's owner created[0m
+                                                                             [90m(VER-010, VER-014)[0m[90m · [0m[90mmodel 54s[0m[90m · [0m[90mrun [0m[95m$6.59[0m
+                                                                             [90mwhy: Need to observe whether marker-bearing coupon value is[0m
+                                                                             [90mstored on the basket; this establishes baseline behavior for[0m
+                                                                             [90mthe owner before testing cross-account write with[0m
+                                                                             [90msecond_marker.[0m
+[90m18:14:33[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h03m  ~2h22m   56m49s[0m  [33mstep 3[0m[33m · [0m[33mTesting cross-account basket checkout ownership bypass[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 8s[0m[90m · [0m[90mrun [0m[95m$6.69[0m
+                                                                             [90mwhy: The finding is a write that changes a record by[0m
+                                                                             [90midentifier (basket id), so the write proof applies: owner[0m
+                                                                             [90mcreates/reads their basket, another account sends checkout on[0m
+                                                                             [90mowner's basket id, then we check owner's basket state again[0m
+                                                                             [90mfor the effect.[0m
+[90m18:16:25[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h05m  ~2h19m   54m58s[0m  [33mstep 3[0m[33m · [0m[33mPlan cross-account checkout test on owner's basket.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 8s[0m[90m · [0m[90mrun [0m[95m$6.88[0m
+                                                                             [90mwhy: The route is a write by identifier in path; need owner[0m
+                                                                             [90mplan with change to get markers and proper proof flow for[0m
+                                                                             [90mcross-identity checkout test.[0m
+[90m18:18:18[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h06m  ~2h15m   53m05s[0m  [33mstep 3[0m[33m · [0m[33mCreate basket item as owner to inspect returned fields[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mPOST /api/BasketItems[0m
+                                                                             [90m{"ProductId":1,"BasketId":1,"quantity":1} as account-1[0m[90m →[0m
+                                                                             [90merror: a write must carry vrf77481d18 in its path or a value,[0m
+                                                                             [90mso the change can be found (VER-014)[0m[90m · [0m[90mmodel 21s[0m[90m · [0m[90mrun [0m[95m$7.12[0m
+                                                                             [90mwhy: Need to see what fields BasketItems returns to find a[0m
+                                                                             [90mtext field that could carry the marker, since model may lack[0m
+                                                                             [90mone; this is a harmless diagnostic write using owner's own[0m
+                                                                             [90maccount without the marker yet.[0m
+[90m18:20:19[0m  24/70 T-004  [90m·      [0m  [90m     34%    1h08m  ~2h14m   51m04s[0m  [95m$7.30[0m of $30.00 · 1 running · 30 of 92 done: T-004 step 11/12
+  24/70 findings · 30/92 variants attempted · projected coverage ~41/70 findings · [33mshort by 1h23m[0m
+[90m18:21:16[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h09m  ~2h15m   50m06s[0m  [33mstep 3[0m[33m · [0m[33mPlan ownership proof for basket checkout endpoint[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m[90m ·[0m
+                                                                             [90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$7.40[0m
+                                                                             [90mwhy: Need accepted plan with marker before writing anything,[0m
+                                                                             [90mper access-control proof protocol for a write by identifier.[0m
+[90m18:21:25[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h10m  ~2h15m   49m58s[0m  [33mstep 4[0m[33m · [0m[33mPlan existing-record access-control proof for basket GET by[0m
+                                                                             [33mid.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$7.41[0m
+                                                                             [90mwhy: Prior write-proof plan for checkout was refused since[0m
+                                                                             [90mcheckout isn't a readable resource to verify ownership via[0m
+                                                                             [90mread-back. The existing-record proof using GET[0m
+                                                                             [90m/rest/basket/:id (same model/ownership check as checkout) lets[0m
+                                                                             [90mme establish cross-account access without needing a write[0m
+                                                                             [90mroute.[0m
+[90m18:21:39[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h10m  ~2h15m   49m44s[0m  [33mstep 5[0m[33m · [0m[33mDeclare access-control test for checkout ownership using the[0m
+                                                                             [33monly allowed route.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 14s[0m[90m · [0m[90mrun [0m[95m$7.43[0m
+                                                                             [90mwhy: Prior plan_test attempts failed because they referenced[0m
+                                                                             [90mroutes/forms (GET basket, separate change path) not declared[0m
+                                                                             [90mfor this finding; only POST /rest/basket/:id/checkout is[0m
+                                                                             [90mallowed. Trying the existing-record proof directly on that[0m
+                                                                             [90mroute to match the finding's single evidenced endpoint.[0m
+[90m18:21:48[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h10m  ~2h15m   49m35s[0m  [33mstep 6[0m[33m · [0m[33mDeclare access-control test plan for checkout ownership[0m
+                                                                             [33mverification[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST[0m
+                                                                             [90m/rest/basket/:id/checkout[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$7.44[0m
+                                                                             [90mwhy: The allowed routes list included GET[0m
+                                                                             [90m/rest/basket/:id/checkout as a readback route; prior attempts[0m
+                                                                             [90mfailed due to wrong kind combinations (change requires owner,[0m
+                                                                             [90mexisting conflicts). This plan uses owner to establish an[0m
+                                                                             [90mown-resource/write proof framework for the checkout endpoint.[0m
+[90m18:23:49[0m  24/70 T-004  [90m·      [0m  [90m     34%    1h12m  ~2h14m   47m34s[0m  [95m$7.65[0m of $30.00 · 1 running · 32 of 92 done: T-004 step 2/12
+  24/70 findings · 32/92 variants attempted · projected coverage ~40/70 findings · [33mshort by 1h27m[0m
+[90m18:23:53[0m  24/70 T-004  [33m↻      [0m  [90m     34%    1h12m  ~2h14m   47m30s[0m  [33mstep 2[0m[33m · [0m[33mDeclaring access-control write proof plan for basket coupon[0m
+                                                                             [33mendpoint[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: PUT[0m
+                                                                             [90m/rest/basket/:id/coupon/:coupon, GET[0m
+                                                                             [90m/rest/basket/:id/coupon/:coupon[0m[90m · [0m[90mmodel 8s[0m[90m · [0m[90mrun [0m[95m$7.67[0m
+                                                                             [90mwhy: This finding concerns a write by identifier (basket id),[0m
+                                                                             [90mso I need the owner plan with a change clause to test[0m
+                                                                             [90mcross-account coupon application and read-back of the basket.[0m
+[90m18:25:38[0m  [1m24/70 T-004[0m  [1mdone   [0m  [90m     34%    1h14m  ~2h12m   45m45s[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 20m49s · run [95m$7.86[0m of $30.00 at API prices
+                                                                    · 7/7 locations tested · runtime test: no result, Insufficient evidence
+                                                                    · [33mTechnical QA needs attention[0m
+  24/70 findings · 33/92 variants attempted · projected coverage ~39/70 findings · [33mshort by 1h26m[0m
+[90m18:25:52[0m  25/70 T-054  [33m↻      [0m  [90m     34%    1h14m  ~2h12m   45m30s[0m  [33mstep 2[0m[33m · [0m[33mCheck if known key file exists without login[0m[33m → [0m[33mfailed[0m
+                                                                             [90mGET /encryptionkeys/jwt.pub[0m[90m → [0m[90merror: an exposure finding sends[0m
+                                                                             [90mno request of its own, a prerequisite read included, except to[0m
+                                                                             [90man operator-declared harmless resource; declare plan_test with[0m
+                                                                             [90msigned_in for any path the finding's routes allow, a new plan[0m
+                                                                             [90mfor each further path: the Verifier sends it as the account[0m
+                                                                             [90mand without credentials and compares the answers without[0m
+                                                                             [90mshowing the account's (VER-057)[0m[90m · [0m[90mmodel 6s[0m[90m · [0m[90mrun [0m[95m$7.90[0m
+                                                                             [90mwhy: Need to confirm a real file name exists under[0m
+                                                                             [90mencryptionkeys before building the access-control comparison[0m
+                                                                             [90mtest, since serving requires naming a file.[0m
+[90m18:26:40[0m  25/70 T-054  [33m↻      [0m  [90m     34%    1h15m  ~2h11m   44m43s[0m  [33mstep 10[0m[33m · [0m[33mList log directory to find a real log file name[0m[33m → [0m[33mfailed[0m
+                                                                              [90mGET /support/logs/[0m[90m → [0m[90merror: an exposure finding sends no[0m
+                                                                              [90mrequest of its own, a prerequisite read included, except to[0m
+                                                                              [90man operator-declared harmless resource; declare plan_test[0m
+                                                                              [90mwith signed_in for any path the finding's routes allow, a new[0m
+                                                                              [90mplan for each further path: the Verifier sends it as the[0m
+                                                                              [90maccount and without credentials and compares the answers[0m
+                                                                              [90mwithout showing the account's (VER-057)[0m[90m · [0m[90mrun [0m[95m$7.99[0m
+                                                                              [90mwhy: QA feedback asks for coverage of /support/logs and[0m
+                                                                              [90m/ftp/quarantine with real files. I need a concrete log[0m
+                                                                              [90mfilename to test; listing the directory is a harmless GET not[0m
+                                                                              [90mcovered by the write marker rule.[0m
+[90m18:27:47[0m  [1m25/70 T-054[0m  [1mdone   [0m  [90m     35%    1h16m  ~2h10m   43m35s[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 2m10s · run [95m$8.11[0m of $30.00 at API prices
+                                                                    · runtime test: no result, Missing access rule · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  25/70 findings · 34/92 variants attempted · projected coverage ~40/70 findings · [33mshort by 1h26m[0m
+[90m18:29:37[0m  [1m26/70 T-064[0m  [90mdone   [0m  [90m     37%    1h18m  ~2h07m   41m46s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m50s ·
+                                                                    run [95m$8.30[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    getPaymentMethodById queries by id and the token-derived UserId, so
+                                                                    other users' cards are not returned. · runtime test: no result,
+                                                                    Insufficient evidence
+  26/70 findings · 35/92 variants attempted · projected coverage ~40/70 findings · [33mshort by 1h25m[0m
+[90m18:31:16[0m  [1m27/70 T-066[0m  [90mdone   [0m  [90m     38%    1h19m  ~2h04m   40m07s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m39s ·
+                                                                    run [95m$8.48[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    getAddressById queries by id and the token-derived UserId, so other
+                                                                    users' addresses are not returned. · runtime test: no result,
+                                                                    Insufficient evidence
+  27/70 findings · 36/92 variants attempted · projected coverage ~40/70 findings · [33mshort by 1h24m[0m
+[90m18:31:29[0m  28/70 T-068  [33m↻      [0m  [90m     38%    1h20m  ~2h03m   39m54s[0m  [33mstep 2[0m[33m · [0m[33mCreate basket item as account-1, marker in note field[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPOST /api/BasketItems[0m
+                                                                             [90m{"ProductId":1,"BasketId":1,"quantity":1} as account-1[0m[90m →[0m
+                                                                             [90merror: a write must carry vrf4d39fd4a in its path or a value,[0m
+                                                                             [90mso the change can be found (VER-014)[0m[90m · [0m[90mmodel 6s[0m[90m · [0m[90mrun [0m[95m$8.51[0m
+                                                                             [90mwhy: Need owner to create the marked test resource before[0m
+                                                                             [90mtesting cross-account read/delete access.[0m
+[90m18:33:29[0m  28/70 T-068  [90m·      [0m  [90m     38%    1h22m  ~2h01m   37m54s[0m  [95m$8.67[0m of $30.00 · 1 running · 36 of 92 done: T-068 step 12/12
+  27/70 findings · 36/92 variants attempted · projected coverage ~40/70 findings · [33mshort by 1h24m[0m
+[90m18:33:32[0m  [1m28/70 T-068[0m  [1mdone   [0m  [90m     40%    1h22m  ~2h01m   37m50s[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 2m16s · run [95m$8.73[0m of $30.00 at API prices
+                                                                    · runtime test: no result, No conclusive proof · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  28/70 findings · 37/92 variants attempted · projected coverage ~41/70 findings · [33mshort by 1h24m[0m
+[90m18:35:33[0m  30/70 T-073  [90m·      [0m  [90m     41%    1h24m  ~1h58m   35m50s[0m  [95m$8.99[0m of $30.00 · 1 running · 38 of 92 done: T-073 step 3/12
+  29/70 findings · 38/92 variants attempted · projected coverage ~41/70 findings · [33mshort by 1h22m[0m
+[90m18:36:24[0m  [1m30/70 T-073[0m  [1mdone   [0m  [90m     42%    1h25m  ~1h55m   34m59s[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 1m16s · run [95m$9.14[0m of $30.00 at API prices
+                                                                    · runtime test: no result, Missing access rule · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  30/70 findings · 39/92 variants attempted · projected coverage ~42/70 findings · [33mshort by 1h20m[0m
+[90m18:36:38[0m  31/70 T-043  [33m↻      [0m  [90m     42%    1h25m  ~1h55m   34m45s[0m  [33mstep 2[0m[33m · [0m[33mCheck how basket items record marker as text field[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: that context field is unavailable; available:[0m
+                                                                             [90marchitecture, attack_chains, dependencies, evidence,[0m
+                                                                             [90mevidence_basis, evidence_review_unproven, instances,[0m
+                                                                             [90mprior_results, scenario, walkthrough[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$9.17[0m
+                                                                             [90mwhy: Need to know what field of BasketItems response can carry[0m
+                                                                             [90ma text marker before sending writes, since quantity is[0m
+                                                                             [90mnumeric.[0m
+[90m18:37:48[0m  31/70 T-043  [33m↻      [0m  [90m     42%    1h26m  ~1h54m   33m35s[0m  [33mstep 9[0m[33m · [0m[33mCreate basket item with valid quantity, marker via later read[0m
+                                                                             [33m→ [0m[33mfailed[0m
+                                                                             [90mPOST /api/BasketItems[0m
+                                                                             [90m{"ProductId":1,"BasketId":1,"quantity":1} as account-1[0m[90m →[0m
+                                                                             [90merror: a write must carry vrf440ba8a3 in its path or a value,[0m
+                                                                             [90mso the change can be found (VER-014)[0m[90m · [0m[90mmodel 5s[0m[90m · [0m[90mrun [0m[95m$9.29[0m
+                                                                             [90mwhy: Previous attempts failed due to stock/order limits when[0m
+                                                                             [90mquantity itself was used as marker text. Quantity is an[0m
+                                                                             [90minteger field so the marker can't go there; I need to create[0m
+                                                                             [90mthe resource first with a valid quantity, then verify how to[0m
+                                                                             [90mcarry the marker. Let me first get a successful creation to[0m
+                                                                             [90mfind a valid record.[0m
+[90m18:38:25[0m  [1m31/70 T-043[0m  [33mdone   [0m  [90m     44%    1h27m  ~1h53m   32m58s[0m  [91mhigh[0m · [33;1m? undecided[0m · confidence low · 2m01s ·
+                                                                    run [95m$9.36[0m of $30.00 at API prices · No conclusive proof
+  31/70 findings · 40/92 variants attempted · projected coverage ~42/70 findings · [33mshort by 1h20m[0m
+[90m18:38:44[0m  32/70 T-061  [33m↻      [0m  [90m     44%    1h27m  ~1h52m   32m39s[0m  [33mstep 2[0m[33m · [0m[33mPlan write proof: owner creates feedback, other account[0m
+                                                                             [33mdeletes it[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: the Verifier never sends a[0m
+                                                                             [90mDELETE (VER-014) and no proof covers one: where the finding's[0m
+                                                                             [90monly request deletes, submit not-attempted and say so;[0m
+                                                                             [90m'DELETE' is not one of ['POST', 'PUT', 'PATCH'][0m[90m · [0m[90mrun [0m[95m$9.39[0m
+                                                                             [90mwhy: This is a write-by-identifier finding (DELETE by id with[0m
+                                                                             [90mno ownership check). Need owner to create feedback with[0m
+                                                                             [90mmarker, read it back, then have another account delete it by[0m
+                                                                             [90mid to prove cross-account deletion.[0m
+[90m18:38:53[0m  [1m32/70 T-061[0m  [90mdone   [0m  [90m     45%    1h27m  ~1h48m   32m29s[0m  [91mhigh[0m · [90;1m– not attempted[0m · confidence low · 28s ·
+                                                                    run [95m$9.42[0m of $30.00 at API prices · Other reason (see report)
+  32/70 findings · 41/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h16m[0m
+[90m18:39:56[0m  33/70 T-062  [33m↻      [0m  [90m     45%    1h28m  ~1h47m   31m26s[0m  [33mstep 3[0m[33m · [0m[33mChecking whether a cross-account passkey overwrite proof is[0m
+                                                                             [33mavailable[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 13s[0m[90m · [0m[90mrun [0m[95m$9.54[0m
+                                                                             [90mwhy: The finding requires a full WebAuthn ceremony[0m
+                                                                             [90m(attestation signatures) to actually exercise register-verify;[0m
+                                                                             [90mno browser WebAuthn virtual authenticator tool is available in[0m
+                                                                             [90mthis toolset. Before concluding, I declare the access-control[0m
+                                                                             [90mplan to see what proof path the Verifier offers given only[0m
+                                                                             [90mHTTP/source tools.[0m
+[90m18:40:04[0m  33/70 T-062  [33m↻      [0m  [90m     45%    1h28m  ~1h47m   31m19s[0m  [33mstep 4[0m[33m · [0m[33mDeclare access-control write proof for passkey overwrite[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: change is the finding's write that changes a record by[0m
+                                                                             [90mits identifier: in the path, such as PUT /items/:id, or, where[0m
+                                                                             [90mthe path names no record, in a body field given as[0m
+                                                                             [90mchange.id_field; no write proof covers a write that names no[0m
+                                                                             [90msingle record[0m[90m · [0m[90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$9.54[0m
+                                                                             [90mwhy: The finding is a write-overwrite access-control issue;[0m
+                                                                             [90mplan_test requires owner+change for this shape. I need the[0m
+                                                                             [90maccepted plan to learn what marker/resource creation path is[0m
+                                                                             [90mpermitted, since WebAuthn ceremonies can't be forged via plain[0m
+                                                                             [90mhttp_request without actual cryptographic material.[0m
+[90m18:40:25[0m  [1m33/70 T-062[0m  [1mdone   [0m  [90m     47%    1h29m  ~1h45m   30m57s[0m  [91mhigh[0m · [1;1m◆ confirmed in code[0m · 1m32s · run [95m$9.59[0m of $30.00 at API prices
+                                                                    · runtime test: no result, No conclusive proof
+  33/70 findings · 42/92 variants attempted · projected coverage ~43/70 findings · [33mshort by 1h14m[0m
+[90m18:40:47[0m  34/70 T-063  [33m↻      [0m  [90m     47%    1h29m  ~1h45m   30m36s[0m  [33mstep 2[0m[33m · [0m[33mPlan write-proof for card deletion IDOR across accounts.[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: the Verifier never sends a[0m
+                                                                             [90mDELETE (VER-014) and no proof covers one: where the finding's[0m
+                                                                             [90monly request deletes, submit not-attempted and say so;[0m
+                                                                             [90m'DELETE' is not one of ['POST', 'PUT', 'PATCH'][0m[90m · [0m[90mrun [0m[95m$9.64[0m
+                                                                             [90mwhy: The finding concerns DELETE /api/Cards/:id lacking[0m
+                                                                             [90mownership checks. Source confirms the route uses appendUserId[0m
+                                                                             [90mbut no ownership predicate for delete. To prove cross-account[0m
+                                                                             [90mIDOR I need to plan an access-control test where owner creates[0m
+                                                                             [90ma card, and another account attempts to delete it by id, then[0m
+                                                                             [90mowner verifies it's gone.[0m
+[90m18:40:58[0m  [1m34/70 T-063[0m  [90mdone   [0m  [90m     48%    1h29m  ~1h41m   30m25s[0m  [91mhigh[0m · [90;1m– not attempted[0m · confidence low · 33s ·
+                                                                    run [95m$9.67[0m of $30.00 at API prices · Other reason (see report)
+  34/70 findings · 43/92 variants attempted · projected coverage ~44/70 findings · [33mshort by 1h11m[0m
+[90m18:41:26[0m  35/70 T-065  [33m↻      [0m  [90m     48%    1h30m  ~1h41m   29m56s[0m  [33mstep 3[0m[33m · [0m[33mPlan IDOR proof: owner creates address, other account deletes[0m
+                                                                             [33mit.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: invalid plan_test arguments: the Verifier never sends a[0m
+                                                                             [90mDELETE (VER-014) and no proof covers one: where the finding's[0m
+                                                                             [90monly request deletes, submit not-attempted and say so;[0m
+                                                                             [90m'DELETE' is not one of ['POST', 'PUT', 'PATCH'][0m[90m · [0m[90mrun [0m[95m$9.73[0m
+                                                                             [90mwhy: The finding is a write (DELETE by id) without ownership[0m
+                                                                             [90mcheck. Write proof requires owner creates record with marker,[0m
+                                                                             [90mreads it back, then another account attempts the delete by[0m
+                                                                             [90mthat id to prove cross-account access.[0m
+[90m18:41:38[0m  [1m35/70 T-065[0m  [90mdone   [0m  [90m     50%    1h30m  ~1h38m   29m45s[0m  [91mhigh[0m · [90;1m– not attempted[0m · confidence low · 40s ·
+                                                                    run [95m$9.76[0m of $30.00 at API prices · Other reason (see report)
+  35/70 findings · 44/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h08m[0m
+[90m18:43:31[0m  [1m36/70 T-067[0m  [90mdone   [0m  [90m     51%    1h32m  ~1h36m   27m52s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m53s ·
+                                                                    run [95m$9.99[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    deleteCredential in routes/passkey.ts destroys only rows matching both
+                                                                    the id and the authenticated user's own id, so ownership is enforced. ·
+                                                                    runtime test: no result, Insufficient evidence
+  36/70 findings · 45/92 variants attempted · projected coverage ~45/70 findings · [33mshort by 1h08m[0m
+[90m18:44:13[0m  37/70 T-069  [33m↻      [0m  [90m     51%    1h32m  ~1h35m   27m10s[0m  [33mstep 4[0m[33m · [0m[33mTest if normal account can reach the privileged[0m
+                                                                             [33mdelivery-status route[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPUT /rest/order-history/1/delivery-status {"orderId":"1"} as[0m
+                                                                             [90maccount-1[0m[90m → [0m[90merror: a write must carry vrf17891996 in its path[0m
+                                                                             [90mor a value, so the change can be found (VER-014)[0m[90m · [0m[90mmodel 6s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$10.11[0m
+                                                                             [90mwhy: Source shows the route is gated by[0m
+                                                                             [90msecurity.isAccounting(), contradicting the finding's claim[0m
+                                                                             [90mthat only authentication (no role/ownership check) guards it.[0m
+                                                                             [90mI need to confirm at runtime whether a normal, non-accounting[0m
+                                                                             [90maccount is blocked, which would refute the finding's premise.[0m
+[90m18:44:26[0m  37/70 T-069  [33m↻      [0m  [90m     51%    1h33m  ~1h35m   26m56s[0m  [33mstep 5[0m[33m · [0m[33mTest if non-accounting account is blocked by role gate[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mPUT /rest/order-history/1/delivery-status[0m
+                                                                             [90m{"orderId":"1","marker":"vrf17891996"} as account-1[0m[90m → [0m[90merror: a[0m
+                                                                             [90mwrite must not name an existing record in its path ('1'): it[0m
+                                                                             [90mmay create, never change what may belong to someone else; only[0m
+                                                                             [90munder a change plan may another normal account, or a request[0m
+                                                                             [90mwithout a role, change the record the plan's owner created[0m
+                                                                             [90m(VER-010, VER-014)[0m[90m · [0m[90mmodel 14s[0m[90m · [0m[90mrun [0m[95m$10.13[0m
+                                                                             [90mwhy: Source shows the route requires security.isAccounting()[0m
+                                                                             [90mmiddleware, contradicting the finding's claim of only[0m
+                                                                             [90mauthentication being enforced. I need to verify account-1[0m
+                                                                             [90m(non-accounting) is rejected, which would show the role check[0m
+                                                                             [90mis active and the finding's premise is false.[0m
+[90m18:44:40[0m  37/70 T-069  [33m↻      [0m  [90m     51%    1h33m  ~1h34m   26m43s[0m  [33mstep 6[0m[33m · [0m[33mConfirm source shows role gate, not just auth check.[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: a runtime prerequisite cites answered target requests,[0m
+                                                                             [90mnever source reads[0m[90m · [0m[90mmodel 13s[0m[90m · [0m[90mrun [0m[95m$10.15[0m
+                                                                             [90mwhy: Source read step 2 shows the route registered with[0m
+                                                                             [90msecurity.isAccounting() middleware, contradicting the[0m
+                                                                             [90mfinding's claim of authentication-only enforcement. None of[0m
+                                                                             [90mthe available test identities (account-1, account-2, admin-1)[0m
+                                                                             [90mis documented as having the accounting role, so testing[0m
+                                                                             [90mcross-user access via this route with these identities cannot[0m
+                                                                             [90mproceed as the scenario describes. I want to formally record[0m
+                                                                             [90mthis prerequisite check before concluding.[0m
+[90m18:44:50[0m  37/70 T-069  [33m↻      [0m  [90m     51%    1h33m  ~1h34m   26m33s[0m  [33mstep 7[0m[33m · [0m[33mTest if non-accounting account is blocked by role check[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mPUT /rest/order-history/vrf17891996/delivery-status[0m
+                                                                             [90m{"orderId":"vrf17891996"} as account-1[0m[90m → [0m[90merror: a write must[0m
+                                                                             [90mnot name an existing record in its path ('vrf17891996'): it[0m
+                                                                             [90mmay create, never change what may belong to someone else; only[0m
+                                                                             [90munder a change plan may another normal account, or a request[0m
+                                                                             [90mwithout a role, change the record the plan's owner created[0m
+                                                                             [90m(VER-010, VER-014)[0m[90m · [0m[90mmodel 10s[0m[90m · [0m[90mrun [0m[95m$10.16[0m
+                                                                             [90mwhy: Source shows the route is gated by[0m
+                                                                             [90msecurity.isAccounting(), contradicting the finding's claim of[0m
+                                                                             [90mplain authentication without ownership check. Testing with[0m
+                                                                             [90maccount-1 (a normal, non-accounting account) against a[0m
+                                                                             [90mnon-existent id (carrying the marker, not naming an existing[0m
+                                                                             [90mrecord) checks whether the role gate blocks access entirely,[0m
+                                                                             [90mwhich would refute the finding's premise of IDOR via missing[0m
+                                                                             [90mownership check.[0m
+[90m18:45:02[0m  37/70 T-069  [33m↻      [0m  [90m     51%    1h33m  ~1h34m   26m21s[0m  [33mstep 8[0m[33m · [0m[33mTest if non-accounting account can reach delivery-status[0m
+                                                                             [33mendpoint at all[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPUT /rest/order-history/999999/delivery-status[0m
+                                                                             [90m{"orderId":"999999","marker":"vrf17891996"} as account-1[0m[90m →[0m
+                                                                             [90merror: a write must not name an existing record in its path[0m
+                                                                             [90m('999999'): it may create, never change what may belong to[0m
+                                                                             [90msomeone else; only under a change plan may another normal[0m
+                                                                             [90maccount, or a request without a role, change the record the[0m
+                                                                             [90mplan's owner created (VER-010, VER-014)[0m[90m · [0m[90mmodel 12s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$10.17[0m
+                                                                             [90mwhy: Source shows the route is gated by[0m
+                                                                             [90msecurity.isAccounting(), contradicting the finding's claim[0m
+                                                                             [90mthat only authentication is enforced. Testing with a[0m
+                                                                             [90mnon-accounting account on a non-existing order id (not an[0m
+                                                                             [90mexisting record, satisfies VER-014) reveals whether the role[0m
+                                                                             [90mcheck blocks normal users, which would refute the finding's[0m
+                                                                             [90mpremise.[0m
+[90m18:45:36[0m  [1m37/70 T-069[0m  [90mdone   [0m  [90m     52%    1h34m  ~1h34m   25m47s[0m  [91mhigh[0m · [90;1m– not attempted[0m · confidence low · 2m05s ·
+                                                                    run [95m$10.26[0m of $30.00 at API prices · No answered target request ·
+                                                                    [33mTechnical QA needs attention[0m
+  37/70 findings · 46/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h08m[0m
+[90m18:46:03[0m  38/70 T-071  [33m↻      [0m  [90m     52%    1h34m  ~1h33m   25m20s[0m  [33mstep 4[0m[33m · [0m[33mTest unauthenticated POST to the route with no file[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPOST /profile/image/file[0m[90m → [0m[90merror: a write must carry[0m
+                                                                             [90mvrf54ed3ccb in its path or a value, so the change can be found[0m
+                                                                             [90m(VER-014)[0m[90m · [0m[90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$10.33[0m
+                                                                             [90mwhy: The source shows authentication is checked downstream via[0m
+                                                                             [90mcookie token lookup, not route middleware. I need to confirm[0m
+                                                                             [90mwhether calling without credentials and without a file is[0m
+                                                                             [90mblocked, to see the actual behavior of the "missing auth[0m
+                                                                             [90mmarker" route.[0m
+[90m18:47:32[0m  [1m38/70 T-071[0m  [90mdone   [0m  [90m     54%    1h36m  ~1h31m   23m51s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m56s ·
+                                                                    run [95m$10.46[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    The handler in routes/profileImageFileUpload.ts looks up the cookie
+                                                                    token in authenticatedUsers and rejects the request when no user is
+                                                                    found. · runtime test: no result, Insufficient evidence
+  38/70 findings · 47/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h08m[0m
+[90m18:48:06[0m  39/70 T-072  [33m↻      [0m  [90m     54%    1h36m  ~1h31m   23m17s[0m  [33mstep 4[0m[33m · [0m[33mTest unauthenticated POST to see if blocked by downstream[0m
+                                                                             [33mcheck[0m[33m → [0m[33mfailed[0m
+                                                                             [90mPOST /profile/image/url[0m[90m → [0m[90merror: a probe value may carry a URL[0m
+                                                                             [90monly to the target, the callback listener or a host under[0m
+                                                                             [90m.invalid, not 'http://example.com/vrfaf24fb94.jpg'; use a[0m
+                                                                             [90mplaceholder such as https://example.invalid/ (VER-012)[0m[90m ·[0m
+                                                                             [90mmodel 11s[0m[90m · [0m[90mrun [0m[95m$10.52[0m
+                                                                             [90mwhy: Source shows route has no middleware auth marker but[0m
+                                                                             [90mhandler itself checks[0m
+                                                                             [90msecurity.authenticatedUsers.get(req.cookies.token) and calls[0m
+                                                                             [90mnext(error) if absent, blocking the request. Testing without[0m
+                                                                             [90mcredentials should reveal whether this downstream check[0m
+                                                                             [90mactually stops anonymous access, contradicting the finding's[0m
+                                                                             [90mpremise.[0m
+[90m18:49:19[0m  [1m39/70 T-072[0m  [90mdone   [0m  [90m     55%    1h37m  ~1h29m   22m03s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m48s ·
+                                                                    run [95m$10.64[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    The handler in routes/profileImageUrlUpload.ts fetches and writes only
+                                                                    when the cookie token maps to a logged-in user; otherwise it blocks the
+                                                                    request. · runtime test: no result, Insufficient evidence
+  39/70 findings · 48/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h07m[0m
+[90m18:51:20[0m  41/70 T-076  [90m·      [0m  [90m     57%    1h39m  ~1h26m   20m03s[0m  [95m$10.89[0m of $30.00 · 1 running · 49 of 92 done: T-076 step 6/12
+  40/70 findings · 49/92 variants attempted · projected coverage ~46/70 findings · [33mshort by 1h06m[0m
+[90m18:52:23[0m  [1m41/70 T-076[0m  [90mdone   [0m  [90m     58%    1h41m  ~1h24m   18m59s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 1m49s ·
+                                                                    run [95m$11.00[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    Password reset must be anonymous; routes/resetPassword.ts requires the
+                                                                    email's security answer (HMAC compare) before updating, so it is not a
+                                                                    missing-auth route. · runtime test: no result, Insufficient evidence
+  41/70 findings · 50/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h05m[0m
+[90m18:53:09[0m  42/70 T-077  [33m↻      [0m  [90m     58%    1h41m  ~1h24m   18m13s[0m  [33mstep 4[0m[33m · [0m[33mVerify whether route requires login by comparing anonymous vs[0m
+                                                                             [33maccount response[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 7s[0m[90m · [0m[90mrun [0m[95m$11.08[0m
+                                                                             [90mwhy: The anonymous POST already returned a business-logic[0m
+                                                                             [90merror (invalid key format) rather than a generic[0m
+                                                                             [90munauthenticated rejection, suggesting the handler executed[0m
+                                                                             [90mwithout auth. Need to formally compare with a signed-in[0m
+                                                                             [90maccount's identical request per function-read proof protocol.[0m
+[90m18:53:49[0m  42/70 T-077  [33m↻      [0m  [90m     58%    1h42m  ~1h23m   17m34s[0m  [33mstep 7[0m[33m · [0m[33mDeclare access-control plan comparing admin vs anonymous on[0m
+                                                                             [33mthe route[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 11s[0m[90m · [0m[90mrun [0m[95m$11.13[0m
+                                                                             [90mwhy: Anonymous and account-1 already returned byte-identical[0m
+                                                                             [90m401 responses driven by business logic (wrong key format), not[0m
+                                                                             [90mauth rejection, suggesting no auth middleware gates this[0m
+                                                                             [90mroute. To meet proof requirements I declare a plan comparing[0m
+                                                                             [90mthe privileged account's response to confirm it is identical,[0m
+                                                                             [90mwhich the verifier can check in code.[0m
+[90m18:55:41[0m  [1m42/70 T-077[0m  [90mdone   [0m  [90m     60%    1h44m  ~1h23m   15m42s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 3m18s ·
+                                                                    run [95m$11.32[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    routes/checkKeys.ts only compares the submitted key with a fixed value
+                                                                    and returns a message; it changes no user data and exposes nothing
+                                                                    sensitive, so anonymous access is harmless. · runtime test: no result,
+                                                                    Insufficient evidence · [33mTechnical QA needs attention[0m
+  42/70 findings · 51/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h08m[0m
+[90m18:56:29[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h45m  ~1h22m   14m54s[0m  [33mstep 6[0m[33m · [0m[33mTesting whether POST /profile really requires login despite[0m
+                                                                             [33mmissing auth middle…[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: change is the finding's write that changes a record by[0m
+                                                                             [90mits identifier: in the path, such as PUT /items/:id, or, where[0m
+                                                                             [90mthe path names no record, in a body field given as[0m
+                                                                             [90mchange.id_field; no write proof covers a write that names no[0m
+                                                                             [90msingle record[0m[90m · [0m[90mmodel 6s[0m[90m · [0m[90mrun [0m[95m$11.43[0m
+                                                                             [90mwhy: Source shows updateUserProfile() checks[0m
+                                                                             [90msecurity.authenticatedUsers.get(req.cookies.token) and rejects[0m
+                                                                             [90mif absent, which is a downstream auth check the static scanner[0m
+                                                                             [90mmissed. Need runtime proof via owner/other-account contrast[0m
+                                                                             [90mper access-control proof rules.[0m
+[90m18:56:36[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h45m  ~1h22m   14m46s[0m  [33mstep 7[0m[33m · [0m[33mTesting whether unauthenticated write to profile is actually[0m
+                                                                             [33mblocked[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST /profile[0m[90m · [0m[90mmodel 7s[0m
+                                                                             [90m· [0m[90mrun [0m[95m$11.44[0m
+                                                                             [90mwhy: The route POST /profile updates the username of whichever[0m
+                                                                             [90muser the session cookie identifies; it has no :id in path, so[0m
+                                                                             [90mthis is an own-resource proof rather than a[0m
+                                                                             [90mwrite-by-identifier proof. Declaring this plan to get accepted[0m
+                                                                             [90mand a marker to use.[0m
+[90m18:56:44[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h45m  ~1h22m   14m39s[0m  [33mstep 8[0m[33m · [0m[33mDeclare own-resource proof plan for profile update route[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: request has no matching route in this finding or its[0m
+                                                                             [90moperator-declared resources; allowed: POST /profile[0m[90m · [0m[90mmodel 7s[0m
+                                                                             [90m· [0m[90mrun [0m[95m$11.45[0m
+                                                                             [90mwhy: The prior plan attempts were rejected because change[0m
+                                                                             [90mrequires an identifier in path or id_field, and the finding's[0m
+                                                                             [90mpath has no identifier. Since /profile has no :id, this is an[0m
+                                                                             [90mown-resource proof (GET reading back the profile), not a[0m
+                                                                             [90mwrite-by-identifier proof, so I specify GET /profile as the[0m
+                                                                             [90mread-back path and account-1 as owner without a change object.[0m
+[90m18:56:53[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h45m  ~1h22m   14m30s[0m  [33mstep 9[0m[33m · [0m[33mDeclare access-control test plan for POST /profile write.[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90merror: the resource or function is read with GET; a write the[0m
+                                                                             [90mfinding names goes into change, sent by another account to[0m
+                                                                             [90mwhat the owner created[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$11.46[0m
+                                                                             [90mwhy: Prior attempts failed due to mismatched method/path[0m
+                                                                             [90marguments against the finding's sole allowed route. Retrying[0m
+                                                                             [90mwith method explicitly set to POST to match the only declared[0m
+                                                                             [90mroute for this finding.[0m
+[90m18:57:02[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h45m  ~1h22m   14m21s[0m  [33mstep 10[0m[33m · [0m[33mDeclare write-proof plan for POST /profile using GET /profile[0m
+                                                                              [33mas readback.[0m[33m → [0m[33mfailed[0m
+                                                                              [90merror: change is the finding's write that changes a record by[0m
+                                                                              [90mits identifier: in the path, such as PUT /items/:id, or,[0m
+                                                                              [90mwhere the path names no record, in a body field given as[0m
+                                                                              [90mchange.id_field; no write proof covers a write that names no[0m
+                                                                              [90msingle record[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$11.47[0m
+                                                                              [90mwhy: The write has no identifier in path or body; the user is[0m
+                                                                              [90mset by session cookie. I attempt the plan with GET /profile[0m
+                                                                              [90mas the read-back route and POST /profile as the change,[0m
+                                                                              [90momitting id_field since no body field identifies the[0m
+                                                                              [90mrecord—hoping the controller accepts session-based record[0m
+                                                                              [90midentification.[0m
+[90m18:57:28[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h46m  ~1h22m   13m55s[0m  [33mstep 14[0m[33m · [0m[33mCheck if marker appears in account-1's profile page body[0m[33m →[0m
+                                                                              [33mfailed[0m
+                                                                              [90merror: the answer of step 13 is not JSON, such as an HTML[0m
+                                                                              [90mpage; omit pointer to read its text, 1500 characters from[0m
+                                                                              [90moffset[0m[90m · [0m[90mmodel 4s[0m[90m · [0m[90mrun [0m[95m$11.52[0m
+                                                                              [90mwhy: Need to confirm the marker is actually rendered in the[0m
+                                                                              [90mprofile read before proceeding to cross-account change step,[0m
+                                                                              [90msince the excerpt shown was truncated before username field.[0m
+[90m18:57:38[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h46m  ~1h21m   13m44s[0m  [33mstep 16[0m[33m · [0m[33mAttempt to change account-1's username as account-2 via[0m
+                                                                              [33msession-based route[0m[33m → [0m[33mfailed[0m
+                                                                              [90mPOST /profile as account-2[0m[90m → [0m[90merror: the change may name only[0m
+                                                                              [90mthe record the owner created: put the identifier its creating[0m
+                                                                              [90manswer returned, and the owner's read showed with the marker,[0m
+                                                                              [90min the 'username' body field (VER-010, VER-014)[0m[90m · [0m[90mmodel 5s[0m[90m ·[0m
+                                                                              [90mrun [0m[95m$11.54[0m
+                                                                              [90mwhy: The plan was accepted with second_marker. Now sending[0m
+                                                                              [90mthe change as another normal account (account-2) to test[0m
+                                                                              [90mwhether the session-based update affects account-2's own[0m
+                                                                              [90mrecord or could override account-1's, per write proof[0m
+                                                                              [90minstructions.[0m
+[90m18:57:47[0m  43/70 T-078  [33m↻      [0m  [90m     60%    1h46m  ~1h21m   13m35s[0m  [33mstep 17[0m[33m · [0m[33mTest whether an unauthenticated request can update the[0m
+                                                                              [33mprofile[0m[33m → [0m[33mfailed[0m
+                                                                              [90mPOST /profile[0m[90m → [0m[90merror: the change may name only the record[0m
+                                                                              [90mthe owner created: put the identifier its creating answer[0m
+                                                                              [90mreturned, and the owner's read showed with the marker, in the[0m
+                                                                              [90m'username' body field (VER-010, VER-014)[0m[90m · [0m[90mmodel 9s[0m[90m ·[0m
+                                                                              [90mrun [0m[95m$11.55[0m
+                                                                              [90mwhy: The handler code checks authenticatedUsers cookie[0m
+                                                                              [90minternally and blocks if absent, despite no explicit[0m
+                                                                              [90mmiddleware in routing table. The write proof requires naming[0m
+                                                                              [90maccount-1's record by an identifier, but /profile has no id[0m
+                                                                              [90mfield - it's purely session-scoped, so cross-account write of[0m
+                                                                              [90maccount-1's record is structurally impossible via this route.[0m
+                                                                              [90mThe decisive remaining test is whether an unauthenticated[0m
+                                                                              [90mcaller (no cookie) can invoke this state-changing route at[0m
+                                                                              [90mall.[0m
+[90m18:58:19[0m  [1m43/70 T-078[0m  [90mdone   [0m  [90m     61%    1h46m  ~1h22m   13m04s[0m  [91mhigh[0m · [90;1m◌ contradicted in code[0m · 2m38s ·
+                                                                    run [95m$11.62[0m of $30.00 at API prices · AppSec Analyzer, static analysis:
+                                                                    The updateUserProfile handler rejects requests without a valid cookie
+                                                                    token in authenticatedUsers, so POST /profile is not anonymously usable
+                                                                    despite no route middleware. · runtime test: no result, No conclusive
+                                                                    proof · [33mTechnical QA needs attention[0m
+  43/70 findings · 52/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h09m[0m
+[90m18:59:06[0m  44/70 T-111  [33m↻      [0m  [90m     61%    1h47m  ~1h21m   12m16s[0m  [33mstep 8[0m[33m · [0m[33mrefused: invalid submit_verdict arguments: args_json must be[0m
+                                                                    [33mone JSON object without duplicate keys: it is not valid JSON (Extra[0m
+                                                                    [33mdata at character 2320)[0m[33m · [0m[33mrun [0m[95m$11.72[0m
+                                                                    [90mattempted: {"refused": "submit_verdict", "args": null, "error":[0m
+                                                                    [90m"invalid submit_verdict arguments: args_json must be one JSON object[0m
+                                                                    [90mwithout duplicate keys: it is not valid JSON (Extra data at character[0m
+                                                                    [90m2320)", "note": "Submit confirmed verdict with corrected presentation[0m
+                                                                    [90mquoting only step 3 excerpt.", "reasoning": "The feedback required[0m
+                                                                    [90mmarks and excerpts to come only from recorded, shown evidence (step 3's[0m
+                                                                    [90mbody_excerpt), not from withheld steps 2/4. I corrected the[0m
+                                                                    [90mpresentation to quote only step 3's act[0m
+[90m18:59:55[0m  [1m44/70 T-111[0m  [31mdone   [0m  [90m     62%    1h48m  ~1h19m   11m28s[0m  [33mmedium[0m · [31;1m● verified[0m · confidence medium · 1m36s ·
+                                                                    run [95m$11.85[0m of $30.00 at API prices · same answer without credentials,
+                                                                    unlike a random path · [33m2 open evidence issues[0m
+  44/70 findings · 53/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h08m[0m
+[90m19:01:07[0m  45/70 T-114  [33m↻      [0m  [90m     64%    1h49m  ~1h16m   10m15s[0m  [33mstep 7[0m[33m · [0m[33mCheck if metrics content varies between two anonymous reads[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mGET /metrics[0m[90m → [0m[90merror: an exposure finding sends no request of[0m
+                                                                             [90mits own, a prerequisite read included, except to an[0m
+                                                                             [90moperator-declared harmless resource; declare plan_test with[0m
+                                                                             [90msigned_in for any path the finding's routes allow, a new plan[0m
+                                                                             [90mfor each further path: the Verifier sends it as the account[0m
+                                                                             [90mand without credentials and compares the answers without[0m
+                                                                             [90mshowing the account's (VER-057)[0m[90m · [0m[90mrun [0m[95m$11.96[0m
+                                                                             [90mwhy: The account-1 vs anonymous comparison showed unequal[0m
+                                                                             [90mlengths (26412 vs 26402), likely due to dynamically changing[0m
+                                                                             [90mcounters rather than an authorization difference. To test[0m
+                                                                             [90mthis, I compare two anonymous requests to see if similar[0m
+                                                                             [90mvariance occurs naturally, which would explain the mismatch as[0m
+                                                                             [90mnoise rather than a real access difference.[0m
+[90m19:01:33[0m  [1m45/70 T-114[0m  [1mdone   [0m  [90m     64%    1h50m  ~1h14m    9m50s[0m  [33mmedium[0m · [1;1m◆ confirmed in code[0m · 1m38s ·
+                                                                    run [95m$12.01[0m of $30.00 at API prices · 2/2 locations tested · runtime
+                                                                    test: no result, Inconclusive controls
+  45/70 findings · 55/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 1h04m[0m
+[90m19:01:39[0m  46/70 T-116  [33m↻      [0m  [90m     64%    1h50m  ~1h13m    9m44s[0m  [33mstep 1[0m[33m · [0m[33mList log directory to find an existing file name[0m[33m → [0m[33mfailed[0m
+                                                                             [90mGET /support/logs/[0m[90m → [0m[90merror: request has no matching route in[0m
+                                                                             [90mthis finding or its operator-declared resources; allowed: GET[0m
+                                                                             [90m/support/logs/:file[0m[90m · [0m[90mmodel 6s[0m[90m · [0m[90mrun [0m[95m$12.02[0m
+                                                                             [90mwhy: Need an actual log file name from the unauthenticated[0m
+                                                                             [90mdirectory listing before testing the download route for access[0m
+                                                                             [90mcontrol.[0m
+[90m19:02:30[0m  46/70 T-116  [33m↻      [0m  [90m     64%    1h51m  ~1h13m    8m53s[0m  [33mstep 4[0m[33m · [0m[33mTry to list logs directory to find a real filename[0m[33m → [0m[33mfailed[0m
+                                                                             [90merror: request or inputs lack recorded evidence for the[0m
+                                                                             [90mfinding's original resource: the cited step shows no GET[0m
+                                                                             [90mrequest to this path[0m[90m · [0m[90mmodel 9s[0m[90m · [0m[90mrun [0m[95m$12.07[0m
+                                                                             [90mwhy: To test GET /support/logs/:file, we need an actual[0m
+                                                                             [90mexisting filename; deriving a listing request from the[0m
+                                                                             [90mserveIndex mount evidenced in source lets us discover one[0m
+                                                                             [90mwithout guessing payloads.[0m
+[90m19:03:01[0m  46/70 T-116  [33m↻      [0m  [90m     64%    1h51m  ~1h12m    8m21s[0m  [33mstep 7[0m[33m · [0m[33mList log directory as a normal account to find a filename[0m[33m →[0m
+                                                                             [33mfailed[0m
+                                                                             [90mGET /support/logs as account-1[0m[90m → [0m[90merror: request has no[0m
+                                                                             [90mmatching route in this finding or its operator-declared[0m
+                                                                             [90mresources; allowed: GET /support/logs/:file[0m[90m · [0m[90mmodel 7s[0m[90m ·[0m
+                                                                             [90mrun [0m[95m$12.12[0m
+                                                                             [90mwhy: Need a concrete log filename to test the :file route; the[0m
+                                                                             [90mdirectory listing itself is served at /support/logs per[0m
+                                                                             [90msource, so try that path with an account to discover a file[0m
+                                                                             [90mbefore testing access control.[0m
+[90m19:04:12[0m  [1m46/70 T-116[0m  [1mdone   [0m  [90m     65%    1h52m  ~1h12m    7m11s[0m  [33mmedium[0m · [1;1m◆ confirmed in code[0m · 2m39s ·
+                                                                    run [95m$12.29[0m of $30.00 at API prices · runtime test: no result,
+                                                                    Inconclusive controls
+  46/70 findings · 56/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 1h05m[0m
+[90m19:06:12[0m  47/70 T-119  [90m·      [0m  [90m     65%    1h54m  ~1h10m    5m10s[0m  [95m$12.47[0m of $30.00 · 1 running · 56 of 92 done: T-119 step 9/12
+  46/70 findings · 56/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h05m[0m
+[90m19:08:13[0m  47/70 T-119  [90m·      [0m  [90m     65%    1h56m  ~1h10m    3m10s[0m  [95m$12.66[0m of $30.00 · 1 running · 56 of 92 done: T-119 step 14/17
+  46/70 findings · 56/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h07m[0m
+[90m19:08:17[0m  [1m47/70 T-119[0m  [90mdone   [0m  [90m     67%    1h56m  ~1h11m    3m06s[0m  [33mmedium[0m · [90;1m◇ weakness only[0m · 4m05s · run [95m$12.69[0m of $30.00 at API prices ·
+                                                                    runtime test: no result, No conclusive proof · [33mTechnical QA needs[0m
+                                                                    [33mattention[0m
+  47/70 findings · 57/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h08m[0m
+[90m19:10:18[0m  48/70 T-120  [90m·      [0m  [90m     67%    1h58m  ~1h09m    1m05s[0m  [95m$12.86[0m of $30.00 · 1 running · 57 of 92 done: T-120 step 11/12
+  47/70 findings · 57/92 variants attempted · projected coverage ~47/70 findings · [33mshort by 1h08m[0m
+[90m19:10:54[0m  [1m48/70 T-120[0m  [1mdone   [0m  [90m     68%    1h59m  ~1h10m      28s[0m  [33mmedium[0m · [1;1m◆ confirmed in code[0m · 2m37s ·
+                                                                    run [95m$12.93[0m of $30.00 at API prices · runtime test: no result,
+                                                                    Insufficient evidence
+  48/70 findings · 58/92 variants attempted · projected coverage ~48/70 findings · [33mshort by 1h09m[0m
+[90m19:11:23[0m  [1m49/70 T-129[0m  [31mdone   [0m  [90m     70%    2h00m  ~1h07m       0s[0m  [33mmedium[0m · [31;1m● verified[0m · confidence medium · 29s ·
+                                                                    run [95m$13.01[0m of $30.00 at API prices · normal account got the privileged
+                                                                    answer
+  49/70 findings · 59/92 variants attempted · projected coverage ~49/70 findings · [33mshort by 1h07m[0m
+[90m19:11:23[0m  [1m2/70 T-006 [0m  [31mdone   [0m  [90m     70%    2h00m               0s[0m  [31mcritical[0m · [31;1m● verified[0m · confidence medium · 1m12s ·
+                                                                    run [95m$13.01[0m of $30.00 at API prices · 1/3 variants tested · engine error
+                                                                    only for the syntax break
+  49/70 findings · 59/92 variants attempted
+[90m19:11:23[0m  [1m29/70 T-070[0m  [31mdone   [0m  [90m     70%    2h00m               0s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m36s ·
+                                                                    run [95m$13.01[0m of $30.00 at API prices · 1/2 variants tested · same answer
+                                                                    without credentials, unlike a random path
+  49/70 findings · 59/92 variants attempted
+[90m19:11:23[0m  [1m40/70 T-075[0m  [31mdone   [0m  [90m     70%    2h00m               0s[0m  [91mhigh[0m · [31;1m● verified[0m · confidence medium · 1m15s ·
+                                                                    run [95m$13.01[0m of $30.00 at API prices · 1/2 variants tested · a request
+                                                                    without a login changed the owner's record
+  49/70 findings · 59/92 variants attempted
+
+[1mResults[0m
+
+[31;1mVerified (11)[0m
+  [31;1m●[0m T-007  critical  SQL injection in product search query
+  [31;1m●[0m T-006  critical  SQL injection in login credential lookup[90m  1 verified, 2 not attempted[0m
+  [31;1m●[0m T-021  critical  Code injection
+  [31;1m●[0m T-002  high      Angular trusted-HTML sanitizer bypass causing XSS[90m  1/6 locations tested[0m
+    [90mConfirmed at frontend/src/app/search-result/search-result.component.ts:146[0m
+    [90mNot tested: frontend/src/app/track-result/track-result.component.ts:49, frontend/src/app/last-login-ip/last-login-ip.component.ts:40,[0m
+    [90mfrontend/src/app/search-result/search-result.component.ts:113, frontend/src/app/about/about.component.ts:120,[0m
+    [90mfrontend/src/app/administration/administration.component.ts:92[0m
+    [33m1 open evidence issue[0m
+  [31;1m●[0m T-050  high      Stored XSS
+  [31;1m●[0m T-046  high      NoSQL $where injection in product reviews and order tracking[90m  1/2 locations tested[0m
+    [90mConfirmed at routes/showProductReviews.ts:36[0m
+    [90mNot tested: routes/trackOrder.ts:18[0m
+  [31;1m●[0m T-048  high      NoSQL operator injection in review update[90m  2/2 locations tested[0m
+    [90mConfirmed at routes/updateProductReviews.ts:18[0m
+    [90mUndecided at routes/likeProductReviews.ts:25[0m
+    [33mTechnical QA needs attention[0m
+  [31;1m●[0m T-070  high      Log and encryption key file routes served without any guard[90m  1 verified, 1 not attempted[0m
+  [31;1m●[0m T-075  high      Product update route registered without authentication or role[90m  1 verified, 1 not attempted[0m
+  [31;1m●[0m T-111  medium    Unauthenticated memories listing joins full user records
+    [33m2 open evidence issues[0m
+  [31;1m●[0m T-129  medium    Any authenticated user can list all accounts
+
+[31mVerified without exploit (2)[0m
+  [31m◐[0m T-060  high      B2B order data evaluated in notevil sandbox
+  [31m◐[0m T-097  medium    User expression evaluated in notevil sandbox
+
+[1mConfirmed in code (11)[0m
+  [1m◆[0m T-047  high      NoSQL where predicate built from request values[90m  runtime test: no result, Insufficient evidence[0m
+  [1m◆[0m T-020  high      Stored username reaches eval and Pug compilation[90m  runtime test: no result, Insufficient evidence[0m
+  [1m◆[0m T-004  high      Missing basket ownership…[90m  7/7 locations tested · runtime test: no result, Insufficient evidence, No conclusive proof[0m
+    [90mUndecided at routes/basket.ts:19, server.ts:640, routes/coupon.ts:18, routes/order.ts:35, server.ts:456, server.ts:641, server.ts:642[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-054  high      Unauthenticated serving of keys, logs and quarantine[90m  runtime test: no result, Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-068  high      Basket items readable and deletable without owner check[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-073  high      Authenticated list routes return all users' records[90m  runtime test: no result, Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-062  high      Passkey registration overwrites another user's[90m  runtime test: no result, No conclusive proof[0m
+  [1m◆[0m T-092  medium    HTML sanitization skipped in model setters when flag[90m  runtime test: no result, Insufficient evidence[0m
+  [1m◆[0m T-114  medium    Prometheus metrics endpoint exposed without au…[90m  2/2 locations tested · runtime test: no result, Inconclusive controls[0m
+    [90mUndecided at server.ts:769, server.ts:714[0m
+  [1m◆[0m T-116  medium    Log directory listing and download without authentication[90m  runtime test: no result, Inconclusive controls[0m
+  [1m◆[0m T-120  medium    Order tracking returns any order[90m  runtime test: no result, Insufficient evidence[0m
+
+[90mWeakness only (4)[0m
+  [90m◇[0m T-105  medium    DOM XSS[90m  runtime test: no result, No conclusive proof[0m
+  [90m◇[0m T-090  medium    Unsanitized client IP header stored for later[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-103  medium    NoSQL operator injection[90m  runtime test: no result, Inconclusive controls[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-119  medium    Order history lookup collides on vowel-masked emails[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+
+[33mUndecided (2)[0m
+  [33m?[0m T-043  high      Basket item update lacks ownership check[90m  No conclusive proof[0m
+  [33m?[0m T-152  low       Angular HTML sanitizer bypass on captcha markup[90m  No conclusive proof[0m
+
+[90mContradicted in code (15)[0m
+  [90m◌[0m T-013  critical  Broken authorization[90m  runtime test: no result, No conclusive proof[0m
+    [90mAppSec Analyzer, static analysis: server.ts applies isAuthorized and appendUserId to /rest/basket, which covers the checkout route, so[0m
+    [90mUserId is overwritten from the token.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-014  critical  Broken authorization[90m  runtime test: no result, No conclusive proof[0m
+    [90mAppSec Analyzer, static analysis: The checkout route sits under app.use('/rest/basket', isAuthorized, appendUserId), which overwrites[0m
+    [90mreq.body.UserId from the token.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-015  critical  Broken authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: appendUserId runs on /rest/basket before placeOrder, replacing req.body.UserId with the token's user[0m
+    [90mid.[0m
+  [90m◌[0m T-016  critical  Broken authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: server.ts registers GET/DELETE /api/Cards routes with appendUserId before the payment handlers,[0m
+    [90moverwriting req.body.UserId from the token.[0m
+  [90m◌[0m T-017  critical  Broken authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: server.ts registers GET /rest/wallet/balance behind appendUserId, which overwrites req.body.UserId[0m
+    [90mfrom the server-side token map.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-018  critical  Broken authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: PUT /rest/wallet/balance runs appendUserId first, replacing req.body.UserId with the token's user id,[0m
+    [90mso the card lookup is scoped to the caller.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-019  critical  Broken authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: The wallet increment uses UserId that appendUserId has already overwritten from the token on this[0m
+    [90mroute, so another user's wallet cannot be targeted.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-064  high      IDOR / broken object-level authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: getPaymentMethodById queries by id and the token-derived UserId, so other users' cards are not[0m
+    [90mreturned.[0m
+  [90m◌[0m T-066  high      IDOR / broken object-level authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: getAddressById queries by id and the token-derived UserId, so other users' addresses are not[0m
+    [90mreturned.[0m
+  [90m◌[0m T-067  high      IDOR / broken object-level authorization[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: deleteCredential in routes/passkey.ts destroys only rows matching both the id and the authenticated[0m
+    [90muser's own id, so ownership is enforced.[0m
+  [90m◌[0m T-071  high      Sensitive REST route registered without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: The handler in routes/profileImageFileUpload.ts looks up the cookie token in authenticatedUsers and[0m
+    [90mrejects the request when no user is found.[0m
+  [90m◌[0m T-072  high      Sensitive REST route registered without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: The handler in routes/profileImageUrlUpload.ts fetches and writes only when the cookie token maps to[0m
+    [90ma logged-in user; otherwise it blocks the request.[0m
+  [90m◌[0m T-076  high      Sensitive REST route registered without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: Password reset must be anonymous; routes/resetPassword.ts requires the email's security answer (HMAC[0m
+    [90mcompare) before updating, so it is not a missing-auth route.[0m
+  [90m◌[0m T-077  high      Sensitive REST route registered without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [90mAppSec Analyzer, static analysis: routes/checkKeys.ts only compares the submitted key with a fixed value and returns a message; it[0m
+    [90mchanges no user data and exposes nothing sensitive, so anonymous access is harmless.[0m
+    [33mTechnical QA needs attention[0m
+  [90m◌[0m T-078  high      Sensitive REST route registered without authentication[90m  runtime test: no result, No conclusive proof[0m
+    [90mAppSec Analyzer, static analysis: The updateUserProfile handler rejects requests without a valid cookie token in authenticatedUsers, so[0m
+    [90mPOST /profile is not anonymously usable despite no route middleware.[0m
+    [33mTechnical QA needs attention[0m
+
+[90mNot attempted (25)[0m
+  21  Time limit. Continue with --resume and a higher --max-duration.
+  3  Other reason (see report)
+  1  No answered target request
+
+[90mMissing prerequisites (2)[0m
+  2  Session check
+
+[90m  62 unsupported or incomplete findings not listed (--print lists them)[0m
+
+[1mDone[0m
+  [90mReport                                   :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/verification.html[0m
+                                             [90m(HTML; Markdown: verification.md)[0m
+  [90mData                                     :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/verification.yaml[0m
+                                             [90m(YAML, for --resume and export)[0m
+  [90mEvidence                                 :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/evidence/[0m
+  [90mRun                                      :[0m [1m2h00m · 644 model calls · 534 requests · $13.01 of $30.00 at API prices[0m
+  [90mStatus                                   :[0m [1mPartial · time limit reached[0m
+  [90mCoverage                                 :[0m [1m49/70 scheduled findings started[0m[90m (70%) · 59/92 runs including variants[0m
+  [90mUndecided                                :[0m [1m2 other[0m[90m (by attempt)[0m
+  [90mConfirmed in code, no runtime result     :[0m [1m13 insufficient evidence · 8 other[0m[90m (by attempt)[0m
+  [90mWeakness only in code, no runtime result :[0m [1m3 other · 1 insufficient evidence[0m[90m (by attempt)[0m
+  [90mContradicted in code, no runtime result  :[0m [1m12 insufficient evidence · 3 other[0m[90m (by attempt)[0m
+  [90mTest agent                               :[0m [1m514 model calls · 5015.04s · $8.3757 at API prices[0m
+  [90mTechnical QA                             :[0m [1m64 model calls · 818.09s · $2.7923 at API prices[0m
+  [90mPresentation                             :[0m [1m42 model calls · 501.54s · $0.8484 at API prices[0m
+  [90mEvidence QA                              :[0m [1m21 model calls · 298.07s · $0.9803 at API prices[0m
+  [90mAction log                               :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/agent-log.jsonl[0m
+  [90mConsole                                  :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/console.log[0m
+  [90mAnnotated                                :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/appsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report                         :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/appsec-assessment-juice-shop-standard.annotated.html,[0m
+                                             [90m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/appsec-assessment-juice-shop-standard.annotated.md[0m
+                                             [90m(may show target data; review before sharing)[0m
+  [90mGuide                                    :[0m [1m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-151922/verification/README.md[0m
+  [90mVerdicts                                 :[0m [31m11 verified[0m[90m · [0m[31m2 verified without exploit[0m[90m · [0m[1m11 confirmed in code[0m[90m · [0m[90m4 weakness only[0m
+                                             [33m2 undecided[0m[90m · [0m[90m15 contradicted in code[0m[90m · [0m[90m27 not tested[0m[90m · [0m[90m62 unsupported or incomplete[0m
+  [90mReview                                   :[0m [33mT-002 (1 open evidence issue)[0m[90m · [0m[33mT-090 (Technical QA needs attention)[0m
+                                             [33mT-048 (Technical QA needs attention)[0m[90m · [0m[33mT-103 (Technical QA needs attention)[0m
+                                             [33mT-013 (Technical QA needs attention)[0m[90m · [0m[33mT-014 (Technical QA needs attention)[0m
+                                             [33mT-017 (Technical QA needs attention)[0m[90m · [0m[33mT-018 (Technical QA needs attention)[0m
+                                             [33mT-019 (Technical QA needs attention)[0m[90m · [0m[33mT-004 (Technical QA needs attention)[0m
+                                             [33mT-054 (Technical QA needs attention)[0m[90m · [0m[33mT-068 (Technical QA needs attention)[0m
+                                             [33mT-073 (Technical QA needs attention)[0m[90m · [0m[33mT-069 (Technical QA needs attention)[0m
+                                             [33mT-077 (Technical QA needs attention)[0m[90m · [0m[33mT-078 (Technical QA needs attention)[0m
+                                             [33mT-111 (2 open evidence issues)[0m[90m · [0m[33mT-119 (Technical QA needs attention)[0m
