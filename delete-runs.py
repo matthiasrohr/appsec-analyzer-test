@@ -8,8 +8,10 @@
   ./delete-runs.py 20261220-080606 --delete     deletes the run and commits that; does not push
 
 The runs in suite.toml under [results] keep are never deleted. A run is successful when it has its HTML
-report. --clean-up leaves of each app and depth the last three successful runs and the unsuccessful
-ones since the last successful. Git's history keeps what is deleted here. The workflow
+report, and complete when a full verification belongs to it too. --clean-up leaves of each app and depth
+the last three successful runs, the last complete one and the unsuccessful ones since the last successful.
+The last complete standard and thorough run of an app is not deleted by name either, nor, where none is
+complete, its last successful one. Git's history keeps what is deleted here. The workflow
 .github/workflows/delete-runs.yml runs this on GitHub.
 """
 
@@ -27,6 +29,7 @@ ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
 SUCCESSFUL = 3  # runs of each app and depth that --clean-up leaves
 DEPTHS = ("quick", "standard", "thorough")
+ALWAYS = ("standard", "thorough")  # depths of which an app never loses its last complete run
 RUN = re.compile(r"[0-9]{8}-[0-9]{6}(_[A-Za-z0-9._+-]+)?")
 
 
@@ -42,6 +45,11 @@ def has_report(run: Path) -> bool:
     return (run / f"appsec-assessment-{run.parent.parent.name}-{run.parent.name}.html").is_file()
 
 
+def is_complete(run: Path) -> bool:
+    """With its report and a full verification; one of selected findings lies in a directory of its own."""
+    return has_report(run) and (run / f"run-verification-{run.parent.parent.name}-{run.parent.name}.json").is_file()
+
+
 def named(runs: list[Path], names: list[str]) -> list[Path]:
     chosen = []
     for name in names:
@@ -54,18 +62,35 @@ def named(runs: list[Path], names: list[str]) -> list[Path]:
 
 
 def outdated(runs: list[Path]) -> list[Path]:
-    """Of each app and depth all but the last successful runs and the unsuccessful ones since the last."""
+    """Of each app and depth all but the last successful runs, the last complete one and the unsuccessful
+    ones since the last successful."""
     old = []
     successful: dict[Path, int] = {}
+    complete: set[Path] = set()
     for run in runs:  # the newest first
         count = successful.get(run.parent, 0)
         if has_report(run):
             successful[run.parent] = count + 1
-            if count >= SUCCESSFUL:
+            last_complete = is_complete(run) and run.parent not in complete
+            if last_complete:
+                complete.add(run.parent)
+            if count >= SUCCESSFUL and not last_complete:
                 old.append(run)
         elif count:
             old.append(run)
     return old
+
+
+def last_ones(runs: list[Path], going: list[Path]) -> list[Path]:
+    """Of the runs to go those whose app would have no complete run of that depth left; where it has none
+    now, no successful one."""
+    lost = []
+    for depth in dict.fromkeys(run.parent for run in going if run.parent.name in ALWAYS):
+        of_depth = [run for run in runs if run.parent == depth]
+        best = [run for run in of_depth if is_complete(run)] or [run for run in of_depth if has_report(run)]
+        if best and all(run in going for run in best):
+            lost.append(best[0])
+    return lost
 
 
 def before(runs: list[Path], days: int) -> list[Path]:
@@ -82,8 +107,8 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runs", nargs="*", metavar="RUN", help="time or directory name of a run")
     parser.add_argument("--clean-up", action="store_true",
-                        help="choose the runs of each app and depth but the last three successful and the "
-                             "unsuccessful since")
+                        help="choose the runs of each app and depth but the last three successful, the last "
+                             "complete and the unsuccessful since")
     parser.add_argument("--older-than", type=int, metavar="DAYS",
                         help="with --clean-up, spare the runs of the last DAYS")
     parser.add_argument("--delete", action="store_true", help="delete the chosen runs and commit; without it only list")
@@ -104,6 +129,9 @@ def main() -> int:
     if opts.runs and (refused := [run.name for run in chosen if run.name in protected]):
         sys.exit(f"error: {', '.join(refused)}: kept by [results] keep in suite.toml")
     going = [run for run in runs if run in chosen and run.name not in protected]
+    if last := last_ones(runs, going):
+        sys.exit("error: " + ", ".join(f"{run.name}: the last {'complete ' if is_complete(run) else ''}"
+                                       f"{run.parent.name} report of {run.parent.parent.name}" for run in last) + "; it always stays")
 
     print("| Run | App | Depth | Size | Report | |\n| --- | --- | --- | --- | --- | --- |")
     for run in runs:
@@ -111,7 +139,7 @@ def main() -> int:
         state = ("**deleted**" if opts.delete else "**would be deleted**") if run in going else (
             "protected" if run.name in protected else "")
         print(f"| `{run.name}` | {run.parent.parent.name} | {run.parent.name} | {size / 1e6:.0f} MB "
-              f"| {'yes' if has_report(run) else 'data only'} | {state} |")
+              f"| {'verified' if is_complete(run) else 'yes' if has_report(run) else 'data only'} | {state} |")
     print(f"\n{len(runs)} runs, {len(going)} {'deleted' if opts.delete else 'to delete'}.", flush=True)
     if opts.delete and going:
         paths = [str(run.relative_to(ROOT)) for run in going]

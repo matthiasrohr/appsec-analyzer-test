@@ -78,10 +78,12 @@ class DeleteRuns(unittest.TestCase):
         self.assertIn(REPORT, self.git("log", "-1", "--format=%B"))
         self.assertEqual(self.git("status", "--porcelain"), " M suite.toml\n")
 
-    def add(self, app, depth, name, successful):
+    def add(self, app, depth, name, successful, verified=False):
         run = self.root / "results" / app / depth / name
         run.mkdir(parents=True)
         (run / (f"appsec-assessment-{app}-{depth}." + ("html" if successful else "yaml"))).write_text("x")
+        if verified:
+            (run / f"run-verification-{app}-{depth}.json").write_text("{}")
         self.git("add", ".")
         self.git("commit", "-qm", name)
 
@@ -108,6 +110,39 @@ class DeleteRuns(unittest.TestCase):
         left = {depth: [run.name[7] for run in sorted((self.root / "results/vampi" / depth).iterdir())]
                 for depth in ("quick", "standard", "thorough")}
         self.assertEqual(left, {"quick": ["1"], "standard": list("34678"), "thorough": list("345")})
+
+    def test_cleaning_up_leaves_the_last_complete_run_behind_newer_assessments(self):
+        for day in range(1, 9):
+            self.add("vampi", "standard", f"2026120{day}-080000_dev_eeeeeeee", day != 8, verified=day in (1, 2))
+        self.call("--clean-up", "--delete")
+        self.assertEqual([name[13] for name in self.left() if name.startswith("vampi/")], list("25678"))
+        self.add("vampi", "standard", "20261209-080000_dev_eeeeeeee", True, verified=True)
+        self.call("--clean-up", "--delete")  # the newer complete one takes its place
+        self.assertEqual([name[13] for name in self.left() if name.startswith("vampi/")], list("679"))
+
+    def test_the_last_complete_standard_and_thorough_run_never_goes(self):
+        for depth, hour in (("quick", 6), ("standard", 7), ("thorough", 9)):
+            for day, verified in ((1, True), (2, True), (3, False)):
+                self.add("vampi", depth, f"2026120{day}-0{hour}0000_dev_eeeeeeee", True, verified)
+        before = self.left()
+        for hour, depth in ((7, "standard"), (9, "thorough")):
+            for option in ((), ("--delete",)):
+                with self.subTest(depth=depth, option=option), self.assertRaises(SystemExit) as stop:
+                    self.call(f"20261201-0{hour}0000", f"20261202-0{hour}0000", *option)
+                self.assertIn(f"20261202-0{hour}0000_dev_eeeeeeee: the last complete {depth} report of vampi",
+                              stop.exception.code)
+        self.assertEqual(self.left(), before)
+        self.call("20261202-070000", "20261203-070000", "--delete")  # an older complete one is left
+        self.call("20261201-060000", "20261202-060000", "20261203-060000", "--delete")  # quick is not covered
+        self.assertEqual(len(self.left()), len(before) - 5)
+
+    def test_without_a_complete_run_the_last_report_stays(self):
+        self.add("vampi", "standard", "20261201-070000_dev_eeeeeeee", True)
+        self.add("vampi", "standard", "20261202-070000_dev_eeeeeeee", False)
+        with self.assertRaises(SystemExit):
+            self.call("20261201-070000", "--delete")
+        self.call("20261202-070000", "--delete")
+        self.assertIn("vampi/20261201-070000_dev_eeeeeeee", self.left())
 
     def test_cleaning_up_leaves_the_protected_runs(self):
         for day in (5, 6, 7):
