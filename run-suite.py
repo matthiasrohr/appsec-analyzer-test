@@ -684,7 +684,8 @@ def closing_summary(console: Path) -> list[str]:
     column = 0
     for line in lines[heads[-1] + 1:]:
         if column and line.startswith(" " * column):
-            summary[-1] += " " + line.strip()  # a long value wraps under its column
+            # A long value wraps under its column, between its parts without their "·"; a reason has no parts.
+            summary[-1] += (" " if ": not checked: " in summary[-1] else " · ") + line.strip()
             continue
         row = SUMMARY_ROW.match(line)
         # Below other rows stand remarks of their own, which do not belong to the value.

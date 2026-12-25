@@ -3,11 +3,13 @@
 
   ./build-site.py        writes .work/site/; open .work/site/index.html in a browser
 
-Copies the HTML and SVG files of every published run, under their path in results/, with the finding
-cards of the reports unfolded, and writes an overview and a page with the diagrams of each run. The
-overview shows per application the newest run and folds the others; each run has its verification
-above the static assessment it builds on. Both show what the models cost, and the head of the page adds
-it up over all runs. Everything else stays on GitHub; each run links to its directory there. The workflow .github/workflows/pages.yml publishes the result.
+Copies the HTML and SVG files and the SBOM of every published run, under their path in results/, with
+the finding cards of the reports unfolded, and writes an overview and a page with the diagrams of each
+run. The overview shows per application the newest run and folds the others; each run has its verification
+above the static assessment it builds on, and below it the check of its dependencies with the SBOM, where
+it had one. Both of the first show what the models cost, and the head of the page adds it up over all
+runs. Everything else stays on GitHub; each run links to its directory there. The workflow
+.github/workflows/pages.yml publishes the result.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "matthiasrohr/appsec-analyze
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 ANALYZER = ("AppSec Analyzer", "https://github.com/appsec-foundry/appsec-analyzer")
 VERIFIER = ("AppSec Verifier", "https://github.com/appsec-foundry/appsec-verifier")
+SCANNER = ("OSV-Scanner", "https://github.com/google/osv-scanner")  # the analyzer runs it with --sca
 LIMIT = 1_000_000_000  # bytes; what GitHub Pages takes for one site
 
 # A finding's card that an older report folds: a link to the finding stops at its closed title.
@@ -47,10 +50,11 @@ VERIFIER_COST = re.compile(r"\$(\d+(?:\.\d+)?) of \$")
 STYLE = """
 :root { color-scheme: light dark; --bg: #f4f6f9; --card: #fff; --text: #1a2230; --muted: #5a6475;
   --line: #d8dee7; --static: #2459b3; --static-bg: #f1f5fc; --verified: #13734a; --verified-bg: #edf8f2;
+  --dependencies: #6a46a8; --dependencies-bg: #f6f2fc;
   --critical: #a4161a; --high: #d1480f; --medium: #b98900; --low: #5a7d9a; }
 @media (prefers-color-scheme: dark) { :root { --bg: #11151b; --card: #1a2029; --text: #e5e9ef;
   --muted: #9ba6b6; --line: #313a47; --static: #8db5f5; --static-bg: #1a2433; --verified: #6fd0a0;
-  --verified-bg: #172a23; --critical: #ff7b7f; --high: #ff9a62; --medium: #e6bd4a; --low: #9dbbd3; } }
+  --dependencies: #c0a5f0; --dependencies-bg: #231e30; --verified-bg: #172a23; --critical: #ff7b7f; --high: #ff9a62; --medium: #e6bd4a; --low: #9dbbd3; } }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 64rem; padding: 2rem 1rem 4rem; background: var(--bg); color: var(--text);
   font: .9375rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
@@ -72,6 +76,7 @@ article, figure { background: var(--card); border: 1px solid var(--line); border
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding: .7rem 1rem; }
 .verification { --tone: var(--verified); --tone-bg: var(--verified-bg); }
 .static { --tone: var(--static); --tone-bg: var(--static-bg); }
+.dependencies { --tone: var(--dependencies); --tone-bg: var(--dependencies-bg); }
 .layer { display: grid; grid-template-columns: 12rem 1fr auto; gap: .5rem 1.25rem; align-items: center;
   padding: .8rem 1rem .8rem .75rem; border-top: 1px solid var(--line); border-left: .25rem solid var(--tone);
   background: var(--tone-bg); }
@@ -272,15 +277,23 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
     return len(figures)
 
 
-def dependencies(run: Path, slug: str, manifest: dict, href: str) -> str:
-    """The outcome of the dependency check, with links to its findings in the report; nothing without one."""
-    text = summary(manifest, "Dependencies")
-    if not text:
+def dependency_layer(run: Path, slug: str, manifest: dict) -> str:
+    """The dependency check of a run with its SBOM, which the site serves itself; nothing without the check."""
+    text, name = html.escape(summary(manifest, "Dependencies")), f"sbom-{slug}.cdx.json"
+    components = load(run / name).get("components")
+    if not text and not isinstance(components, list):
         return ""
-    text = html.escape(text)
-    if href:
+    if href := report(run, slug, "html"):
         text = re.sub(r"\bF-\d+\b", lambda found: link(f"{href}#{found[0].lower()}", found[0]), text)
-    return f'<p class="small"><b>Dependencies (SCA)</b> {text}</p>'
+    figures, links = f'<div class="small">{text}</div>', []
+    if isinstance(components, list):
+        target = SITE / run.relative_to(RESULTS) / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(run / name, target)
+        links.append(link(quote(f"{run.relative_to(RESULTS).as_posix()}/{name}"), "SBOM",
+                          "Software bill of materials: every package version found (CycloneDX, JSON)", main=True))
+        figures = f'<span class="count">{len(components):,} package versions</span>{figures}'
+    return layer("dependencies", "Dependencies (SCA)", SCANNER, [], figures, links)
 
 
 def verdicts(manifest: dict) -> list[tuple[str, str]]:
@@ -357,9 +370,6 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
     if count:
         links.append(link(quote(f"{run.relative_to(RESULTS).as_posix()}/diagrams.html"), f"Diagrams ({count})"))
 
-    sbom = run / f"sbom-{slug}.cdx.json"
-    if sbom.is_file() and not sbom.is_symlink():
-        links.append(link(on_github(sbom, "blob"), "SBOM", "Software bill of materials (CycloneDX), on GitHub"))
 
     text = summary(manifest, "Findings")
     total = re.match(r"\d+", text)
@@ -367,7 +377,6 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
                      for level, number in SEVERITIES.findall(text))
     figures = f'<span class="count">{total[0]} findings</span>' if total else ""
     figures += f'<div class="parts small">{levels}</div>' if levels else ""
-    figures += dependencies(run, slug, manifest, href)
     if not href:
         figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev and main '
                     "keep no report.</p>")
@@ -407,7 +416,8 @@ def entry(target: str, depth: str, run: Path) -> tuple[str, bool, str]:
     spent = f'<span title="Model costs at API prices, with all verifications">{spent} in total</span> · ' if spent else ""
     card = (f'<article><header><h3>{html.escape(title)}</h3>'
             f'<span class="small">{spent}{link(on_github(run), "All files on GitHub")}</span></header>'
-            f"{verification_layer(run, slug)}{static_layer(run, slug, manifest, files, count)}</article>")
+            f"{verification_layer(run, slug)}{static_layer(run, slug, manifest, files, count)}"
+            f"{dependency_layer(run, slug, manifest)}</article>")
     return (time.isoformat() if time else "") + run.name, bool(report(run, slug, "html")), card
 
 
