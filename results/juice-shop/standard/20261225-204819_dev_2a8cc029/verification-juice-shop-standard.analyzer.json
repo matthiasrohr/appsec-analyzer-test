@@ -1,0 +1,2942 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-25T21:42:51.267695Z",
+    "verifier_version": "0.1.0a1 (a79af520, 2026-12-25)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261225-204819/assessment/appsec-assessment-juice-shop-standard.yaml",
+    "source_assessment_sha256": "1efe581bf492682e964d21965674c9bd9f33df208422c3a1b86e132a0ddb1e39",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "routes/search.ts|CWE-89",
+      "instance": "routes/search.ts:23",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The controls the Verifier generated met the proof (steps 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14); the test ended without a verdict from the test agent (stopped: action repetition allowance exhausted; no further execution).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/search",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T21:43:34.157639Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-005-dd83b87020cb3129-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-014",
+      "match_key": "routes/login.ts|CWE-89",
+      "instance": "routes/login.ts:34",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The control-character probe demonstrates that the email field in POST /rest/user/login is concatenated into a raw SQL string without sanitization: an unbalanced single quote in the email value causes a backend SQL engine error (status 500, engine_error=true), while the balanced counterpart (two quotes) does not (status 401, engine_error=false). This pattern was confirmed twice (steps 3/4 and 9/10), while double-quote and backtick controls (which are not the SQL string delimiter here) show no difference, pinpointing the single-quote as the injection-relevant character exactly as predicted by the source at routes/login.ts:34 where req.body.email is interpolated directly into a single-quoted SQL literal. This proves an unescaped injection point in the credential-check query consistent with the finding's mechanism (closing the literal / commenting out the password clause to bypass authentication).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/user/login",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T21:44:16.250630Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-014-0a1db202b19c27af-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:146",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "The /#/search page binds the q query parameter via an Angular sanitizer bypass into innerHTML. A crafted q value containing an <img onerror> payload executed in the browser context at the target origin, triggering alert('vrfcf3d4047ea2337ed'), proving the XSS.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T21:45:08.465759Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-002-36467eb03683a284-angular-trusted-html-sanitizer-bypass-causing-xss-in-several.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-039",
+      "match_key": "frontend/src/app/administration/administration.component.ts|CWE-79",
+      "instance": "frontend/src/app/administration/administration.component.ts:74",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "Registered a user with an email containing an HTML img tag with onerror payload calling alert with the finding's marker. Admin viewing /#/administration triggered the alert, confirming stored XSS via unsanitized email rendering in admin table.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T21:47:12.585799Z",
+      "result_ref": "VF-004",
+      "evidence_ref": "evidence/T-039-stored-xss-from-user-emails-in-admin-table.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-102",
+      "match_key": "models/product.ts|CWE-79",
+      "instance": "models/product.ts:54",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: The POST /api/Products write (step 4) stored an unsanitized iframe payload containing the marker expression in the product description, confirming the restfulXss branch stores raw HTML as the source predicted (models/product.ts:54). However, repeated browser_check attempts against the search page and product detail page (steps 5-7, 10) did not render an execution context or trigger the alert dialog; no execution_contexts or dialogs were observed in any attempt. Without an observed alert execution, the XSS cannot be confirmed per the proof rules (proof: browser-execution requires actual payload execution in the browser).",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T21:53:12.952335Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-108",
+      "match_key": "frontend/src/app/data-export/data-export.component.ts|CWE-79",
+      "instance": "frontend/src/app/data-export/data-export.component.ts:72",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink (document.write(this.userData)) in data-export.component.ts is confirmed to render server-provided userData unescaped, and server source shows userData.reviews[].message/author and memories[].caption are included verbatim from stored review/memory records. However, no route in this finding's declared evidence allows creating/injecting into those records: the review-creation route (routes/createProductReviews.ts) is not part of this finding's evidence set, and derive_request was refused because it is not the finding's evidence file or a local import from it. Attempting the write directly was also refused as out of scope. Without an evidenced write route to seed attacker-controlled content into userData, the stored-XSS chain cannot be exercised within this finding's permitted routes, and no browser_check with executed payload could be performed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T21:54:57.731049Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-036",
+      "match_key": "routes/showproductreviews.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The id path parameter is concatenated unsanitized into the $where JS predicate 'this.product == ' + id. Injecting a boolean JS expression after a numeric baseline reliably switches the response between the baseline-matching result set (true conditions) and an empty result set (false conditions), repeated twice with two independent predicate pairs, confirming NoSQL where-clause injection as described in the finding.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/products/:id/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T21:56:10.890395Z",
+      "result_ref": "VF-007",
+      "evidence_ref": "evidence/T-036-4b199d46ee014340-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms id is interpolated unsanitized into a $where JS string (trackOrder.ts:15,18). Self-chosen boolean controls (steps 7-12) showed a stable true/false split: injecting \"' || '1'=='1\" widened the query and returned real order data (length 920) versus baseline/false (63/67 bytes), consistent with $where predicate injection. However, per the proof rules, self-chosen controls can only support a negative verdict, not confirmation; a template-based proof (js_predicate_template with && composition) requires a baseline id that matches a record the test identity can read. Both account-1 and account-2 have empty order histories (steps 28, 30), so no such baseline exists, and the budget does not permit creating one via checkout before exhausting remaining steps. The && template controls (steps 15-24) therefore all returned the same no-match baseline response and could not demonstrate record-dependent toggling. No confirmed proof was obtained within budget; evidence is suggestive but not conclusive under the required proof contract. Earlier proof attempt was not accepted: proof step 4 is not an answered http_request; the answered requests are steps 3, 7-12, 15-24, 28, 30",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T21:59:45.955459Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-100",
+      "match_key": "routes/updateproductreviews.ts|CWE-943",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The PATCH /rest/products/reviews route passes req.body.id unchecked into the Mongo _id predicate of an update with multi:true. The Verifier's control-character probe confirmed NoSQL operator injection: sending an unbalanced $regex operator object as id caused a backend engine error (500) twice, while the balanced counterpart succeeded (200) twice, demonstrating that the id field is interpreted as a MongoDB query operator rather than a literal value. This matches the finding's described mechanism where an operator object such as {\"$ne\":-1} would match multiple documents due to the unchecked predicate and multi:true.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/products/reviews",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T22:00:43.020925Z",
+      "result_ref": "VF-009",
+      "evidence_ref": "evidence/T-100-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-015",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field is eval'd server-side and substituted into the pug template compiled at GET /profile. Setting username to #{5074*4949} vs #{5074+4949} produced stable response-length differences (5132 vs 5129) matching the evaluated arithmetic result lengths, confirmed across two independent true/false pairs and two baselines, proving server-side code evaluation of the injected expression.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T22:02:01.204131Z",
+      "result_ref": "VF-010",
+      "evidence_ref": "evidence/T-015-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "routes/userprofile.ts|code-eval",
+      "instance": "routes/userProfile.ts:65",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "POST /profile with username=#{'vrf5b511553'+(expr)} causes GET /profile to render eval'd JavaScript results: true/false multiplication and addition expressions produced distinct, consistent response lengths (5135 vs 5132) across two repeated pairs, matching expected arithmetic results of a server-side eval sink, confirming code injection at routes/userProfile.ts:65.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T22:03:12.312427Z",
+      "result_ref": "VF-011",
+      "evidence_ref": "evidence/T-016-500e43369856b1a0-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-054",
+      "match_key": "routes/b2border.ts|code-eval",
+      "instance": "routes/b2bOrder.ts:23",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The Verifier's control-character probe on body.orderLinesData at POST /b2b/v2/orders showed asymmetric engine errors between break and balance variants for multiple injection syntaxes (${, {{, <%, #{), consistent across two repeated runs, confirming the input reaches a code-evaluation sink (notevil eval inside vm.runInContext) as described in routes/b2bOrder.ts:23. This is a mechanism-specific confirmation per the Verifier's own control-character probe result (proof: holds).",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "",
+        "tested_path": "/b2b/v2/orders",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T22:04:14.286257Z",
+      "result_ref": "VF-012",
+      "evidence_ref": "evidence/T-054-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-078",
+      "match_key": "server.ts|CWE-915",
+      "instance": "server.ts:450",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "lib/insecurity.ts|hardcoded-key",
+      "instance": "lib/insecurity.ts:21",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-014",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "routes/changepassword.ts|CWE-620",
+      "instance": "routes/changePassword.ts:39",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-620",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-015",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "routes/passkey.ts|sig-verify",
+      "instance": "routes/passkey.ts:222",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-024",
+      "match_key": "routes/resetpassword.ts|CWE-640",
+      "instance": "routes/resetPassword.ts:41",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-070",
+      "match_key": "routes/deluxe.ts|CWE-840",
+      "instance": "routes/deluxe.ts:43",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-840",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "routes/resetpassword.ts|CWE-640",
+      "instance": "routes/resetPassword.ts:10",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-003",
+      "match_key": "frontend/src/app/services/request.interceptor.ts|CWE-922",
+      "instance": "frontend/src/app/Services/request.interceptor.ts:13",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-922",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": ".github/workflows/frontend-bundle-analysis.yml|CWE-829",
+      "instance": ".github/workflows/frontend-bundle-analysis.yml:42",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-829",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-020",
+      "match_key": "routes/verify.ts|sig-verify",
+      "instance": "routes/verify.ts:125",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-021",
+      "match_key": "lib/insecurity.ts|CWE-330",
+      "instance": "lib/insecurity.ts:53",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-330",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-023",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-022",
+      "match_key": "lib/insecurity.ts|sig-verify",
+      "instance": "lib/insecurity.ts:56",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-345",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-023",
+      "match_key": "lib/insecurity.ts|sig-verify",
+      "instance": "lib/insecurity.ts:53",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-026",
+      "match_key": "frontend/src/app/login/login.component.ts|sig-verify",
+      "instance": "frontend/src/app/login/login.component.ts:173",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-345",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-026",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "frontend/src/app/forgot-password/forgot-password.component.ts|CWE-640",
+      "instance": "frontend/src/app/forgot-password/forgot-password.component.ts:126",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-027",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "frontend/src/app/forgot-password/forgot-password.component.ts|CWE-640",
+      "instance": "frontend/src/app/forgot-password/forgot-password.component.ts:131",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "frontend/src/app/oauth/oauth.component.ts|CWE-1391",
+      "instance": "frontend/src/app/oauth/oauth.component.ts:31",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1391",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-029",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": "lib/xml.ts|CWE-611",
+      "instance": "lib/xml.ts:38",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-611",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-030",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-045",
+      "match_key": "infrastructure/terraform/networking.tf|hardcoded-key",
+      "instance": "infrastructure/terraform/networking.tf:171",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-031",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "models/user.ts|password-weak",
+      "instance": "models/user.ts:73",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-916",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-032",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-051",
+      "match_key": "frontend/src/app/services/user.service.ts|CWE-598",
+      "instance": "frontend/src/app/Services/user.service.ts:68",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-598",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-033",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-053",
+      "match_key": "routes/chat.ts|CWE-20",
+      "instance": "routes/chat.ts:185",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-20",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-034",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-168",
+      "match_key": "package-lock.json|CWE-1395",
+      "instance": "package-lock.json:6009",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1395",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-035",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-113",
+      "match_key": "routes/securityquestion.ts|CWE-204",
+      "instance": "routes/securityQuestion.ts:25",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-204",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-036",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-116",
+      "match_key": "routes/captcha.ts|CWE-602",
+      "instance": "routes/captcha.ts:31",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-602",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-037",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-127",
+      "match_key": "frontend/src/app/services/user.service.ts|CWE-598",
+      "instance": "frontend/src/app/Services/user.service.ts:54",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-598",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-038",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-082",
+      "match_key": "routes/createproductreviews.ts|CWE-290",
+      "instance": "routes/createProductReviews.ts:26",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-290",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-039",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-088",
+      "match_key": "server.ts|CWE-307",
+      "instance": "server.ts:633",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-307",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-040",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-089",
+      "match_key": "routes/resetpassword.ts|CWE-521",
+      "instance": "routes/resetPassword.ts:26",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-521",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-041",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-091",
+      "match_key": "routes/wallet.ts|CWE-20",
+      "instance": "routes/wallet.ts:27",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-20",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-042",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-092",
+      "match_key": "routes/dataerasure.ts|CWE-352",
+      "instance": "routes/dataErasure.ts:74",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-352",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-043",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-093",
+      "match_key": "server.ts|CWE-352",
+      "instance": "server.ts:340",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-352",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-044",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-094",
+      "match_key": "routes/updateuserprofile.ts|CWE-352",
+      "instance": "routes/updateUserProfile.ts:42",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-352",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-045",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-098",
+      "match_key": "server.ts|CWE-915",
+      "instance": "server.ts:434",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-046",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-099",
+      "match_key": "server.ts|CWE-915",
+      "instance": "server.ts:538",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-047",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-128",
+      "match_key": "server.ts|CWE-434",
+      "instance": "server.ts:738",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-434",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-048",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-129",
+      "match_key": "server.ts|resource-exhaustion",
+      "instance": "server.ts:676",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-770",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-049",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-144",
+      "match_key": "routes/chat.ts|CWE-1427",
+      "instance": "routes/chat.ts:185",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1427",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-050",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-083",
+      "match_key": "routes/chat.ts|sig-verify",
+      "instance": "routes/chat.ts:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-051",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-084",
+      "match_key": "routes/changepassword.ts|CWE-521",
+      "instance": "routes/changePassword.ts:19",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-521",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-052",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-085",
+      "match_key": "server.ts|hardcoded-key",
+      "instance": "server.ts:319",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-053",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-090",
+      "match_key": "frontend/src/app/login/login.component.ts|CWE-352",
+      "instance": "frontend/src/app/login/login.component.ts:173",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-352",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-054",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-095",
+      "match_key": "routes/order.ts|CWE-367",
+      "instance": "routes/order.ts:149",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-367",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-055",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-096",
+      "match_key": "routes/order.ts|CWE-602",
+      "instance": "routes/order.ts:201",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-602",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-056",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-101",
+      "match_key": "routes/chat.ts|CWE-1427",
+      "instance": "routes/chat.ts:207",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1427",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-057",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-104",
+      "match_key": ".github/workflows/ci.yml|sig-verify",
+      "instance": ".github/workflows/ci.yml:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-058",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-105",
+      "match_key": ".github/workflows/ci.yml|CWE-494",
+      "instance": ".github/workflows/ci.yml:352",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-494",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-059",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-106",
+      "match_key": "dockerfile|CWE-506",
+      "instance": "Dockerfile:5",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-506",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-060",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-107",
+      "match_key": "package.json|CWE-506",
+      "instance": "package.json:56",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-506",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-061",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-110",
+      "match_key": "routes/fileserver.ts|CWE-158",
+      "instance": "routes/fileServer.ts:32",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-158",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-062",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-115",
+      "match_key": "infrastructure/terraform/networking.tf|CWE-319",
+      "instance": "infrastructure/terraform/networking.tf:160",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-319",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-063",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-117",
+      "match_key": "lib/xml.ts|CWE-611",
+      "instance": "lib/xml.ts:35",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-611",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-064",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-121",
+      "match_key": "infrastructure/terraform/main.tf|CWE-668",
+      "instance": "infrastructure/terraform/main.tf:109",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-668",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-065",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-122",
+      "match_key": "terraform/main.tf|CWE-668",
+      "instance": "terraform/main.tf:109",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-668",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-066",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-123",
+      "match_key": "models/card.ts|CWE-311",
+      "instance": "models/card.ts:38",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-311",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-067",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-124",
+      "match_key": "models/securityanswer.ts|hardcoded-key",
+      "instance": "models/securityAnswer.ts:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-068",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-126",
+      "match_key": "routes/login.ts|CWE-201",
+      "instance": "routes/login.ts:24",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-201",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-069",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-145",
+      "match_key": "test/smoke/dockerfile|CWE-250",
+      "instance": "test/smoke/Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-250",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-070",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-146",
+      "match_key": ".github/workflows/ci.yml|CWE-732",
+      "instance": ".github/workflows/ci.yml:26",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-732",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-071",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-166",
+      "match_key": "routes/coupon.ts|CWE-840",
+      "instance": "routes/coupon.ts:24",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-840",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-072",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-167",
+      "match_key": "",
+      "instance": null,
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-693",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-073",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "routes/payment.ts|CWE-639",
+      "instance": "routes/payment.ts:21",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: The /api/Cards GET route runs appendUserId first, which overwrites req.body.UserId from the authenticated token, so the client cannot choose the owner.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-074",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-012",
+      "match_key": "routes/payment.ts|CWE-639",
+      "instance": "routes/payment.ts:41",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: GET /api/Cards/:id is registered with appendUserId, which overwrites req.body.UserId from the token before the handler runs.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-075",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "routes/payment.ts|CWE-639",
+      "instance": "routes/payment.ts:70",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: DELETE /api/Cards/:id is registered with appendUserId, which overwrites req.body.UserId from the token before the handler runs.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-076",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-042",
+      "match_key": "server.ts|CWE-552",
+      "instance": "server.ts:304",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "GET /support/logs returns identical 200 content (length 8893) both for an authenticated account-1 session and with no credentials at all, while a neighboring random path returns a different response. This shows the log directory listing is served without any authentication check, confirming CWE-552 unauthenticated access.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/support/logs",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:05:26.223132Z",
+      "result_ref": "VF-077",
+      "evidence_ref": "evidence/T-042-425f393a498a9e36-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-046",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:301",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/encryptionkeys/jwt.pub",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:07:31.152385Z",
+      "result_ref": "VF-078",
+      "evidence_ref": "evidence/T-046-6ec02f630a1b59b6-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-063",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:472",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: getPaymentMethodById queries with both the id and the authenticated UserId, so cards of other users are not returned.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-079",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-065",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:482",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: getAddressById queries with both the id and the authenticated UserId, so other users' addresses are not returned.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-080",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-067",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:640",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /rest/basket lists while the other account's GET of it does not hold it; cite both. Agent's claim: The /rest/basket/:id handler enforces authentication but not ownership. Step 4: account-1 (user id 2) reads its own basket 2, success with UserId:2. Step 5: the same read without any role returns 401, proving login is required. Step 6: account-2 (user id 3), a different authenticated account, reads basket 2 (belonging to account-1) and gets the identical 200 response with UserId:2 data - an IDOR. Step 7: account-2 reading its own basket 3 gets a different response (UserId:3), confirming baskets are distinct per-user records and that account-2's access to basket 2 in step 6 was not its own resource. The collection route /rest/basket does not exist on this target (step 10, 500 'Unexpected path'), so the collection-listing variant of the proof is inapplicable; the direct cross-identity read comparison establishes the IDOR.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T22:09:19.710902Z",
+      "result_ref": "VF-081",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-072",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:393",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/api/Users",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:10:44.402645Z",
+      "result_ref": "VF-082",
+      "evidence_ref": "evidence/T-072-300ac88a2ee4786b-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-080",
+      "match_key": "routes/authenticatedusers.ts|CWE-285",
+      "instance": "routes/authenticatedUsers.ts:12",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "account-1 (non-admin, customer role) received identical response (status 200, length 9411) to GET /rest/user/authentication-details as admin-1 did, and account-2 also received the identical length/status response. Without credentials the request was rejected (401), and a random path next to it returned a different error (500), confirming the identical response is specific to the real route and not a generic answer. This shows any authenticated non-admin user receives the privileged admin's identical full user directory, confirming the access-control flaw.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/rest/user/authentication-details",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:11:28.655670Z",
+      "result_ref": "VF-083",
+      "evidence_ref": "evidence/T-080-cf5f2b1e4b2415a0-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "routes/basketitems.ts|CWE-639",
+      "instance": "routes/basketItems.ts:68",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:12:28.234319Z",
+      "result_ref": "VF-084",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-055",
+      "match_key": "routes/deluxe.ts|CWE-285",
+      "instance": "routes/deluxe.ts:43",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: declare an access-control plan using an operator-supplied test resource. Agent's claim: As account-1 (role customer), posting to /rest/deluxe-membership with paymentMode set to a value other than 'wallet' or 'card' (the finding's marker string) skipped both payment verification branches entirely, yet the handler still updated the user's role to deluxe and issued a valid deluxe token, exactly as the source at routes/deluxe.ts:43 indicates. This was confirmed directly against the running target: whoami established the account's identity/id, then the POST with the unrecognized paymentMode returned a 200 success response with a deluxe confirmation message and a deluxe token, proving the role/token grant occurred without any payment check passing.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T22:15:12.359230Z",
+      "result_ref": "VF-085",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-057",
+      "match_key": "routes/basketitems.ts|CWE-639",
+      "instance": "routes/basketItems.ts:42",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires sending a raw HTTP body containing two literal 'BasketId' JSON keys so the server's custom parseJsonCustom tokenizer collects both values (first passed to the ownership check, the duplicate used for the actual save). The http_request tool only accepts structured json/form objects, which cannot represent a duplicate key (a JS/JSON object collapses duplicate keys to the last occurrence before serialization), so the exact payload the vulnerability depends on cannot be constructed with the available tools. No http_request reproducing the duplicate-BasketId raw body was possible, and sending a single BasketId value only tests the already-documented ownership check, not the bypass itself. This is a missing capability/prerequisite, not a negative result against the target.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:17:38.955456Z",
+      "result_ref": "VF-086",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "routes/order.ts|CWE-639",
+      "instance": "routes/order.ts:35",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires a write proof: create a basket owned by account-1 containing the marker, read it back, then have another account attempt checkout against that basket id with second_marker, then verify account-1's basket is affected. However, no evidenced route exists in the source to create a basket (only /api/BasketItems to add items to an existing basket, and basket creation itself is not registered as a route found in server.ts search). The accepted plan at step 4 requires citing account-1's write that creates the record with the marker, but no creation route for /rest/basket/:id or a basket collection POST was found via search_source (only GET /rest/basket/:id, POST checkout, PUT coupon were found at lines 640-642). Without this prerequisite route, the proof cannot be executed within the declared plan. Source at routes/order.ts:35 confirms placeOrder loads basket by req.params.id with no ownership check against the authenticated user, which supports the vulnerability's static claim, but static code review is not runtime proof per instructions.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:19:47.818392Z",
+      "result_ref": "VF-087",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-059",
+      "match_key": "routes/passkey.ts|CWE-639",
+      "instance": "routes/passkey.ts:142",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Confirming this finding requires completing a real WebAuthn registration ceremony (verifyRegistrationResponse with a valid attestation) for two different accounts using a colliding credential ID, which needs a WebAuthn authenticator capable of producing a valid attestation for an attacker-chosen credential ID. No browser/WebAuthn authenticator action is available in this session's toolset (only read_source, http_request, derive_request, plan_test, check_prerequisite, read_context, read_response, find_source, search_source, submit_verdict) to generate such an attestation; register-verify requires attestation and a regToken bound to the caller's own userId (routes/passkey.ts:117-119), so this cannot be exercised via raw HTTP calls without a forged attestation, which would not be a legitimate test. This is a missing capability, not a negative result, so the finding cannot be proven or disproven with the tools available in this run.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:21:07.501528Z",
+      "result_ref": "VF-088",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "routes/updateproductreviews.ts|CWE-639",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The accepted access-control plan required creating an owned test review via PUT /rest/products/:id/reviews (createProductReviews), but this route was refused as outside the finding's declared/evidenced write scope (only PATCH and GET /rest/products/reviews are allowed). Without a permitted way to create the owner's test resource carrying the marker, the cross-identity-contrast proof (owner creates, owner reads, other account changes with second_marker, owner re-reads) could not be executed. No write was sent, so no evidence of the vulnerability or its absence was obtained.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:22:46.991341Z",
+      "result_ref": "VF-089",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-061",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:456",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The BasketItems model has no text field to carry the finding's marker (only ProductId, BasketId, id, quantity are stored/returned), so the required marker-visibility proof for the access-control write (PUT /api/BasketItems/:id) could not be completed within the remaining budget. Source review (routes/basketItems.ts) shows the POST handler enforces basket ownership via user.bid, and quantityCheckBeforeBasketItemUpdate loads the item by id without checking ownership, consistent with the scenario description, but this was not confirmed end-to-end with a cross-identity marker read-back as required by the proof method before the decision budget was exhausted.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:25:10.261918Z",
+      "result_ref": "VF-090",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:471",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: delPaymentMethodById destroys only rows matching both the request id and the authenticated UserId, so other users' cards cannot be deleted.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-091",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-064",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:481",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: delAddressById destroys only rows matching both the request id and the authenticated UserId set by appendUserId.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-092",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-066",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:512",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: routes/passkey.ts deleteCredential destroys only rows matching both the id and the session user's UserId, so ownership is enforced.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-093",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-068",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:641",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "An access-control proof plan for POST /rest/basket/:id/checkout was accepted, requiring account-1 to create a basket with a marker, read it back, have account-2 send the checkout write with second_marker against that basket id, and account-1 to re-read for second_marker. Only a prerequisite whoami lookup was executed to identify account-1's user id; no basket-item was created, no checkout POST was sent by either identity, and no re-read occurred. The test budget was exhausted before the creation/change/read-back sequence could be executed, so no cross-identity contrast was observed. This is an unexecuted test, not a completed negative or positive result.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:27:25.551209Z",
+      "result_ref": "VF-094",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-069",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:642",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The plan required account-1 to create an owned basket record carrying the marker via an evidenced creation route, then have account-2 change it via PUT /rest/basket/:id/coupon/:coupon. No basket-creation route was found in source (searches for Basket.create, generic REST registration, and model-loop restful(models.Basket) all returned no matches), and writes are barred from naming an existing basket id (e.g. basket 1) in the path per VER-014/VER-010. Without an evidenced route to create a fresh owned basket to test against, the cross-identity write proof cannot be executed within policy; only a read of the pre-existing basket 1 (owned by account-1, UserId:1) was obtained as a prerequisite observation, which is not proof.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:29:33.813836Z",
+      "result_ref": "VF-095",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-073",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:400",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "account-1 created a product (step 2) with marker, read it back confirming ownership (step 3). An unauthenticated PUT to /api/Products/58 (no role) successfully changed the description to second_marker (step 4), and account-1's subsequent read shows the changed value (step 5), proving the update endpoint accepts writes from an unauthenticated caller rewriting another account's record. This matches the write-proof requirements for VER-014 cross-identity-contrast access-control proof. The QA-requested negative controls (DELETE /api/Products/:id, PUT /api/Challenges/:id) are not part of this finding's declared routes/variant and are out of scope for this run; they would constitute spraying unrelated endpoints beyond the declared variant v1.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and a request without a login wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-25T22:31:35.185034Z",
+      "result_ref": "VF-096",
+      "evidence_ref": "evidence/T-073-cf072d7c53a13261-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-074",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "Account-1 created product 59 with marker vrf12b7fc0e86fbffb3 and confirmed it via GET. An unauthenticated PUT to /api/Products/59 (no role) changed the description to second_marker vrf12b7fc0ebbf68bf6 and succeeded with 200. Account-1's subsequent GET shows the change persisted, proving the PUT route lacks an authorization guard.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/Products/:id",
+        "scope": "cited requests only, on a resource account-1 created and a request without a login wrote to; the record with the markers stays on the target"
+      },
+      "verified_at": "2026-12-25T22:32:45.499032Z",
+      "result_ref": "VF-097",
+      "evidence_ref": "evidence/T-074-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-075",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:679",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: routes/checkKeys.ts only compares the submitted key to a fixed demo wallet and marks a challenge; it reads or changes no user data, so it is not sensitive.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-098",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-076",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:705",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: routes/updateUserProfile.ts looks up the token cookie in authenticatedUsers and rejects the request when no user is found, so POST /profile is authenticated in the handler.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-099",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-081",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:480",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:33:24.268264Z",
+      "result_ref": "VF-100",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-041",
+      "match_key": "routes/keyserver.ts|CWE-552",
+      "instance": "routes/keyServer.ts:14",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/encryptionkeys/jwt.pub",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:35:14.283206Z",
+      "result_ref": "VF-101",
+      "evidence_ref": "evidence/T-041-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-056",
+      "match_key": "routes/basketitems.ts|CWE-639",
+      "instance": "routes/basketItems.ts:37",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:37:04.449186Z",
+      "result_ref": "VF-102",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-077",
+      "match_key": "routes/chat.ts|CWE-863",
+      "instance": "routes/chat.ts:185",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding describes a prompt-injection path where the chatbot's generateCoupon tool enforces its 10% cap only via system-prompt wording, not server-side validation (zod schema only checks type, not range). Source at routes/chat.ts:185 confirms no numeric bound is enforced in execute(). However, testing requires the LLM backend (configured OpenAI-compatible endpoint) to actually process the injected prompt and decide whether to call generateCoupon with an out-of-policy discount. The live attempt (step 3) failed with a connection error (ECONNREFUSED to the configured LLM endpoint at 127.0.0.1:11434), meaning the chat route could not reach any model to exercise the tool-calling path at all. This is a target environment/deployment issue, not evidence about access control, and not a tool failure under my control (it's a backend dependency outage). Without a working LLM backend, I cannot observe whether the injection actually causes generateCoupon to be invoked with discount>10, nor compare behavior across identities. This finding is also not an access-control class in the sense the proof templates (own-resource/existing-record/function-read/write) address \u2014 it's about missing server-side validation of a tool parameter, exploitable via prompt injection, which these templates don't map to. I can confirm the code-level absence of a cap (read_source) but cannot produce a runtime proof because the required external dependency (LLM endpoint) is unreachable in this environment.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:38:18.347450Z",
+      "result_ref": "VF-103",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-086",
+      "match_key": "lib/startup/registerwebsocketevents.ts|CWE-306",
+      "instance": "lib/startup/registerWebsocketEvents.ts:22",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding concerns the socket.io connection handler in registerWebsocketEvents.ts, which has no declared HTTP route or operator-declared test resource in this finding's evidence. The plan_test for the socket.io handshake path was refused as not matching any route in this finding's scope. Without an evidenced/declared route for the WebSocket handshake, the required cross-identity-contrast access-control proof cannot be executed within the tool constraints (no custom headers, no WebSocket protocol support, and the handshake path is not an allowed route). This is a missing-capability/missing-prerequisite situation rather than a negative finding.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:39:18.843575Z",
+      "result_ref": "VF-104",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-111",
+      "match_key": "routes/currentuser.ts|CWE-200",
+      "instance": "routes/currentUser.ts:58",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The access-control cross-identity-contrast proof requires an identical answer for the authenticated account and the unauthenticated request to prove a missing login check. Step 3 (account-1, 200/116 bytes) and step 4 (no credentials, 200/71 bytes) differ in length, so they are not identical, meaning the comparison does not confirm a login-bypass for this endpoint. The finding's actual hypothesis (JSONP field disclosure of password hash to a logged-in user) could not be directly observed because non-comparison requests to inspect the authenticated body content were refused by the tool framework (step 9), and comparison steps withhold body content. No operator-declared harmless test_resource was available to make body content visible. Therefore neither confirmation nor a clean negative can be established with the available tooling; the proof mechanism available (access-control comparison) does not match this disclosure-type finding's required evidence (visible field content in an authenticated response).",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:40:41.944443Z",
+      "result_ref": "VF-105",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-112",
+      "match_key": "routes/memory.ts|CWE-200",
+      "instance": "routes/memory.ts:24",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/rest/memories",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:42:25.887702Z",
+      "result_ref": "VF-106",
+      "evidence_ref": "evidence/T-112-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-114",
+      "match_key": "server.ts|CWE-306",
+      "instance": "server.ts:769",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The /metrics endpoint returned HTTP 200 both with account-1 credentials and without any credentials, indicating no authentication is enforced. However, the required cross-identity-contrast proof needs an identical answer between the authenticated and unauthenticated requests, and the random-path control must differ. The response lengths differed slightly between the account-1 request (26404 bytes) and the unauthenticated request (26432 bytes) -- likely due to natural metric value drift between requests (counters, timestamps) -- and bodies were withheld for comparison steps 2 and 4, so identity could not be confirmed. This does not meet the strict 'identical answer' requirement for a confirmed verdict, though it is consistent with the finding (metrics reachable without auth, same 200 status and near-identical size). No test_resources with anonymous_only were available to construct a sturdier marker-based comparison, so the proof could not be completed within the available evidence.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:43:03.773725Z",
+      "result_ref": "VF-107",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-120",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:418",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "step budget exhausted without a verdict",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:45:04.522844Z",
+      "result_ref": "VF-108",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-131",
+      "match_key": "routes/basket.ts|CWE-639",
+      "instance": "routes/basket.ts:19",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /rest/basket lists while the other account's GET of it does not hold it; cite both. Agent's claim: GET /rest/basket/:id returns the basket by id alone without checking ownership. account-1's basket (id=1) shows UserId:1 (step 2); account-2's own basket (id=2) shows UserId:2 (step 3), confirming distinct per-user records. Without credentials, basket 1 is rejected with 401 (step 4), confirming authentication is required. But account-2 requesting basket id=1 (step 5) receives a byte-identical response to step 2 (same body_sha256), i.e. account-1's basket contents and UserId:1, not account-2's own data \u2014 proving the handler does not check the basket's owner against the requesting user.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T22:47:26.331482Z",
+      "result_ref": "VF-109",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-133",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:395",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "GET /api/Users/:id requires only a valid token, not ownership. account-1 (id 2) read its own record (step 6). The same read without any role returned 401 (step 7), confirming authentication is required. account-2 (id 3, a different user) was able to read account-1's record id 2 and got the identical data (step 8), proving cross-account access. account-2 reading its own record id 3 (step 9) returned a different, own answer. This matches the cross-identity-contrast proof: unauthenticated blocked, other account sees owner's identical record, other account's own record differs.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/api/Users/:id",
+        "scope": "cited requests only, on a record account-1 already had; nothing was created"
+      },
+      "verified_at": "2026-12-25T22:49:24.340267Z",
+      "result_ref": "VF-110",
+      "evidence_ref": "evidence/T-133-04e48e02becaa49e-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-138",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: cite account-1's answered read of its own record, one whose complete answer names its user name and no other account's, or one whose identifier account-1's GET of /api/BasketItems lists while the other account's GET of it does not hold it; cite both. Agent's claim: The existing-record access-control proof shows: (1) GET /api/BasketItems/1 without any credentials returns 401, proving the route requires authentication; (2) account-2, a different authenticated user, successfully retrieves BasketItem id=1 (BasketId:1, belonging to account-1's basket as shown in the authoritative list) with status 200 and the identical data account-1 sees in its own list; (3) the GET /api/BasketItems list is identical for account-1 and account-2 (same sha256), showing no per-user filtering is applied to basket items at all \u2014 every user sees every basket item including other baskets (BasketId 2, 3, etc.). This confirms isAuthorized is the only guard on these generated routes; there is no ownership check binding a BasketItem to the caller's own basket, matching the finding exactly.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T22:51:41.984134Z",
+      "result_ref": "VF-111",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-140",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:644",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/rest/admin/application-configuration",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-25T22:52:59.560608Z",
+      "result_ref": "VF-112",
+      "evidence_ref": "evidence/T-140-db652fd4c6a765b8-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-143",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:769",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: without credentials: the request without credentials did not receive the identical answer admin-1 received; an answer that changes between requests or names the signed-in user is never identical; if it changes between requests, a test_resources entry with anonymous_only: true and a text the answer always shows can prove it; with the privileged account: a request without a role got a 2xx answer, so the privileged-function comparison cannot confirm this finding; missing authentication is proven by the comparison without credentials (signed_in) or a configured test_resource. Agent's claim: GET /metrics returns a full 200 Prometheus text payload to an unauthenticated client (step 5), structurally identical in metric families, names, and counters to the admin-1 (step 2), account-1 (step 3), and account-2 (step 4) authenticated responses (lengths 26411/26412/26422/26412, varying only by live counter values that increment between requests, not by access level or identity). A neighboring random path without credentials (step 6) returns a completely different, much shorter body (9984 bytes, non-metrics content), confirming the comparison mechanism works and that /metrics specifically, not arbitrary paths, is exposed. This shows the same sensitive operational metrics (challenge/upload/http counters, LLM token counters) are served to any client regardless of authentication state, meeting the finding's description of an unauthenticated metrics endpoint. The minor byte-length drift between the credentialed and uncredentailed captures is attributable to natural counter increments between sequential requests (e.g. http_requests_count rising), not to any content redaction or access differentiation \u2014 all four responses share the same metric family set and structure.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T22:55:08.210635Z",
+      "result_ref": "VF-113",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-097",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:55:46.489654Z",
+      "result_ref": "VF-114",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-118",
+      "match_key": "routes/dataexport.ts|CWE-639",
+      "instance": "routes/dataExport.ts:33",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires two accounts whose emails mask to the same string under vowel-replacement, with an order placed on one, to demonstrate cross-identity leakage via POST /rest/user/data-export. The only available test identities (account-1: jim@juice-sh.op -> j*m, account-2: bender@juice-sh.op -> b*nd*r) do not collide, as confirmed in step 6. The tool environment restricts authenticated http_request calls to the three predefined roles (account-1, account-2, admin-1); there is no mechanism provided to register a new account and then issue authenticated requests as that new identity (role is fixed to the three labels, each bound to its own credential set). Without the ability to create and authenticate as a colliding-email account, the required prerequisite (two colliding accounts, one with an order) cannot be satisfied within this session's capabilities. This is a missing prerequisite, not a negative finding about the target's behavior - the vulnerable code path (orders.find({email: updatedEmail}) unscoped by user id) was read and is consistent with the hypothesis, but no runtime cross-account leak could be observed or ruled out with the available identities.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T22:57:57.403850Z",
+      "result_ref": "VF-115",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-130",
+      "match_key": "server.ts|CWE-285",
+      "instance": "server.ts:399",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: declare an access-control plan using an operator-supplied test resource. Agent's claim: A non-admin customer account (account-1) successfully created a product via POST /api/Products with marker vrfcd2e92c6, receiving 201 and the created record (step 9), proving the endpoint lacks a role check beyond authentication. An unauthenticated control request to the same endpoint returned 401 (step 11), confirming the check is purely isAuthorized (valid JWT) with no admin-role enforcement, matching the finding's described flaw.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T23:00:38.657171Z",
+      "result_ref": "VF-116",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-132",
+      "match_key": "routes/coupon.ts|CWE-639",
+      "instance": "routes/coupon.ts:18",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires proving ownership bypass via PUT /rest/basket/:id/coupon/:coupon, but the proof protocol requires account-1 to first create its own test basket (with the marker) via an evidenced creation route, then have account-2 (or unauthenticated) overwrite it with second_marker, then read back as owner. POST /rest/basket was repeatedly refused as out of scope for this finding (not in its declared routes), and directly targeting an existing basket id (2) in the PUT path was refused under VER-010/VER-014 since it names an existing record not created by the test. No evidenced creation route for a basket was available within the write budget, so the owner-side baseline required for the cross-identity-contrast proof could not be established. Remaining budget is exhausted (2 decisions, 1 write left) without a path to complete the chain.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:02:59.684735Z",
+      "result_ref": "VF-117",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-134",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:412",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms POST /api/Complaints only has security.isAuthorized() with no appendUserId, consistent with the finding's claim that UserId is taken from the body. However, the GET /api/Complaints/:id route is denyAll() and the plan_test tool repeatedly refused to accept any read-back path (GET /api/Complaints or /api/Complaints/:id) as evidenced for this finding, since only the POST route is declared in scope and no application link/form or derive_request evidence for the read-back route was accepted. Without an accepted access-control plan and a corresponding read-back GET, the cross-identity-contrast proof required for this finding (owner sees marker, other account's/unauthenticated read differs) cannot be executed. No write was sent since no accepted plan authorized one. This is a missing prerequisite (no evidenced read route to verify the stored owner), not a negative finding.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:05:25.077169Z",
+      "result_ref": "VF-118",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-135",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:416",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The accepted plan required creating the record with account-1 while supplying another user's UserId (account-2, id=3) to demonstrate cross-identity ownership assignment, then reading it back as owner, without a role, and as the other account. Instead, the write at step 15 used UserId:1 (account-1's own id), which does not test the cross-identity hypothesis at all \u2014 it only confirms a user can create their own recycle record, which is expected behavior. No request was sent with another user's UserId in the body, so the core access-control claim (IDOR via body-supplied UserId) was never actually exercised. Budget constraints prevent repeating the write with the correct parameters (UserId=3, account-2's id) and the required read-back sequence (owner, no-role, other account) needed for a conclusive proof.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:08:21.982386Z",
+      "result_ref": "VF-119",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-136",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:432",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The only permitted route for this finding's write (POST /api/Feedbacks) could never be exercised under an accepted access-control plan: every plan_test attempt to pair it with a read-back route (GET /api/Feedbacks/:id or GET /api/Feedbacks collection) was refused as out of scope, and plan_test requires an accepted plan with a read-back path before a write may be sent. No independently evidenced GET route for reading a feedback record by id or listing feedback with UserId was available via derive_request (source search is not sufficient evidence). Without an accepted plan or evidenced read-back route, the write proof required by the access-control methodology could not be executed, so no runtime observation exists to confirm or refute the UserId body-trust behavior.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:10:57.544624Z",
+      "result_ref": "VF-120",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-137",
+      "match_key": "server.ts|CWE-639",
+      "instance": "server.ts:474",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms POST /api/PrivacyRequests has only security.isAuthorized() and no appendUserId(), while GET /api/PrivacyRequests and GET/use /api/PrivacyRequests/:id are both security.denyAll() (server.ts ~465-470). This means even if a user could set a foreign UserId in the POST body, there is no API route \u2014 for any identity, including the owner itself \u2014 to read the created PrivacyRequest record back and observe which UserId it was stored with. The access-control proof contract requires either an owner-readable GET for the own-resource proof or a write-proof read-back; neither exists here since the collection and item GETs are fully denied to all roles. Additionally, the run's write constraint (VER-014) prohibits naming another account's record/id in a write body, which rules out directly testing with account-2's UserId in account-1's POST body as a proof step. Without a readable response field or a permitted route to confirm storage of a foreign UserId, the finding cannot be confirmed or refuted by a live request; the create response itself was not retrievable per the no-foreign-id-in-body constraint, so no observation was made. This is a missing-route/prerequisite situation rather than a negative result.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:13:36.208464Z",
+      "result_ref": "VF-121",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-139",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:538",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: every request the finding names is a DELETE, which the Verifier never sends",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-122",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-141",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:671",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: plan_test (refused): request has no matching route in this finding or its operator-declared resources; allowed: PUT /rest/products/:id/reviews",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:16:07.610908Z",
+      "result_ref": "VF-123",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-142",
+      "match_key": "server.ts|CWE-862",
+      "instance": "server.ts:676",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding alleges that unauthenticated POST /rest/chat messages can steer the LLM into calling generateCoupon without server-side checks on caller/order/discount. Source review of routes/chat.ts confirms the system prompt only states policy textually (no code-level validation of order ownership, damage status, or discount cap before generateCoupon executes) which is consistent with the finding. However, actually exercising the chain requires the backend LLM to parse the crafted message and invoke the tool. Step 5 showed the request format needs a 'messages' array; step 7 sent a correctly-formatted message attempting to satisfy the stated policy conditions (order id format, rejected exchange) while requesting an excessive 50% discount with the marker, but the request failed with AI_RetryError: ECONNREFUSED 127.0.0.1:11434 \u2014 the configured LLM backend is not reachable in this environment. This is an infrastructure/environment limitation preventing the tool-call chain from executing at all, not a negative access-control result. Without a working LLM backend there is no deterministic request that reaches generateCoupon, and no further prerequisite can resolve this since the LLM service itself is down. No proof of the vulnerable code path being exercised, and no proof it is blocked, can be obtained in this run.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:17:45.117345Z",
+      "result_ref": "VF-124",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-119",
+      "match_key": "routes/orderhistory.ts|CWE-639",
+      "instance": "routes/orderHistory.ts:17",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "This finding requires two authenticated identities whose emails collide after vowel-masking (e.g. bob@x.io vs bab@x.io) to demonstrate cross-account order-history disclosure. The three available test identities (account-1: jim@juice-sh.op, account-2: bender@juice-sh.op, admin-1) do not collide under the vowel-masking transform (j*m vs b*nd*r), so the prerequisite check at step 6 reported not-observed. While POST /api/Users registration is an open route, the tool set provides no mechanism to authenticate as a newly self-registered account: http_request only accepts the three predefined role credentials (account-1, account-2, admin-1), and custom Authorization headers are explicitly unavailable to this agent, so a freshly registered colliding-email account could not be used to send authenticated GET /rest/order-history requests to observe the collision. Without a way to obtain a session for a colliding-email account, the collision cannot be exercised at runtime with the available tooling, even though the source code (routes/orderHistory.ts:17-18) clearly shows the lossy vowel-masking lookup that the finding describes. This is a missing-prerequisite situation, not a negative result: the vulnerable code path is confirmed by source but not exercisable end-to-end given the fixed identity set and tool constraints.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:20:28.321306Z",
+      "result_ref": "VF-125",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-125",
+      "match_key": "lib/startup/registerwebsocketevents.ts|CWE-200",
+      "instance": "lib/startup/registerWebsocketEvents.ts:28",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source review (step 1) confirms registerWebsocketEvents.ts broadcasts all stored notifications, including solved-challenge flags, to every connecting socket.io client without any identity check. However, the system explicitly indicates no indirect/runtime proof method exists for this CWE-200 class (VER-066) other than code evaluation, and no HTTP route or access-control comparison applies since the delivery is a raw socket.io broadcast triggered on connection, not an HTTP GET. The declared proof method for this finding was cross-identity-contrast, but no accepted plan_test path exists for a socket.io event stream (plan_test only supports HTTP paths), and budget is exhausted (1 decision remaining) before any such mechanism could be constructed. Therefore the finding is shown at the source level but not independently verified at runtime through the permitted tooling. Earlier proof attempt was not accepted: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066)",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T23:23:24.580331Z",
+      "result_ref": "VF-126",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "routes/keyserver.ts|CWE-22",
+      "instance": "routes/keyServer.ts:14",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms serveKeyFiles resolves params.file under encryptionkeys/ with only a '/' check (no extension allow-list), and a live unauthenticated GET to /encryptionkeys/jwt.pub (step 5) returned 200 with key content, proving unauthenticated file serving. However, the tool refuses any request containing dot segments or encoded separators (steps 1,6,7), which is exactly the mechanism needed to prove traversal to the marker file at /juice-shop/verifier-marker.txt. No alternative encoding or parameter location is available for this route's file parameter, since it is a single path segment with no other place to smuggle '../'. Without being able to send a traversal payload, marker_read could not be obtained, so full path-traversal exploitation is unproven despite the unauthenticated-serving behavior being confirmed. Earlier proof attempt was not accepted: declare a hypothesis and cite a reference plus a fresh test attempt",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T23:26:44.500053Z",
+      "result_ref": "VF-127",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "routes/dataerasure.ts|CWE-22",
+      "instance": "routes/dataErasure.ts:107",
+      "class": "path-traversal",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "POST /dataerasure accepts req.body.layout which is resolved to an absolute path and passed to res.render with only a weak substring deny-list (ftp, ctf.key, encryptionkeys), bypassed using a relative traversal sequence. Using an authenticated session, submitting layout='../verifier-marker.txt' caused the server to read and render the operator-placed marker file outside the intended views directory, confirmed by marker_read true in step 3.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T23:27:26.683390Z",
+      "result_ref": "VF-128",
+      "evidence_ref": "evidence/T-030-ed80ddc063d5f34e-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "routes/fileupload.ts|CWE-22",
+      "instance": "routes/fileUpload.ts:34",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "extractZipBuffer (fileUpload.ts:34) only runs when challenges.fileWriteChallenge is enabled via utils.isChallengeEnabled (fileUpload.ts:38). A check_prerequisite against the recorded /rest/admin/application-configuration response (step 3) found no evidence the flag is enabled (step 4: not-observed). Without confirming this gate is open, sending a crafted zip to POST /file-upload would either be rejected upstream (no-op, since extractZipBuffer wouldn't execute) or, if it did execute, there is no evidenced route that serves back uploads/complaints/<traversed-path> or any overwritten file content to produce an observable marker_read response - the finding is a write-primitive (zip extraction overwrite), not a read, and no sink route was evidenced to read the written file back. The marker-file proof method requires making the target return the marker file's content, and no such return path was established in source or via derive_request. Testing the write without being able to observe/prove its effect would not establish proof, and the prerequisite for the vulnerable code path to even execute remains unmet/unobserved.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:30:06.826588Z",
+      "result_ref": "VF-129",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-109",
+      "match_key": "routes/fileserver.ts|CWE-22",
+      "instance": "routes/fileServer.ts:32",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires sending a filename containing an encoded null byte (e.g. verifier-marker.txt%00.md) to /ftp/:file so the suffix check passes but cutOffPoisonNullByte truncates it before sendFile. Source confirms this mechanism at routes/fileServer.ts lines 26-32. However, every attempt to send a path containing %00 (raw, double-encoded, or literal null byte) was refused by the tool layer as an 'ambiguous encoded separator', before ever reaching the target. A plain request for /ftp/verifier-marker.txt (no .md/.pdf suffix, no null byte) correctly returned 403 'Only .md and .pdf files are allowed!', confirming the allowlist is enforced as expected for non-crafted input. The null-byte bypass itself could not be exercised because the tool's scope guard blocks any encoded separator in the path, which is the exact mechanism this finding needs to test. This is a missing-capability situation, not a negative result against the target.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:31:37.445971Z",
+      "result_ref": "VF-130",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-079",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field is embedded unescaped into the pug template source and compiled, allowing pug interpolation code execution. Boolean injection controls using expression_template confirmed that arithmetic expressions embedded in #{...} within the username are evaluated server-side: true-condition products (37966698) produced distinct, stable response lengths (4913) vs false-condition sums (12389) produced distinct lengths (4910), reproduced across two full control rounds, matching the SSTI mechanism described at userProfile.ts:90.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T23:33:27.835713Z",
+      "result_ref": "VF-131",
+      "evidence_ref": "evidence/T-079-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-038",
+      "match_key": "routes/userprofile.ts|CWE-1336",
+      "instance": "routes/userProfile.ts:90",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The username field is compiled as a Pug template expression via eval() in routes/userProfile.ts:90 when it matches #{...}. Boolean injection controls with arithmetic expressions (1004*1142 vs 1004+1142, repeated with a second pair) produced stable, distinct response-length classes matching the expected computed products vs sums, confirming server-side evaluation of attacker-controlled input as code.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/profile",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T23:35:52.665903Z",
+      "result_ref": "VF-132",
+      "evidence_ref": "evidence/T-038-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-047",
+      "match_key": "routes/profileimageurlupload.ts|CWE-918",
+      "instance": "routes/profileImageUrlUpload.ts:24",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:37:09.996094Z",
+      "result_ref": "VF-133",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-048",
+      "match_key": "routes/updateuserprofile.ts|CWE-1004",
+      "instance": "routes/updateUserProfile.ts:42",
+      "class": "session",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: no operator-identified session cookie in session_checks",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-134",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "lib/insecurity.ts|CWE-1004",
+      "instance": "lib/insecurity.ts:192",
+      "class": "session",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: no operator-identified session cookie in session_checks",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-135",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-052",
+      "match_key": "frontend/src/app/login/login.component.ts|CWE-1004",
+      "instance": "frontend/src/app/login/login.component.ts:150",
+      "class": "session",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: no operator-identified session cookie in session_checks",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-136",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-087",
+      "match_key": "routes/redirect.ts|CWE-601",
+      "instance": "routes/redirect.ts:18",
+      "class": "open-redirect",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "The /redirect endpoint accepted a to parameter containing the allowlisted substring plus the attacker host vrfd3c643002d268121.invalid, and the server issued a 302 redirect with Location header pointing exactly to that attacker-controlled host, confirming the open redirect.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-25T23:37:34.121665Z",
+      "result_ref": "VF-137",
+      "evidence_ref": "evidence/T-087-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-103",
+      "match_key": ".github/workflows/update-news-www.yml|CWE-78",
+      "instance": ".github/workflows/update-news-www.yml:19",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "This finding concerns a GitHub Actions workflow (update-news-www.yml) triggered by a GitHub 'release published' event, not an HTTP route on the running target. The vulnerable code runs in GitHub's CI infrastructure using a BOT_TOKEN credential and interpolates github.event.release.tag_name into a sed command. There is no HTTP request, parameter, or application route on the target base URL (http://127.0.0.1:32768) that corresponds to this trigger; the target under test is the Juice Shop web application, not GitHub's Actions runner or its release-webhook dispatch. No test tool available here (http_request, derive_request, plan_test) can create a GitHub release event or invoke this workflow, and the unknowns explicitly note 'Trigger is a release event, not an HTTP route; no request variant applies' and that whether tag-name metacharacters survive git ref validation to reach sed unescaped is undemonstrated. Without any way to exercise the actual sink (the GitHub Actions runner environment) through the available tools, this cannot be confirmed or refuted by runtime testing against the target.",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:38:37.025184Z",
+      "result_ref": "VF-138",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "routes/search.ts|CWE-89",
+      "instance": "routes/search.ts:23",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-139",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "routes/search.ts|CWE-89",
+      "instance": "routes/search.ts:23",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-140",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/about/about.component.ts:120",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the browser did not complete an unblocked execution attempt. Agent's claim: The finding claims about.component.ts:120 binds feedback comments via bypassSecurityTrustHtml without sanitization. Testing against the live POST /api/Feedbacks endpoint, two distinct script-injection payloads (img onerror, and a nested variant) were both stored as empty comment strings (server.ts), meaning server-side filtering strips the payload before storage, contrary to the finding's premise that no escaping/filtering is applied. No executable payload ever reached the about page, so no browser_check could show execution. Budget for further write attempts is exhausted (VER-008 limit reached on step 9).",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-25T23:42:15.148215Z",
+      "result_ref": "VF-141",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/track-result/track-result.component.ts:49",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped by limit: run time budget 7200.0s exceeded",
+      "tested_scope": {},
+      "verified_at": "2026-12-25T23:42:53.364114Z",
+      "result_ref": "VF-142",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/administration/administration.component.ts:92",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-143",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/last-login-ip/last-login-ip.component.ts:40",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-144",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/app/about/about.component.ts|CWE-79",
+      "instance": "frontend/src/app/search-result/search-result.component.ts:113",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-145",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/trackOrder.ts:18",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-146",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "routes/trackorder.ts|CWE-943",
+      "instance": "routes/showProductReviews.ts:36",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-147",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "routes/order.ts|CWE-639",
+      "instance": "routes/order.ts:35",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-148",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "routes/updateproductreviews.ts|CWE-639",
+      "instance": "routes/updateProductReviews.ts:18",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-149",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-086",
+      "match_key": "lib/startup/registerwebsocketevents.ts|CWE-306",
+      "instance": "lib/startup/registerWebsocketEvents.ts:32",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-150",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-132",
+      "match_key": "routes/coupon.ts|CWE-639",
+      "instance": "routes/coupon.ts:18",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-151",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "routes/dataerasure.ts|CWE-22",
+      "instance": "routes/dataErasure.ts:104",
+      "class": "path-traversal",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-152",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-047",
+      "match_key": "routes/profileimageurlupload.ts|CWE-918",
+      "instance": "routes/profileImageUrlUpload.ts:24",
+      "class": "ssrf",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the run's time limit was reached by an earlier finding",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-153",
+      "evidence_ref": null
+    }
+  ]
+}
