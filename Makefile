@@ -36,6 +36,8 @@
 #   make juice-shop-assess             only the assessment, in Docker; starts no app
 #   make juice-shop-assess-base-url    only the assessment, against the app in Docker:
 #                                      the analyzer gets --base-url; no verifier
+#   make juice-shop-assess ARGS=--sca  the assessment with the check of the app's dependencies;
+#                                      also with -full-test and -assess-base-url
 #   make juice-shop-verify             only the verifier, against results/
 #   make juice-shop-full-test ARGS="--verify-minutes 100"
 #                                      the verification with 100 minutes instead of 120 (standard)

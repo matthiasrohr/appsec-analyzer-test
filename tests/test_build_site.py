@@ -65,6 +65,25 @@ class BuildSite(unittest.TestCase):
                     self.assertTrue((file.parent / unquote(target)).is_file(), f"{file}: {target}")
         self.assertEqual(count, 6 + 1 + 5)  # reports, figure 1 and diagrams; back to the overview; two diagrams
 
+    def test_a_dependency_check_shows_its_result_findings_and_sbom(self):
+        row = "Dependencies: 27 packages with known <b> vulnerabilities to update (F-131) · no reported malware"
+        files = [f"appsec-assessment-{SLUG}.html", f"sbom-{SLUG}.cdx.json"]
+        run = self.publish("20261225-080606_dev_6e960b14", files, {"summary": ["Findings: 131 · High 5", row]})
+        static = re.findall(r"<section.*?</section>", self.index())[1]
+        report = f"{run.relative_to(self.results)}/appsec-assessment-{SLUG}.html"
+        self.assertIn("Dependencies (SCA)</b> 27 packages with known &lt;b&gt; vulnerabilities", static)
+        self.assertIn((f"{report}#f-131", "F-131"), LINK.findall(static))
+        self.assertIn((site.on_github(run / files[1], "blob"), "SBOM"), LINK.findall(static))
+        self.assertFalse((self.site / run.relative_to(self.results) / files[1]).exists())
+        # A run of a feature branch has no report the finding could lead to; a run without the check says nothing.
+        (run / files[0]).unlink()
+        self.assertIn("to update (F-131)", self.index())
+        (run / files[1]).unlink()
+        (run / f"run-{SLUG}.json").write_text(json.dumps({"summary": ["Findings: 130 · High 4"]}))
+        page = self.index()
+        self.assertNotIn("SCA", page)
+        self.assertNotIn("SBOM", page)
+
     def test_the_verification_stands_above_the_static_assessment(self):
         run = self.publish("20261220-080606_dev_4bd36fec",
                            [f"appsec-assessment-{SLUG}.{end}" for end in

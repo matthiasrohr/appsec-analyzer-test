@@ -1632,6 +1632,107 @@ class VerifyMinutes(unittest.TestCase):
                 suite.main()
 
 
+class DependencyCheck(unittest.TestCase):
+    """--sca reaches the analyzer, only where an assessment runs and only a branch that has it."""
+
+    def runner(self, sca):
+        runner = suite.Suite.__new__(suite.Suite)  # no clone, no image build
+        runner.suite = {**suite.load_suite(), "sca": sca}
+        runner.cfg, runner.branch, runner.image, runner.user = runner.suite["analyzer"], "dev", "img", "1000:0"
+        runner.profile, runner.clone, runner.env, runner.rerun = "claude", Path("/clone"), {}, "./run-suite.py"
+        return runner
+
+    def test_the_assessment_gets_the_option_only_when_asked(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(suite, "WORK", Path(tmp)):
+            for sca in (True, False):
+                with mock.patch.object(suite.subprocess, "Popen") as popen, \
+                        mock.patch.object(suite, "new_run_dir", return_value=Path(tmp) / f"run-{sca}"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    popen.return_value.wait.return_value = 1
+                    self.runner(sca).run("vampi", "quick", False, False, suite.Steps([("Assessment", "")]))
+                self.assertEqual("--sca" in popen.call_args.args[0], sca)
+
+    def prepare(self, help_text, *argv):
+        def analyzer(_self, *args, **kwargs):
+            return mock.Mock(stdout=help_text if "--help" in args else "appsec-analyzer x")
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["run-suite.py", *argv, "vampi"]), \
+                mock.patch.object(suite, "isolate_work_dir"), mock.patch.object(suite, "git", return_value="0" * 40), \
+                mock.patch.object(suite, "prepare_clone", return_value=Path("/clone")), \
+                mock.patch.object(suite.Suite, "analyzer", analyzer), \
+                mock.patch.object(suite.Suite, "run", autospec=True,
+                                  return_value=suite.Outcome("vampi", "standard", "failed")) as run, \
+                contextlib.redirect_stdout(out):
+            code = suite.main()
+        return code, run, suite.ANSI.sub("", out.getvalue())
+
+    def test_a_branch_without_the_check_stops_before_the_first_scan(self):
+        code, run, out = self.prepare("--base-url URL  --scan-profile", "--sca")
+        self.assertEqual(code, 2)
+        run.assert_not_called()
+        self.assertIn("has no dependency check", " ".join(out.split()))
+
+    def test_a_scan_names_the_check_and_how_to_continue_with_it(self):
+        _, run, out = self.prepare("--base-url URL  --sca  Check", "--sca")
+        self.assertTrue(run.call_args.args[0].suite["sca"])
+        self.assertTrue(run.call_args.args[0].rerun.endswith(" --sca"))
+        self.assertIn("(--sca)", out)
+        _, run, out = self.prepare("")  # without the option even an old branch runs
+        run.assert_called_once()
+        self.assertNotIn("sca", out)
+
+    def test_it_needs_an_assessment(self):
+        for option in ("--verify-only", "--publish", "--review"):
+            with self.subTest(option=option), \
+                    mock.patch.object(sys, "argv", ["run-suite.py", "--sca", option, "vampi"]), \
+                    contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                suite.main()
+            self.assertIn("--sca applies to assessments", err.getvalue())
+
+    def test_the_summary_keeps_the_whole_wrapped_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            console = Path(tmp) / "console.log"
+            console.write_text("""\
+✓ Security assessment of juice-shop written in 41m · standard
+  Findings     131 · Critical 5 · High 53 · Medium 73
+  Verification 315 check results · 51 with findings
+  Risks        90 · High 30
+               A practice found in several places counts once.
+  Dependencies 1 package reported as malicious, check first (F-130) · 27 packages with known
+               vulnerabilities to update (F-131) · 1 file not or only partly checked
+  Cost         ≈ USD 20.00 at API prices
+               claude-x    100 calls
+  Report       /x/appsec-assessment.html
+""")
+            self.assertEqual(suite.closing_summary(console)[1:], [
+                "Findings: 131 · Critical 5 · High 53 · Medium 73",
+                "Verification: 315 check results · 51 with findings", "Risks: 90 · High 30",
+                "Dependencies: 1 package reported as malicious, check first (F-130) · 27 packages with known "
+                "vulnerabilities to update (F-131) · 1 file not or only partly checked",
+                "Cost: ≈ USD 20.00 at API prices"])
+
+    def test_the_workflow_passes_the_check_only_to_an_assessment(self):
+        text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+        step = text.split("- name: Run the Makefile target", 1)[1].split("        run: |\n", 1)[1]
+        script = textwrap.dedent(step.split("\n\n", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in (("make", 'echo "$@"'), ("git", ":")):
+                stub = Path(tmp) / name
+                stub.write_text(f"#!/bin/sh\n{body}\n")
+                stub.chmod(0o755)
+            for action, sca, passed in (("full-test-browser", "true", True), ("assess", "true", True),
+                                        ("assess-base-url", "true", True), ("verify-browser", "true", False),
+                                        ("check", "true", False), ("full-test", "false", False)):
+                with self.subTest(action=action, sca=sca):
+                    env = {"PATH": f"{tmp}:{os.environ['PATH']}", "RUNNER_TEMP": tmp, "TARGET": f"vampi-{action}",
+                           "SCA": sca, "DEPTH": "quick", "ANALYZER": "dev", "VERIFIER": "main", "DRY_RUN": "false",
+                           "VERIFY_MINUTES": "", "VERIFY_CATEGORY": "all", "VERIFY_FINDINGS": "",
+                           "ANTHROPIC_API_KEY": "", "CLAUDE_CODE_OAUTH_TOKEN": ""}
+                    done = subprocess.run(["bash", "-e", "-c", script], env=env, text=True, capture_output=True)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual("--sca" in done.stdout, passed)
+
+
 class VerifySelection(unittest.TestCase):
     def test_without_the_options_the_verifier_tests_every_finding(self):
         self.assertEqual(suite.verify_selection({}), [])

@@ -86,9 +86,10 @@ DEPTHS = ("quick", "standard", "thorough")
 # files stay in .work.
 EXTRA_FILES = {"console.log": "console-{slug}.log", ".run-issues.json": "run-issues-{slug}.json"}
 SUMMARY_LABELS = ("Verdict", "Findings", "Risks", "Mitigations", "Verification",
-                  "Abuse cases", "Cost")
+                  "Abuse cases", "Dependencies", "Cost")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-SUMMARY_ROW = re.compile(r"\s+(\S.*?)\s{2,}(\S.*)$")
+# The longest labels fill their column, so one space separates them from the value.
+SUMMARY_ROW = re.compile(r"\s+(Verification(?= )|Dependencies(?= )|\S.*?(?=\s{2}))\s+(\S.*)$")
 SEVERITY = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 USD = re.compile(r"USD\s*([0-9]+(?:\.[0-9]+)?)")
 # meta.git in appsec-assessment.yaml: the commit the analyzer cloned and its branch.
@@ -680,8 +681,14 @@ def closing_summary(console: Path) -> list[str]:
     if not heads:
         return []
     summary = [lines[heads[-1]].lstrip("✓ ").strip()]
+    column = 0
     for line in lines[heads[-1] + 1:]:
+        if column and line.startswith(" " * column):
+            summary[-1] += " " + line.strip()  # a long value wraps under its column
+            continue
         row = SUMMARY_ROW.match(line)
+        # Below other rows stand remarks of their own, which do not belong to the value.
+        column = row.start(2) if row and row.group(1) == "Dependencies" else 0
         if row and row.group(1) == "Report":
             break
         if row and row.group(1) in SUMMARY_LABELS:
@@ -1126,6 +1133,10 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
     return sha, count, dest if assessment.is_file() or not verification.is_file() else vdest
 
 
+class MissingOption(Exception):
+    """The analyzer branch does not have an option this run needs."""
+
+
 class Suite:
     def __init__(self, suite: dict, branch: str, container: bool, steps: Steps,
                  profile: str | None = None) -> None:
@@ -1150,6 +1161,10 @@ class Suite:
         self.env = {**{k: v for k, v in os.environ.items() if k != "NO_COLOR"},
                     "PYTHONPATH": str(self.clone), "FORCE_COLOR": "1"}
         self.version = self.analyzer("--version", capture=True).stdout.strip()
+        # Older branches do not have it: said here, not by a scan that fails.
+        if suite.get("sca") and not re.search(r"--sca\b", self.analyzer("assess", "--help", capture=True).stdout):
+            raise MissingOption(f"{branch} {self.commit[:8]} has no dependency check (assess --sca); "
+                                "take a newer branch or leave out --sca")
         steps.end(True, " · ".join(filter(None, (branch, self.version.removeprefix("appsec-analyzer "),
                                                  self.image, steps.elapsed()))))
 
@@ -1242,6 +1257,8 @@ class Suite:
                 "--profile", self.profile, "--assessment-depth", depth,
                 "--budget", str(limit), "--non-interactive", "--console-log", "color",
                 "--slug", slug, *self.cfg.get("args", []), *target.get("args", [])]
+        if self.suite.get("sca"):
+            args.append("--sca")
         if app:
             args += ["--base-url", app.service_url, "--expected-exposure", "internal"]
         if resume:
@@ -1356,6 +1373,7 @@ class Suite:
             "app": {"compose": app.cfg["compose"], "image": app.image} if app else None,
             "budget_usd": limit,
             "profile": self.profile,
+            "sca": bool(self.suite.get("sca")),
             "command": ["appsec-analyzer", *args],
             "started": started.isoformat(timespec="seconds"),
             "finished": finished.isoformat(timespec="seconds"),
@@ -2037,6 +2055,8 @@ def scan_header(suite: dict, name: str, depth: str, assess: bool, verify: bool,
         field("App", paint("none in suite.toml, so no verification", YELLOW))
     elif with_base_url:
         field("App", paint("none in suite.toml, so no --base-url", YELLOW))
+    if assess and suite.get("sca") and not dry_run:
+        field("Dependencies", "versions checked for known vulnerabilities and malware (--sca)")
     budgets = ([f"assessment USD {budget(suite, name, depth):g}"] if assess else []) + \
               ([f"verification USD {cost_limit(suite, name):g}"] if app and verify else [])
     if app and verify and (minutes := verify_minutes(suite, depth)) is not None:
@@ -2316,6 +2336,8 @@ def compact_header(suite: dict, scans: list[tuple[str, str]], depths: list[str],
     limits = sorted({budget(suite, n, d) for n, d in scans})
     each = f"USD {limits[0]:g}" if len(limits) == 1 else f"USD {limits[0]:g} to {limits[-1]:g}"
     field("Depth", f"{', '.join(depths)} · budget {each} per app")
+    if suite.get("sca"):
+        field("Dependencies", "checked too (--sca)")
     profile = getattr(opts, "profile", None)
     if profile and profile != suite["analyzer"]["profile"]:
         field("Profile", profile)
@@ -2603,6 +2625,10 @@ def main() -> int:
                         help="with --container: start the target app in Docker before the assessment "
                              "and pass the analyzer its --base-url, as --verify does, but run no "
                              "verifier; needs [targets.<name>.app] in suite.toml")
+    parser.add_argument("--sca", action="store_true",
+                        help="let the analyzer also check the versions in each target's lockfiles for known "
+                             "vulnerabilities and malware and write an SBOM; no model calls, at most two "
+                             "more findings, and a download of up to a few hundred MB per scan in its container")
     parser.add_argument("--verifier", default="main", metavar="BRANCH",
                         help="verifier branch of the local checkout (default: main)")
     parser.add_argument("--verifier-checkout", type=Path, metavar="PATH",
@@ -2665,6 +2691,8 @@ def main() -> int:
                      "addresses, so only its container reaches the app, on the app's network")
     if opts.verify_only and (opts.resume or opts.container):
         parser.error("--verify-only runs no analyzer; --resume and --container apply to the analyzer")
+    if opts.sca and (opts.verify_only or opts.publish or opts.review):
+        parser.error("--sca applies to assessments; not with --verify-only, --publish or --review")
     if (opts.pause_after or opts.compact) and (opts.verify or opts.verify_only or opts.dry_run
                                                or opts.publish or opts.with_base_url):
         parser.error("--pause-after and --compact apply to assessments only; not with --verify, "
@@ -2687,6 +2715,7 @@ def main() -> int:
         if opts.budget <= 0:
             parser.error("--budget takes an amount above 0")
         suite["budget_override"] = opts.budget
+    suite["sca"] = opts.sca
     if opts.verify_minutes is not None:
         suite["verify_minutes"] = opts.verify_minutes
     if opts.verify_category:
@@ -2817,6 +2846,9 @@ def main() -> int:
     except FileNotFoundError as err:
         prep.end(False, paint(f"{err.filename} not found", RED))
         return 2
+    except MissingOption as err:
+        prep.end(False, paint(str(err), RED))
+        return 2
     except KeyboardInterrupt:  # docker build and git got it too and stopped
         prep.end(False, "interrupted")
         return 130
@@ -2825,6 +2857,8 @@ def main() -> int:
                          + (" --local-verifier" if opts.local_verifier else ""))
     if runner and opts.with_base_url:
         runner.rerun += " --with-base-url"  # a resumed run keeps its HTTPS check
+    if runner and opts.sca:
+        runner.rerun += " --sca"
 
     if opts.compact or opts.pause_after:
         runner.rerun += (" --compact" if opts.compact else "") \

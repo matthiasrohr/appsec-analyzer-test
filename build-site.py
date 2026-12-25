@@ -272,6 +272,17 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
     return len(figures)
 
 
+def dependencies(run: Path, slug: str, manifest: dict, href: str) -> str:
+    """The outcome of the dependency check, with links to its findings in the report; nothing without one."""
+    text = summary(manifest, "Dependencies")
+    if not text:
+        return ""
+    text = html.escape(text)
+    if href:
+        text = re.sub(r"\bF-\d+\b", lambda found: link(f"{href}#{found[0].lower()}", found[0]), text)
+    return f'<p class="small"><b>Dependencies (SCA)</b> {text}</p>'
+
+
 def verdicts(manifest: dict) -> list[tuple[str, str]]:
     return VERDICTS.findall(summary(manifest, "Verdicts"))
 
@@ -346,12 +357,17 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
     if count:
         links.append(link(quote(f"{run.relative_to(RESULTS).as_posix()}/diagrams.html"), f"Diagrams ({count})"))
 
+    sbom = run / f"sbom-{slug}.cdx.json"
+    if sbom.is_file() and not sbom.is_symlink():
+        links.append(link(on_github(sbom, "blob"), "SBOM", "Software bill of materials (CycloneDX), on GitHub"))
+
     text = summary(manifest, "Findings")
     total = re.match(r"\d+", text)
     levels = "".join(f'<span class="{level.lower()}"><b></b>{number} {level}</span>'
                      for level, number in SEVERITIES.findall(text))
     figures = f'<span class="count">{total[0]} findings</span>' if total else ""
     figures += f'<div class="parts small">{levels}</div>' if levels else ""
+    figures += dependencies(run, slug, manifest, href)
     if not href:
         figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev and main '
                     "keep no report.</p>")
