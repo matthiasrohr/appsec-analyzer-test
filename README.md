@@ -426,7 +426,7 @@ Ablauf je Ziel:
 
 1. Den gescannten Commit liest die Suite aus `meta.git` des Assessments und holt den Quellcode dieses Commits nach `.work/sources/<ziel>/<commit>`. Der Verifier bekommt ihn schreibgeschützt mit `--source`.
 2. Läuft die App nicht schon seit dem Assessment, startet `docker compose up --wait` `apps/<ziel>/compose.yaml` unter dem Projektnamen `appsec-suite-<ziel>`. `apps/probe.py` wartet im Netzwerk der App, bis der Pfad `ready` antwortet, und schickt die Anfragen aus `setup`, bei DVWA etwa das Anlegen der Datenbank.
-3. Ist `marker` gesetzt, legt die Suite per `docker cp` eine Datei mit Zufallstoken an diesen Pfad im App-Container. Damit kann der Verifier Path-Traversal nachweisen.
+3. Ist `marker` gesetzt, legt die Suite per `docker cp` eine Datei mit Zufallstoken an diesen Pfad im App-Container. Damit kann der Verifier Path-Traversal nachweisen. Nennt `web_storage`, unter welchem Schlüssel die App ihr Login-Token im Browser ablegt, steht das in der Scope-Datei. Der Beweis-Browser erreicht damit auch Seiten hinter der Login-Prüfung der App.
 4. Den Scope schreibt die Suite für jeden Lauf neu nach `verification/scope.yaml` im Laufverzeichnis, nur für den Besitzer lesbar: `base_url` der App, ein Zeitfenster von 12 Stunden, `environment: local` und gegebenenfalls die Marker-Datei.
 5. Der Verifier-Container läuft mit `--network container:<app>` im Netzwerk-Namespace der App, ohne Capabilities und mit `no-new-privileges`. Er erreicht die App über `127.0.0.1:<port>`, und die App erreicht seinen Callback-Listener für SSRF-Beweise, der nur auf Loopback lauscht.
 6. Nach der Verifikation entfernt `docker compose down --volumes` die App, ebenso nach einem Fehler, nach Ctrl-C oder wenn das Assessment scheitert.
