@@ -5,8 +5,10 @@
 
 import importlib.util
 import json
+import os
 import re
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,7 +22,18 @@ spec.loader.exec_module(site)
 SLUG = "juice-shop-standard"
 ANALYZER = ("https://github.com/appsec-foundry/appsec-analyzer", "AppSec Analyzer")
 VERIFIER = ("https://github.com/appsec-foundry/appsec-verifier", "AppSec Verifier")
+ZONE = os.environ.get("TZ")
 LINK = re.compile(r'<a href="([^"]+)"[^>]*>([^<]+)</a>')
+
+
+def setUpModule():
+    os.environ["TZ"] = "CET-1CEST,M3.5.0,M10.5.0/3"     # as in the workflows
+    time.tzset()
+
+
+def tearDownModule():
+    os.environ.pop("TZ") if ZONE is None else os.environ.update(TZ=ZONE)
+    time.tzset()
 
 
 class BuildSite(unittest.TestCase):
@@ -136,9 +149,15 @@ class BuildSite(unittest.TestCase):
         self.publish("20261221-080606_dev_bbbbbbbb", [f"appsec-assessment-{SLUG}.html"])
         self.publish("20261222-080606_feat+x_cccccccc", manifest={})
         shown, folded = self.index().split('<details class="others">')
-        self.assertIn("2026-12-21 08:06", shown)
+        self.assertIn("2026-12-21 09:06 CET · standard", shown)
         self.assertIn("Other runs (2)", folded)
-        self.assertLess(folded.index("2026-12-22 08:06"), folded.index("2026-12-20 08:06"))
+        self.assertLess(folded.index("2026-12-22 09:06"), folded.index("2026-12-20 09:06"))
+
+    def test_runs_sort_by_their_real_start_when_the_clock_goes_back(self):
+        for hour in ("0030", "0110"):        # 02:30 CEST, then 02:10 CET
+            self.publish(f"20261025-{hour}00_dev_aaaaaaaa", [f"appsec-assessment-{SLUG}.html"])
+        text = self.index()
+        self.assertLess(text.index("2026-10-25 02:10 CET"), text.index("2026-10-25 02:30 CEST"))
 
     def test_the_first_figure_is_linked_under_the_number_in_its_title(self):
         figure = f"appsec-assessment-{SLUG}.figure1.svg"
@@ -179,7 +198,7 @@ class BuildSite(unittest.TestCase):
                                "analyzer": {"branch": "dev", "commit": "b" * 40}, "profile": "codex"},
                      verification={"summary": ["Verdicts: 14 verified"], "verifier": {"branch": "main"}})
         text = self.index()
-        self.assertLess(text.index("2026-12-22 21:42"), text.index("2026-12-20 08:06"))
+        self.assertLess(text.index("2026-12-22 22:42 CET"), text.index("2026-12-20 09:06 CET"))
         for expected in ("123 findings", "52 High", "65 findings", "14 verified", "dev · bbbbbbbb", "codex"):
             self.assertIn(expected, text)
 

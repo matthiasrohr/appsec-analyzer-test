@@ -1,7 +1,9 @@
 """combine-verifications.py: which run's result a finding shows, and which runs count."""
 import importlib.util
 import json
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,17 @@ combine = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(combine)
 
 SLUG = "juice-shop-standard"
+ZONE = os.environ.get("TZ")
+
+
+def setUpModule():
+    os.environ["TZ"] = "CET-1CEST,M3.5.0,M10.5.0/3"     # as in the workflows
+    time.tzset()
+
+
+def tearDownModule():
+    os.environ.pop("TZ") if ZONE is None else os.environ.update(TZ=ZONE)
+    time.tzset()
 
 
 def doc(*rows, digest="d"):
@@ -91,8 +104,8 @@ class Page(unittest.TestCase):
     def test_every_finding_names_its_run_and_a_result_links_to_its_report(self):
         left = [(source("2026-12-22T10:00:00+00:00"), "verifier branch <x>")]
         page = combine.name_runs(self.PAGE, self.FINDINGS, self.KEPT, left, {"T-1": 1, "T-2": 0})
-        self.assertIn("variant · Run 2026-12-22 12:00 UTC</small>", page)
-        self.assertIn("none · Run 2026-12-22 11:00 UTC</small>", page)
+        self.assertIn("variant · Run 2026-12-22 13:00 CET</small>", page)
+        self.assertIn("none · Run 2026-12-22 12:00 CET</small>", page)
         self.assertIn('</p>\n<p><strong>Run:</strong> <a href="verify-1/x.html#t-1-verification">', page)
         self.assertIn("<td>2 selected</td><td>1</td>", page)
         self.assertIn("verifier branch &lt;x&gt;", page)
