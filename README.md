@@ -363,6 +363,8 @@ Die Reports und Diagramme aus `results/` stehen als Website unter <https://matth
 
 `.github/workflows/pages.yml` baut die Seite aus `main`, nach jedem Lauf von `1 Scan and verify` und `4 Clean up old runs` auf `main`, nach einem Push, der `results/` ändert, und von Hand mit `gh workflow run pages.yml`. Einmal nötig ist dafür Settings → Pages → Source: GitHub Actions. GitHub Pages nimmt höchstens 1 GB je Seite; die Größe steht im Log des Builds, und darüber bricht er ab. Dann [alte Läufe löschen](#alte-läufe-löschen).
 
+Die Zeit eines Laufs ist sein Start in deutscher Zeit; der Verzeichnisname enthält dieselbe Zeit in UTC.
+
 `make site` baut dieselbe Seite lokal nach `.work/site/`; `index.html` lässt sich direkt im Browser öffnen.
 
 ## Im Container

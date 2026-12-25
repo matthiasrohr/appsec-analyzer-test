@@ -78,11 +78,11 @@ def choose(docs: list[dict], definite) -> dict[str, int]:
 
 
 def when(source: dict) -> str:
-    """Start of the run as the report prints times: 2026-12-22 11:29 UTC."""
+    """Start of the run as the report prints times, in local time: 2026-12-22 12:29 CET."""
     import datetime as dt
 
-    started = dt.datetime.fromisoformat(source["manifest"]["started"]).astimezone(dt.timezone.utc)
-    return f"{started:%Y-%m-%d %H:%M} UTC"
+    started = dt.datetime.fromisoformat(source["manifest"]["started"]).astimezone()
+    return f"{started:%Y-%m-%d %H:%M %Z}"
 
 
 def sources_html(kept: list[dict], left: list[tuple[dict, str]], chosen: dict[str, int]) -> str:

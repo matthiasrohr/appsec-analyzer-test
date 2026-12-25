@@ -178,7 +178,7 @@ def dollars(amount: float | None) -> str:
 
 
 def when(manifest: dict, directory: Path) -> datetime.datetime | None:
-    """The start of a run in UTC; without one in the manifest, the time in the directory's name."""
+    """The start of a run in UTC, which also sorts the runs; without one in the manifest, the time in the directory's name."""
     try:
         started = datetime.datetime.fromisoformat(manifest["started"])
         return started.astimezone(datetime.timezone.utc)
@@ -192,7 +192,8 @@ def when(manifest: dict, directory: Path) -> datetime.datetime | None:
 
 
 def shown(time: datetime.datetime | None, directory: Path) -> str:
-    return f"{time:%Y-%m-%d %H:%M}" if time else directory.name
+    """The start in the time zone of the system that builds the site; pages.yml sets the one of the scans."""
+    return f"{time.astimezone():%Y-%m-%d %H:%M %Z}" if time else directory.name
 
 
 def tool(manifest: dict, key: str) -> str:
@@ -458,8 +459,7 @@ def build() -> int:
         f'<p class="static"><span class="name">Static Assessment</span><br>{link(*reversed(ANALYZER))} reads the source '
         "code and reports architecture, threats and findings.</p></div>",
         cost_overview(amounts),
-        f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"]),
-        '<p class="small muted">Times are UTC.</p>'])
+        f'<nav>{"".join(names)}</nav>', *(sections or ["<p>No published runs.</p>"])])
     (SITE / "index.html").write_text(page("AppSec Analyzer test reports", body), encoding="utf-8")
     return sum(len(runs) for _, runs in targets)
 
