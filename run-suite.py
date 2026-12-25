@@ -864,7 +864,8 @@ def account_options(app: dict) -> tuple[dict[str, str], list[str]]:
     return env, options
 
 
-def write_scope(outdir: Path, url: str, marker: dict | None, name: str, depth: str) -> Path:
+def write_scope(outdir: Path, url: str, marker: dict | None, name: str, depth: str,
+                web_storage: list[dict] | None = None) -> Path:
     """The verifier's scope for one run: only the app, only for VERIFY_WINDOW.
 
     JSON is valid YAML. The file holds the marker token, which the model never
@@ -883,6 +884,8 @@ def write_scope(outdir: Path, url: str, marker: dict | None, name: str, depth: s
     }
     if marker:
         scope["marker_file"] = marker
+    if web_storage:
+        scope["web_storage"] = web_storage  # the verifier fills in {token}, so no token is written here
     path = outdir / "scope.yaml"
     path.touch(mode=0o600)
     path.write_text(json.dumps(scope, indent=2) + "\n")
@@ -1731,7 +1734,7 @@ class Verifier:
             steps.end(True, ", ".join(done) or "nothing to do")
 
             outdir.mkdir(parents=True)
-            scope = write_scope(outdir, app.url, marker, name, depth)
+            scope = write_scope(outdir, app.url, marker, name, depth, cfg.get("web_storage"))
             env, accounts = account_options(cfg)
             common = ["--assessment", str(assessment), "--scope", str(scope), "--url", app.url,
                       "--profile", self.cfg["profile"], "--non-interactive", "--yes", *accounts]

@@ -150,6 +150,23 @@ class Intrusive(unittest.TestCase):
                 self.assertTrue(verifier.intrusive(name))
 
 
+class WebStorage(unittest.TestCase):
+    """Where the app keeps its login token goes into the verifier's scope, without a token."""
+
+    def scope(self, web_storage):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = suite.write_scope(Path(tmp), "http://127.0.0.1:3000", None, "app", "quick", web_storage)
+            return json.loads(path.read_text())
+
+    def test_declared_storage_is_written_as_is(self):
+        entries = suite.load_suite()["targets"]["juice-shop"]["app"]["web_storage"]
+        self.assertEqual([e["value"] for e in entries], ["{token}"])
+        self.assertEqual(self.scope(entries)["web_storage"], entries)
+
+    def test_an_app_without_it_has_no_entry(self):
+        self.assertNotIn("web_storage", self.scope(None))
+
+
 class ConsoleColours(unittest.TestCase):
     def test_the_local_analyzer_gets_force_color_and_no_no_color(self):
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}), \
