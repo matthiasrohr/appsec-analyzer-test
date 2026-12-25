@@ -1689,27 +1689,38 @@ class DependencyCheck(unittest.TestCase):
                 suite.main()
             self.assertIn("--sca applies to assessments", err.getvalue())
 
-    def test_the_summary_keeps_the_whole_wrapped_result(self):
+    def summary(self, dependencies):
         with tempfile.TemporaryDirectory() as tmp:
             console = Path(tmp) / "console.log"
-            console.write_text("""\
-✓ Security assessment of juice-shop written in 41m · standard
-  Findings     131 · Critical 5 · High 53 · Medium 73
-  Verification 315 check results · 51 with findings
-  Risks        90 · High 30
+            console.write_text(f"""\
+✓ Security assessment of VAmPI written in 12m · standard
+  Findings     20 · Critical 1 · High 13 · Medium 6
+  Risks        15 · Critical 1
                A practice found in several places counts once.
-  Dependencies 1 package reported as malicious, check first (F-130) · 27 packages with known
-               vulnerabilities to update (F-131) · 1 file not or only partly checked
-  Cost         ≈ USD 20.00 at API prices
-               claude-x    100 calls
+  Verification 96 check results · 10 with findings
+               76 not applicable
+  Dependencies {dependencies}
+  Cost         ≈ USD 2.84 at API prices
+               claude-x    49 calls
   Report       /x/appsec-assessment.html
 """)
-            self.assertEqual(suite.closing_summary(console)[1:], [
-                "Findings: 131 · Critical 5 · High 53 · Medium 73",
-                "Verification: 315 check results · 51 with findings", "Risks: 90 · High 30",
-                "Dependencies: 1 package reported as malicious, check first (F-130) · 27 packages with known "
-                "vulnerabilities to update (F-131) · 1 file not or only partly checked",
-                "Cost: ≈ USD 20.00 at API prices"])
+            return suite.closing_summary(console)[1:]
+
+    def test_the_summary_keeps_the_whole_wrapped_result(self):
+        # As the analyzer printed it for VAmPI: it breaks between two parts and drops their separator.
+        self.assertEqual(self.summary(
+            "2 packages with known vulnerabilities to update (F-020) · no reported malware\n"
+            "               1 file not or only partly checked"), [
+                "Findings: 20 · Critical 1 · High 13 · Medium 6", "Risks: 15 · Critical 1",
+                "Verification: 96 check results · 10 with findings",
+                "Dependencies: 2 packages with known vulnerabilities to update (F-020) · no reported malware · "
+                "1 file not or only partly checked", "Cost: ≈ USD 2.84 at API prices"])
+
+    def test_the_reason_of_a_failed_check_stays_one_sentence(self):
+        self.assertIn("Dependencies: not checked: the vulnerability database could not be downloaded and no saved "
+                      "one could be used", self.summary(
+                          "not checked: the vulnerability database could not be downloaded and\n"
+                          "               no saved one could be used"))
 
     def test_the_workflow_passes_the_check_only_to_an_assessment(self):
         text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
