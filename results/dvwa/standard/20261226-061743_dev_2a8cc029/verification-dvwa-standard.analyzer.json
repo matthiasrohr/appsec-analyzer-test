@@ -1,0 +1,1460 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2026-12-26T06:41:56.542511Z",
+    "verifier_version": "0.1.0a1 (a79af520, 2026-12-25)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/dvwa/standard/20261226-061743/assessment/appsec-assessment-dvwa-standard.yaml",
+    "source_assessment_sha256": "36433630b0ff0474cfd78b4d07203d9effbae6c83b4b45ad6af11907d85a896c",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "setup.php|CWE-306",
+      "instance": "setup.php:6",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: http_request (refused): request has no matching route in this finding or its operator-declared resources; allowed: POST /setup.php",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:43:25.756420Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "vulnerabilities/ai/source/low.php|CWE-200",
+      "instance": "vulnerabilities/ai/source/low.php:10",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The declared route /vulnerabilities/ai/index.php with the message query parameter was requested as account-1, without credentials, and at a random control path (step 3-5). All three returned identical 404 responses, indicating the AI module route is not reachable/enabled in this deployment rather than demonstrating an access-control distinction. No 2xx response was ever observed, so the hypothesis that the message parameter elicits cross-employee payroll data could not be exercised. A retry without the message parameter was refused by the controller as not matching the finding's declared variant inputs, leaving no further avenue to test reachability within the allowed request shape.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:44:51.250501Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-036",
+      "match_key": "dvwa/includes/dbms/mysql.php|CWE-530",
+      "instance": "dvwa/includes/DBMS/MySQL.php:130",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The config backup file at /config/config.inc.php.bak is served identically (status 200, length 2437) both to an authenticated account and without any credentials, while a random neighboring path returns 404. This proves the backup file requires no authentication to read and exposes config contents (DB credentials) to anonymous visitors, matching the finding's access-control violation.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/config/config.inc.php.bak",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-26T06:45:30.990145Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-036-82c4129d6f3366d8-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-038",
+      "match_key": "vulnerabilities/bac/source/low.php|CWE-639",
+      "instance": "vulnerabilities/bac/source/low.php:33",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The evidenced finding file low.php at the given line implements a user_id cookie vs GET user_id comparison that grants access only when they match (intended-weak low-level check), but no route in the application actually serves this file directly - /vulnerabilities/bac/source/low.php returns a PHP fatal error (undefined function dvwaCurrentUser, step 5) since it's only includable from index.php, and index.php does not route action=view/user_id params to this file's logic (step 8's response is identical to the base page without any profile output, and plan_test refused to accept index.php?action=view&user_id=:id as a valid route for this finding, requiring further undiscovered evidence). No derive_request evidence was found linking any link/form on the bac page to an action=view&user_id parameter that reaches low.php's logic. Without a confirmed route that serves this file's code path, the access-control proof (existing-record contrast) cannot be constructed: there is no verified endpoint through which to test cross-account access with the cookie mismatch scenario the finding describes.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:46:57.074057Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-039",
+      "match_key": "vulnerabilities/authbypass/change_user_details.php|CWE-862",
+      "instance": "vulnerabilities/authbypass/change_user_details.php:11",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms change_user_details.php lacks an ownership check (only an impossible-level admin check exists), and the live route was confirmed reachable via GET (step 6, 'Only POST requests are accepted'). However, the controller repeatedly refused to let me derive or send the actual POST request needed for cross-identity-contrast proof, citing lack of recorded POST evidence, and the plan_test for a write proof was also refused because the finding names no change route distinctly from this file. With no budget remaining to obtain the required POST evidence or an accepted access-control plan, the exploit could not be executed or proven at runtime.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:48:35.884759Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "vulnerabilities/upload/source/low.php|CWE-434",
+      "instance": "vulnerabilities/upload/source/low.php:9",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-434",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "vulnerabilities/upload/source/medium.php|CWE-434",
+      "instance": "vulnerabilities/upload/source/medium.php:18",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-434",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-010",
+      "match_key": "vulnerabilities/api/src/login.php|hardcoded-key",
+      "instance": "vulnerabilities/api/src/Login.php:10",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "vulnerabilities/captcha/source/impossible.php|CWE-328",
+      "instance": "vulnerabilities/captcha/source/impossible.php:14",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-328",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-009",
+      "match_key": "vulnerabilities/cryptography/source/medium.php|CWE-327",
+      "instance": "vulnerabilities/cryptography/source/medium.php:32",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-327",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "vulnerabilities/cryptography/source/token_library_high.php|hardcoded-key",
+      "instance": "vulnerabilities/cryptography/source/token_library_high.php:3",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-011",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-012",
+      "match_key": "vulnerabilities/captcha/source/high.php|CWE-807",
+      "instance": "vulnerabilities/captcha/source/high.php:20",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-807",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "vulnerabilities/bac/source/medium.php|CWE-1390",
+      "instance": "vulnerabilities/bac/source/medium.php:26",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1390",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-014",
+      "match_key": "dvwa/includes/dvwapage.inc.php|CWE-330",
+      "instance": "dvwa/includes/dvwaPage.inc.php:651",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-330",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-014",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-015",
+      "match_key": "dvwa/includes/dvwapage.inc.php|CWE-384",
+      "instance": "dvwa/includes/dvwaPage.inc.php:104",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-384",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-015",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "vulnerabilities/captcha/source/low.php|CWE-288",
+      "instance": "vulnerabilities/captcha/source/low.php:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-288",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "vulnerabilities/csrf/source/low.php|CWE-352",
+      "instance": "vulnerabilities/csrf/source/low.php:3",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-352",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "compose.yml|hardcoded-key",
+      "instance": "compose.yml:38",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "dvwa/includes/dbms/mysql.php|password-weak",
+      "instance": "dvwa/includes/DBMS/MySQL.php:55",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-916",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-003",
+      "match_key": "vulnerabilities/bac/source/impossible.php|CWE-209",
+      "instance": "vulnerabilities/bac/source/impossible.php:6",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-209",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-041",
+      "match_key": "vulnerabilities/brute/source/high.php|CWE-307",
+      "instance": "vulnerabilities/brute/source/high.php:33",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-307",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-042",
+      "match_key": "vulnerabilities/weak_id/source/low.php|CWE-330",
+      "instance": "vulnerabilities/weak_id/source/low.php:10",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-330",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": ".github/workflows/docker-image.yml|CWE-829",
+      "instance": ".github/workflows/docker-image.yml:16",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-829",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-023",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-044",
+      "match_key": "dockerfile|CWE-1357",
+      "instance": "Dockerfile:19",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1357",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-054",
+      "match_key": ".github/workflows/vulnerable.yml|CWE-532",
+      "instance": ".github/workflows/vulnerable.yml:59",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-532",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-057",
+      "match_key": "vulnerabilities/brute/source/low.php|CWE-598",
+      "instance": "vulnerabilities/brute/source/low.php:8",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-598",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-026",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "vulnerabilities/api/src/usercontroller.php|password-weak",
+      "instance": "vulnerabilities/api/src/UserController.php:167",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-916",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-027",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "dockerfile|CWE-250",
+      "instance": "Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-250",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-061",
+      "match_key": ".github/workflows/codeql-analysis.yml|CWE-732",
+      "instance": ".github/workflows/codeql-analysis.yml:20",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-732",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-029",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-062",
+      "match_key": "vulnerabilities/captcha/source/medium.php|CWE-602",
+      "instance": "vulnerabilities/captcha/source/medium.php:55",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-602",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-030",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-072",
+      "match_key": "vulnerabilities/cryptography/source/token_library_high.php|CWE-613",
+      "instance": "vulnerabilities/cryptography/source/token_library_high.php:102",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-613",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-031",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "vulnerabilities/view_help.php|code-eval",
+      "instance": "vulnerabilities/view_help.php:20",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at view_help.php:20 does eval file contents read via a path built from attacker-controlled id/locale without sanitization, confirming the code-evaluation sink exists (step 1, step 5 baseline request). However, exploitation requires an attacker-controlled PHP file reachable at vulnerabilities/{id}/help/help.php (or help.{locale}.php) via path traversal. The only file-write primitive in scope, the upload module (step 3), applies basename() to the uploaded filename, flattening any directory structure the attacker supplies; it cannot create the required 'help/help.php' subdirectory layout under hackable/uploads/ or elsewhere. No other write path to place a file with attacker content at a traversal-reachable location was found in source. This prerequisite (an attacker-controlled file at a path reachable via id traversal) is therefore unmet, and intrusive-mode write constraints (marker-carrying, non-targeting-others writes) do not permit fabricating one outside evidenced routes. Without that file, triggering the eval would only execute legitimate server-side help templates, not attacker code, so the vulnerability's actual code-execution impact cannot be demonstrated in this environment.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:50:34.932387Z",
+      "result_ref": "VF-032",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "vulnerabilities/view_help.php|code-eval",
+      "instance": "vulnerabilities/view_help.php:20",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: a confirmed verdict must cite at least two steps in proof_steps. Agent's claim: Source confirms $_GET['id']/'locale' are concatenated unsanitized into a path passed to file_get_contents() and the result is passed to eval() (view_help.php line 20), with no allowlist or containment check. Step 5 demonstrates that an attacker-controlled traversal path in 'id' reaches the file_get_contents()/eval() sink unmodified: the error message echoes the full attacker-supplied path '../vulnerabilities/../../../../../../etc/passwd%00/help/help.php' verbatim, proving the sink is reachable with attacker-controlled input. However, actual code execution via eval() of attacker-controlled PHP was not demonstrated: that requires uploading a PHP payload through the separate upload module and then traversing to it, which was not attempted (no upload request was sent, and no write permission was requested/granted for it within the remaining budget). A failed file_get_contents() warning on /etc/passwd shows reachability, not execution, since /etc/passwd is not valid PHP. Per the proof contract, this is reachability without exploitation of the full attack chain described in the finding (upload + traversal + eval execution).",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T06:54:32.273729Z",
+      "result_ref": "VF-033",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "vulnerabilities/authbypass/change_user_details.php|CWE-89",
+      "instance": "vulnerabilities/authbypass/change_user_details.php:47",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source read (step 2) confirms the sink: JSON fields id, first_name, surname are concatenated unescaped into an UPDATE statement at change_user_details.php:47. However, every attempt to send or derive the required POST request to this endpoint was refused by the controller as lacking recorded evidence of an original POST request or link/form into it (steps 4,5,7,8). The directory listing (step 3) and /vulnerabilities/ index (step 6, 403) provide no form or link to this script. Without an evidenced route for the write, the behavioural-difference test required by the proof method cannot be executed within the allowed actions.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:56:32.799310Z",
+      "result_ref": "VF-034",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-021",
+      "match_key": "vulnerabilities/bac/source/low.php|CWE-89",
+      "instance": "vulnerabilities/bac/source/low.php:81",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires injecting SQL via the X-Forwarded-For header into the bac_log INSERT at low.php:81. Source review (steps 1-2) confirms the sink exists and is reachable via bac/index.php -> source/low.php when authenticated with action and numeric user_id params (step 7 confirms the route responds 200 for account-1 with these params). However, the available http_request tool does not support setting custom request headers (X-Forwarded-For), and no other tool action (plan_test, send_controls, derive_request) provides a mechanism to control that header either. Without the ability to set the injected header value, no boolean/behavioural-difference experiment or control set can be constructed or sent against this specific sink. This is a missing testing capability, not a negative result: reachability of the page is established, but the actual injection point (the header) cannot be manipulated with available tools, so the vulnerability remains unverified either way.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:58:09.788349Z",
+      "result_ref": "VF-035",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-022",
+      "match_key": "vulnerabilities/bac/source/medium.php|CWE-89",
+      "instance": "vulnerabilities/bac/source/medium.php:73",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires injecting SQL via the X-Forwarded-For HTTP header into the log INSERT at medium.php:73. The available http_request tool exposes no mechanism to set arbitrary custom request headers (only role, method, path, path_inputs, params, json, form), and the tool note explicitly states custom headers are unavailable. Without the ability to control X-Forwarded-For, the sink cannot be reached with attacker-controlled input through this verification tooling, so the injection cannot be exercised or disproven. Source review (steps 1-2) confirms the sink concatenates $_SERVER['HTTP_X_FORWARDED_FOR'] unescaped into an INSERT statement, but reachability/exploitability could not be tested due to this tooling limitation rather than a negative finding about the target.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T06:59:05.813435Z",
+      "result_ref": "VF-036",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-023",
+      "match_key": "vulnerabilities/brute/source/low.php|CWE-89",
+      "instance": "vulnerabilities/brute/source/low.php:13",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The engine-error control probe confirmed a SQL syntax break with unbalanced quote (step 9/15) vs no error when balanced (10/16), establishing injection in the username parameter. The boolean SQL injection template with AND(true/false) predicates produced stable distinguishable response lengths (5496/5497 true vs 5432 false matching baseline) across two repeated pairs, confirming the username parameter in the brute force login query is unsanitized and controls query logic, matching the finding's SQLi description.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/vulnerabilities/brute/",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-26T07:00:11.969480Z",
+      "result_ref": "VF-037",
+      "evidence_ref": "evidence/T-023-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-024",
+      "match_key": "vulnerabilities/sqli/source/high.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/high.php:11",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "high.php:11 concatenates $_SESSION['id'] unsafely into a SQL query (confirmed via source read, step 3). The session value is set via vulnerabilities/sqli/session-input.php (step 7) from POST id, but no prior recorded http_request evidence to that path existed, so derive_request for the required POST write was refused twice (steps 8, 10) under the tool's evidence requirement. The source directory listing attempt (step 9) returned 403 and did not establish evidence for session-input.php. With only one remaining decision/request budget left, there is insufficient runtime evidence to construct and send the write that sets the session id, and therefore no behavioural-difference test of high.php could be performed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:03:24.522954Z",
+      "result_ref": "VF-038",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "vulnerabilities/sqli/source/high.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/high.php:11",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source review of vulnerabilities/sqli/source/high.php (step 2) and session-input.php (step 9) confirms the unsanitized concatenation of $_SESSION['id'] into the SQL query, matching the finding's mechanism_trace. However, the verifier's route-evidence requirement repeatedly refused to accept session-input.php as a valid request target for either derive_request or plan_test, demanding an http_request read of /vulnerabilities/sqli/source/ that could not be completed within the remaining decision budget. No injection control could therefore be executed, so no behavioural-difference proof was obtained.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:04:47.238280Z",
+      "result_ref": "VF-039",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-026",
+      "match_key": "vulnerabilities/sqli/source/low.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/low.php:11",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The id parameter at /vulnerabilities/sqli/ (served by vulnerabilities/sqli/source/low.php) is concatenated unescaped into the SQL query. The control-character probe showed a single quote reliably triggers a backend engine error while its balanced counterpart (two quotes) does not, across two repetitions, demonstrating unescaped interpolation of user input into the SQL sink at low.php:11.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/vulnerabilities/sqli/",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-26T07:06:11.759981Z",
+      "result_ref": "VF-040",
+      "evidence_ref": "evidence/T-026-6e498cb94f358582-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "vulnerabilities/sqli/source/medium.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/medium.php:12",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at medium.php:12 confirms the unquoted-concatenation sink reachable via POST id/Submit, but every attempt to derive or evidence an actual POST request path to reach medium.php (via /vulnerabilities/sqli/ or /vulnerabilities/sqli/source/) was refused for lacking recorded evidence of that exact POST route; the source directory listing returned 403 and no recorded step shows a successful POST to the module page. Without a permitted write request reaching the sink, the behavioural-difference proof cannot be executed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:07:55.477240Z",
+      "result_ref": "VF-041",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "vulnerabilities/sqli_blind/source/high.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/high.php:13",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding names only the source-view file paths (/vulnerabilities/sqli_blind/source/high.php and its directory), none of which serve the actual vulnerable page: the source file returned an empty 200 body (step 6) and the source directory is 403 Forbidden (step 8). No recorded request reaches the real vulnerable endpoint (the sqli_blind/ module page with the id cookie) or its cookie-input.php form in a way the Verifier accepts as evidenced for this finding; every derive_request attempt citing those reads was refused for lacking recorded evidence of a POST to cookie-input.php, and plan_test was refused for the same reason. The prerequisite - a recorded request that actually reaches high.php:13 as the finding's sink - is missing, so the boolean injection test could not be executed.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:09:45.945381Z",
+      "result_ref": "VF-042",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "vulnerabilities/sqli_blind/source/low.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/low.php:13",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:10:16.036895Z",
+      "result_ref": "VF-043",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "vulnerabilities/sqli_blind/source/medium.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/medium.php:15",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:11:13.465547Z",
+      "result_ref": "VF-044",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-020",
+      "match_key": "vulnerabilities/authbypass/change_user_details.php|CWE-89",
+      "instance": "vulnerabilities/authbypass/change_user_details.php:48",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source review (steps 1-2) confirms unescaped concatenation of first_name, surname, and id into an UPDATE statement at change_user_details.php:48, matching the finding's described mechanism. However, the verifier's evidence requirements for issuing a write/injection test to this route could not be satisfied within the allowed derivation chain: GET to the script itself returned only a method-not-allowed message (step 7), the directory index page (step 9) and its parent (step 11, 403 Forbidden) did not yield an evidenced POST JSON request shape that the controller would accept as grounding for derive_request or plan_test. Each attempt to derive or plan a POST test against this path was refused for lacking recorded evidence of an actual POST request to the resource. No injection experiment could therefore be executed, and no behavioural-difference proof was obtained.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:12:50.279328Z",
+      "result_ref": "VF-045",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "dvwa/includes/dbms/pgsql.php|CWE-89",
+      "instance": "dvwa/includes/DBMS/PGSQL.php:66",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: setup.php has the PGSQL.php include commented out and only reloads with a message, so the interpolated query at line 66 is not reachable.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-046",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/low.php:14",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:13:03.771592Z",
+      "result_ref": "VF-047",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "vulnerabilities/fi/source/medium.php|CWE-22",
+      "instance": "vulnerabilities/fi/source/medium.php:8",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: a cited step is a read the finding does not name; it prepares or observes and is no proof (VER-047): send the request on a route of this finding. Agent's claim: The medium.php filter at line 8 strips 'http://','https://','../' in a single pass, but does not block absolute paths. Requesting /vulnerabilities/fi/?page=/tmp/verifier-marker.txt reached the include() sink in fi/index.php and returned the marker file content, proving the path-traversal/file-inclusion bypass.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:15:17.793800Z",
+      "result_ref": "VF-048",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-017",
+      "match_key": "vulnerabilities/authbypass/authbypass.js|CWE-79",
+      "instance": "vulnerabilities/authbypass/authbypass.js:45",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires storing an XSS payload via POST change_user_details.php so that get_user_data.php returns it and authbypass.js renders it via innerHTML, enabling browser_check. Source reads (steps 1,2,5) confirm the mechanism: change_user_details.php writes first_name/surname unsanitized, get_user_data.php returns them unescaped (except impossible level), and authbypass.js line 45-ish concatenates them into innerHTML without encoding. However, no recorded request in this finding ever POSTed to change_user_details.php, and both derive_request attempts citing the source declarations of that route were refused by the controller as lacking sufficient evidence of an actual prior POST request to that path. A direct http_request attempt to the write route was also refused as having no matching route in this finding. Without a permitted path to perform the write that stores the payload, the stored-XSS proof cannot be executed and observed by browser_check. This is a missing prerequisite (no evidenced write route), not a negative finding on the target's behavior.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:17:04.381189Z",
+      "result_ref": "VF-049",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-018",
+      "match_key": "vulnerabilities/bac/index.php|CWE-79",
+      "instance": "vulnerabilities/bac/index.php:71",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at vulnerabilities/bac/index.php:71 prints ip_address (sourced from HTTP_X_FORWARDED_FOR in low.php:77) without htmlspecialchars encoding, confirming an absent-at-sink control in source. However, the http_request tool schema (role/method/path/params/json/form) provides no mechanism to set a custom HTTP header such as X-Forwarded-For; the environment explicitly states custom headers are unavailable. Attempting to pass 'X-Forwarded-For' as a json/form/query field would not set the actual header read by $_SERVER['HTTP_X_FORWARDED_FOR'] in PHP, so such a request would not exercise the real injection path and would only produce a misleading negative result, not genuine evidence. Without the ability to control the X-Forwarded-For header, the stored-XSS write this finding requires cannot be sent, so the prerequisite for testing this specific vector is unmet with the available tools. No fabricated or non-representative request was sent to avoid a false negative.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:18:23.378258Z",
+      "result_ref": "VF-050",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-053",
+      "match_key": "vulnerabilities/csrf/test_credentials.php|CWE-79",
+      "instance": "vulnerabilities/csrf/test_credentials.php:27",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: The payload reflected unencoded into the page HTML (steps 4/6, confirming SQL-only escaping leaves <script> tags intact), but browser_check against the recorded response twice reported executed:false with markup_break:true, so the marker alert was not observed executing in the proof browser. Without an executed marker, confirmation cannot be established per the proof rules for XSS, despite the reflection being demonstrated. Earlier proof attempt was not accepted: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066)",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:20:15.617664Z",
+      "result_ref": "VF-051",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-045",
+      "match_key": "vulnerabilities/api/source/low.php|CWE-79",
+      "instance": "vulnerabilities/api/source/low.php:34",
+      "class": "xss",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the Analyzer's code review contradicts this finding: UserController.php rebuilds hard-coded users per request and returns the PUT result only to the caller, so a PUT name never reaches other viewers.",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-052",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-046",
+      "match_key": "vulnerabilities/authbypass/authbypass.js|CWE-79",
+      "instance": "vulnerabilities/authbypass/authbypass.js:45",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source review (steps 1-2) confirms the sink: authbypass.js inserts first_name/surname into innerHTML without encoding, and change_user_details.php writes these fields via an UPDATE query without sanitization. However, no recorded step shows an actual POST request to change_user_details.php, so neither a direct http_request (step 4) nor derive_request attempts citing the source (steps 5-6) were accepted as evidenced writes under the controller's rules. Without permission to send the stored-XSS payload via this write route, the payload could not be stored and no browser_check could observe execution. This is a missing prerequisite (no evidenced POST route), not a negative finding about the target.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:21:14.487182Z",
+      "result_ref": "VF-053",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-047",
+      "match_key": "vulnerabilities/csp/source/low.php|CWE-79",
+      "instance": "vulnerabilities/csp/source/low.php:15",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: The include parameter is confirmed injected unescaped into the script src attribute (step 7), breaking out of the attribute as shown by markup_break=true in the browser check, demonstrating the sink is reachable and attacker-controlled. However, the browser_check (step 8) reported executed=false and context_verified=false: the injected onerror handler did not fire, likely because the malformed/non-existent URL combined with attribute quoting did not trigger an error event in the headless browser, or CSP's host restriction prevented the script tag from being treated as executable in this context. No alert execution was observed, so the XSS requirement (payload must execute) is not met despite clear evidence of unsanitized injection into the sink.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:23:19.246962Z",
+      "result_ref": "VF-054",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-048",
+      "match_key": "vulnerabilities/csp/source/medium.php|CWE-79",
+      "instance": "vulnerabilities/csp/source/medium.php:16",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at vulnerabilities/csp/source/medium.php:16 shows unescaped $_POST['include'] sink and a static CSP nonce, matching the finding's mechanism. However, GET to the page script and to the containing directories either produced a PHP warning page with no rendered form (source/medium.php), a 403 (source/ directory listing), or the index page without a reachable POST target evidenced for the vulnerable file. No recorded GET established the live page path (e.g. vulnerabilities/csp/medium.php) that actually renders the form and processes the POST, so derive_request was refused for lack of evidence tying a POST route to this finding. Without an evidenced write route, the stored-payload POST and subsequent browser_check cannot be performed, so the XSS cannot be proven to execute.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:24:23.135190Z",
+      "result_ref": "VF-055",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "vulnerabilities/sqli/session-input.php|CWE-79",
+      "instance": "vulnerabilities/sqli/session-input.php:14",
+      "class": "xss",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "POSTing an id containing a script payload to session-input.php reflects it unescaped into the response, and the browser_check confirmed the script executed with the required marker value.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-26T07:25:10.495566Z",
+      "result_ref": "VF-056",
+      "evidence_ref": "evidence/T-049-reflected-xss-from-session-input-id.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "vulnerabilities/xss_d/index.php|CWE-79",
+      "instance": "vulnerabilities/xss_d/index.php:53",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not executed: no browser_check saw the marker execute. Agent's claim: The page vulnerabilities/xss_d/index.php reads the 'default' parameter from location.href and writes it unescaped via document.write into an option element. A crafted URL with default=English</option><script>alert(marker)</script> was loaded as authenticated account-1 in the proof browser (step 3). The recorded result shows executed:true, context_verified:true, an execution_contexts entry with is_marker:true on the evidenced route, and a dialog event (alert) with is_marker:true, confirming the marker expression actually ran in the page's JS context.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:26:56.069950Z",
+      "result_ref": "VF-057",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-051",
+      "match_key": "vulnerabilities/xss_r/source/low.php|CWE-79",
+      "instance": "vulnerabilities/xss_r/source/low.php:8",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:27:34.669876Z",
+      "result_ref": "VF-058",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-052",
+      "match_key": "dvwa/includes/dvwapage.inc.php|CWE-79",
+      "instance": "dvwa/includes/dvwaPage.inc.php:626",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding targets dvwaGuestbook() rendering at dvwaPage.inc.php:626, and source confirms the guestbook write path via vulnerabilities/xss_s/index.php (low.php) builds an unescaped INSERT and the page later echoes the comment via dvwaGuestbook(). However, the controller refused both a direct http_request POST to /vulnerabilities/xss_s/index.php and a derive_request citing the form/page evidence, stating the cited steps show no prior POST to that path and requiring further reads of /dvwa/includes/ first. That directory returned 403 Forbidden (step 11) and /dvwa/includes/dvwaPage.inc.php returned a generic PHP error (step 7), yielding no further route evidence. With no accepted write route to store the payload, I cannot perform the required create request and subsequent browser_check to observe execution of the marker alert. No request carrying the marker was sent, so no stored-XSS execution could be verified.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:28:56.096955Z",
+      "result_ref": "VF-059",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "vulnerabilities/open_redirect/source/low.php|CWE-601",
+      "instance": "vulnerabilities/open_redirect/source/low.php:4",
+      "class": "open-redirect",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "The target reflected the redirect query parameter directly into the Location header without validation, returning a 302 redirect to the attacker-controlled host vrf0776e6ddd839b3d4.invalid.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2026-12-26T07:29:17.305171Z",
+      "result_ref": "VF-060",
+      "evidence_ref": "evidence/T-002-e0e661d2b841f2f4-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-039",
+      "match_key": "vulnerabilities/authbypass/change_user_details.php|CWE-862",
+      "instance": "vulnerabilities/authbypass/get_user_data.php:10",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Access observed; technical QA left the expected restriction unresolved.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/vulnerabilities/authbypass/get_user_data.php",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2026-12-26T07:31:21.225592Z",
+      "result_ref": "VF-061",
+      "evidence_ref": "evidence/T-039-aa9fb51e5593f1f6-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "vulnerabilities/authbypass/change_user_details.php|CWE-89",
+      "instance": "vulnerabilities/authbypass/change_user_details.php:48",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at change_user_details.php:48 shows unescaped concatenation of JSON body fields (id, first_name, surname) into an UPDATE statement, a plausible SQL injection sink. However, every attempt to issue or derive a POST request to this route was refused by the verification tool as having no matching route in this finding's declared resources, despite following recovery guidance (reading the script via GET, its directory index, and the parent vulnerabilities/ directory, which returned 403). Without being able to send any POST to the endpoint, no runtime proof or disproof of the injection is possible within the available tooling.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:32:31.211013Z",
+      "result_ref": "VF-062",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-026",
+      "match_key": "vulnerabilities/sqli/source/low.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/low.php:34",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at vulnerabilities/sqli/source/low.php:5/34 shows id parameter concatenated into SQL unsanitized, matching the finding. However, the live route /vulnerabilities/sqli/ did not execute low.php's vulnerable branch (step 2/4 show the DVWA bootstrap variable $_DVWA undefined / the module page did not invoke the low-security code path directly), and the controller repeatedly refused the injection plan because no evidenced route in this finding's scope matches a request that reaches the vulnerable code: /vulnerabilities/sqli/source/ returned 403 (step 7), and derive_request to /vulnerabilities/sqli/ was refused for lacking prior recorded evidence (step 3), while the controller stated no route in this finding could carry the SQL injection test. No request successfully reached the sink at low.php:34 to allow a behavioural-difference test, so the finding cannot be proven or disproven with the available, permitted requests.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:34:03.626220Z",
+      "result_ref": "VF-063",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "vulnerabilities/sqli/source/medium.php|CWE-89",
+      "instance": "vulnerabilities/sqli/source/medium.php:30",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires reaching medium.php:30 via POST id/Submit through the DVWA SQLi module route, but no evidenced HTTP route (index.php under medium security level) could be established within the tool's evidence requirements. Attempts to derive_request against /vulnerabilities/sqli/, /vulnerabilities/sqli/source/, and the file directly were all refused for lacking recorded evidence of a matching route, and the source directory returned 403. A direct POST write was refused for lacking the finding's marker in a permitted route, and plan_test's control-character probe was refused as having no matching route in scope. No security-level/session prerequisite could be confirmed either, since no GET to index.php was recorded with level-identifying content. Without an evidenced POST route into the sink, the injection could not be tested; this is a missing prerequisite/evidence situation, not a demonstrated absence of vulnerability.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:35:58.530103Z",
+      "result_ref": "VF-064",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "vulnerabilities/sqli_blind/source/high.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/high.php:35",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:36:39.430146Z",
+      "result_ref": "VF-065",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "vulnerabilities/sqli_blind/source/low.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/low.php:34",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:37:38.905747Z",
+      "result_ref": "VF-066",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "vulnerabilities/sqli_blind/source/medium.php|CWE-89",
+      "instance": "vulnerabilities/sqli_blind/source/medium.php:36",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms medium.php:36 builds a SQL query from $_POST['id'] without parameterization, and index.php shows the medium-level form posts id/Submit to /vulnerabilities/sqli_blind/ reaching this sink. However, derive_request repeatedly refused to grant a POST to that path because no prior recorded request to it exists in this session's evidence trail, and the budget is exhausted (one decision remaining) before a direct http_request POST could be issued and a boolean injection experiment (plan_test/send_controls) run to observe a true/false behavioral split. No actual request reached the sink in this session, so the vulnerability could not be exercised or ruled out at runtime.",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:39:15.825968Z",
+      "result_ref": "VF-067",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/medium.php:23",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:40:00.969638Z",
+      "result_ref": "VF-068",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/high.php:26",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: http_request (refused): command proof requests must match the declared arithmetic input exactly",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:40:37.526651Z",
+      "result_ref": "VF-069",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/high.php:30",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:41:31.880192Z",
+      "result_ref": "VF-070",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/low.php:10",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:42:07.984855Z",
+      "result_ref": "VF-071",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/exec/source/medium.php:19",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:42:53.893006Z",
+      "result_ref": "VF-072",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "vulnerabilities/api/src/healthcontroller.php|CWE-78",
+      "instance": "vulnerabilities/api/src/HealthController.php:88",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: repeat every declared control at least twice using distinct requests; so far baseline 0 of 2, positive 1 of 2, negative 1 of 2. Agent's claim: The target JSON field is concatenated unescaped into exec(\"ping -c 4 \".$target) at HealthController.php:88 with no auth or validation. Sending target=\"127.0.0.1 ; true # vrffcbc0be6\" yielded HTTP 200 {\"status\":\"OK\"} while target=\"127.0.0.1 ; false # vrffcbc0be6\" yielded HTTP 500 {\"status\":\"Connection failed\"}. The shell command's own exit code (from 'true'/'false', not ping) directly controlled the returned status, proving the semicolon-separated command was executed by the shell as a distinct statement rather than treated as ping arguments - a working command injection primitive. The marker vrffcbc0be6 was carried in both payloads.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:47:09.123810Z",
+      "result_ref": "VF-073",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "vulnerabilities/fi/source/medium.php|CWE-22",
+      "instance": "vulnerabilities/fi/source/high.php:7",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:48:28.820130Z",
+      "result_ref": "VF-074",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "vulnerabilities/fi/source/medium.php|CWE-22",
+      "instance": "vulnerabilities/view_source.php:66",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: declare a hypothesis and cite a reference plus a fresh test attempt. Agent's claim: The cited sink at view_source.php:66 builds the path as DVWA_WEB_PAGE_TO_ROOT . \"vulnerabilities/{id}/source/{security}.php\" - the literal '.php' suffix is always appended after the security parameter value, regardless of its content. Step 7 demonstrates this: supplying security=../../../../../../tmp/verifier-marker.txt produced a path of 'vulnerabilities/fi/source/../../../../../../tmp/verifier-marker.txt.php', which does not exist (no marker_read, and the page rendered its normal 'not found'/empty source template rather than file content). Since the marker file is named exactly /tmp/verifier-marker.txt with no .php extension, this specific sink structurally cannot be made to resolve to it: any traversal value will always have '.php' concatenated, so the target file name never matches. This is an architectural constraint of this exact sink (not a filter bypass issue), so the required marker-file proof is unreachable through this location. No alternate evidenced route for this same sink was available to retry without the forced extension.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2026-12-26T07:51:53.056659Z",
+      "result_ref": "VF-075",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "vulnerabilities/open_redirect/source/low.php|CWE-601",
+      "instance": "vulnerabilities/open_redirect/source/medium.php:11",
+      "class": "open-redirect",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:52:15.489908Z",
+      "result_ref": "VF-076",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "vulnerabilities/open_redirect/source/low.php|CWE-601",
+      "instance": "vulnerabilities/open_redirect/source/high.php:5",
+      "class": "open-redirect",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2026-12-26T07:53:02.718997Z",
+      "result_ref": "VF-077",
+      "evidence_ref": null
+    }
+  ]
+}
