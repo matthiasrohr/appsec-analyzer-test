@@ -18,15 +18,15 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: "App. juice-shop, dvwa and vampi can be started and verified; the others, from A to Z, only take the action assess"
+        description: "App. juice-shop, dvwa, vampi and aspgoat can be started and verified; the others, from A to Z, are only assessed"
         type: choice
         default: juice-shop
         options:
           - juice-shop
           - dvwa
           - vampi
-          - androgoat
           - aspgoat
+          - androgoat
           - bookstack
           - crapi
           - dvga
@@ -67,7 +67,7 @@ on:
           - wordpress
           - wrongsecrets
       action:
-        description: "Action. full-test: assessment, then verification · assess: assessment only · assess-base-url: assessment that may look at the running app · verify: verify the assessment in results/ · check: app and logins only"
+        description: "Action. full-test: assessment, then verification, or only the assessment for an app that cannot be started · assess: assessment only · assess-base-url: assessment that may look at the running app · verify: verify the assessment in results/ · check: app and logins only"
         type: choice
         default: full-test
         options: [full-test, assess, assess-base-url, verify, check]
@@ -191,7 +191,9 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Before any model call: without an app in suite.toml there is nothing to start or verify.
+      # Before any model call: without an app in suite.toml there is nothing to start or verify. full-test,
+      # the form's default, then runs as assess; TARGET in GITHUB_ENV replaces the job's for the next steps.
+      # The other actions need the app and are refused.
       - name: Check that the app takes the action
         env:
           APP: ${{ inputs.app }}
@@ -204,7 +206,12 @@ jobs:
           app, action = os.environ["APP"], os.environ["ACTION"]
           if action != "assess" and not targets[app].get("app"):
               able = ", ".join(name for name, target in targets.items() if target.get("app"))
-              sys.exit(f"::error::{app} cannot be started here and only takes the action assess; {action} takes {able}")
+              if action == "full-test":
+                  print(f"::warning::{app} cannot be started here, so it is only assessed, not verified; full-test verifies {able}")
+                  with open(os.environ["GITHUB_ENV"], "a") as file:
+                      file.write(f"TARGET={app}-assess\n")
+                  sys.exit()
+              sys.exit(f"::error::{app} cannot be started here and only takes the actions assess and full-test; {action} takes {able}")
           EOF
 
       - name: Check out the analyzer

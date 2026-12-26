@@ -1936,14 +1936,20 @@ class CompatWorkflow(unittest.TestCase):
     def test_the_scan_workflow_refuses_an_action_the_app_cannot_take(self):
         step = self.scan_workflow().split("- name: Check that the app takes the action", 1)[1]
         script = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n\n", 1)[0])
-        for app, action, taken in (("juice-shop", "full-test", True), ("webgoat", "assess", True),
-                                   ("webgoat", "full-test", False), ("webgoat", "assess-base-url", False),
-                                   ("ghost", "verify", False)):
-            with self.subTest(app=app, action=action):
+        for app, action, taken, target in (
+                ("juice-shop", "full-test", True, ""), ("aspgoat", "full-test", True, ""),
+                ("webgoat", "assess", True, ""), ("webgoat", "full-test", True, "TARGET=webgoat-assess\n"),
+                ("webgoat", "assess-base-url", False, ""), ("ghost", "verify", False, ""),
+                ("ghost", "check", False, "")):
+            with self.subTest(app=app, action=action), tempfile.TemporaryDirectory() as tmp:
+                changed = Path(tmp) / "env"
+                changed.touch()
                 done = subprocess.run(["bash", "-e", "-c", script], cwd=ROOT, text=True, capture_output=True,
-                                      env={**os.environ, "APP": app, "ACTION": action})
+                                      env={**os.environ, "APP": app, "ACTION": action, "GITHUB_ENV": str(changed)})
                 self.assertEqual(done.returncode == 0, taken, done.stderr)
                 self.assertEqual("::error::" in done.stderr, not taken)
+                self.assertEqual("::warning::" in done.stdout, bool(target))
+                self.assertEqual(changed.read_text(), target)
 
     def test_the_workflow_offers_every_phase(self):
         text = (ROOT / ".github" / "workflows" / "compat-run.yml").read_text()

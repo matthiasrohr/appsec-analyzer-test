@@ -390,7 +390,7 @@ Das Image enthält weder Mermaid CLI noch Chrome; die Diagramme im HTML-Report z
 
 ## Verifikation gegen die laufende App
 
-Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das neueste veröffentlichte Assessment des Branches aus `--analyzer` (Default `dev`) unter `results/<ziel>/<tiefe>/`; `make juice-shop-verify ANALYZER=feature/x` prüft also den neuesten Lauf von `feature/x`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa und vampi; `--list` markiert sie mit ✓ unter App.
+Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das neueste veröffentlichte Assessment des Branches aus `--analyzer` (Default `dev`) unter `results/<ziel>/<tiefe>/`; `make juice-shop-verify ANALYZER=feature/x` prüft also den neuesten Lauf von `feature/x`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa, vampi und aspgoat; `--list` markiert sie mit ✓ unter App.
 
 Kurzformen im `Makefile`:
 
@@ -406,7 +406,8 @@ make juice-shop-verify          # nur Verifier, gegen das neueste Assessment von
 make juice-shop-check           # App, Setup und Logins; testet keinen Befund
 make juice-shop-full-test-browser   # wie full-test, Verifier mit Proof-Browser; ebenso -verify-browser, -check-browser
 make juice-shop-publish         # letzten vollständigen Lauf nach results/ und committen
-make vampi-full-test            # die dritte App mit ✓
+make vampi-full-test            # weitere Apps mit ✓
+make aspgoat-full-test
 make webgoat-assess             # Ziel ohne App: nur Assessment
 ```
 
@@ -503,7 +504,7 @@ Unter Actions stehen fünf Workflows, zuerst die zum Starten, zuletzt der automa
 | `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 
-Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa` und `vampi` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch und nehmen nur `assess`, alles andere lehnt der Workflow ab, bevor Kosten entstehen.
+Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi` und `aspgoat` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
 | Aktion | Was läuft |
 | --- | --- |
