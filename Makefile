@@ -57,6 +57,7 @@
 #   make juice-shop-full-test          OWASP Juice Shop: TypeScript, Express, Angular
 #   make dvwa-full-test                DVWA: PHP, MariaDB
 #   make vampi-full-test               VAmPI: Python, Flask REST API
+#   make aspgoat-full-test             AspGoat: C#, ASP.NET Core MVC
 #   make vampi-check                   VAmPI: app, /createdb and logins only
 #   make dvwa-full-test DEPTH=thorough
 #
