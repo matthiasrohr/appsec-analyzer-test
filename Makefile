@@ -58,6 +58,7 @@
 #   make dvwa-full-test                DVWA: PHP, MariaDB
 #   make vampi-full-test               VAmPI: Python, Flask REST API
 #   make aspgoat-full-test             AspGoat: C#, ASP.NET Core MVC
+#   make vulnerable-symfony-full-test  VulnerableSymfony: PHP, Symfony, MySQL
 #   make vampi-check                   VAmPI: app, /createdb and logins only
 #   make dvwa-full-test DEPTH=thorough
 #
@@ -145,7 +146,7 @@ COMPAT_BUDGET ?= 40
 # fails when a target is missing here.
 COMPAT_ALL = \
 	juice-shop dvwa webgoat vulnerableapp nodegoat crapi vampi dvga pygoat \
-	railsgoat govwa oopssec-store aspgoat dvla finbot dvmcp terragoat \
+	railsgoat govwa oopssec-store aspgoat vulnerable-symfony dvla finbot dvmcp terragoat \
 	wrongsecrets androgoat \
 	insecure-spring-app insecure-large-spring-app insecure-python-app insecure-ai-app \
 	dvsa vulnerable-mcp-lab dvrestaurant kubernetes-goat dvwp \

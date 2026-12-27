@@ -187,6 +187,28 @@ login = "/"  # the form on /Account/Login posts to /, and the verifier sends a p
 accounts = [{ user = "admin", password = "admin123" }]
 marker = "/tmp/verifier-marker.txt"
 
+[targets.vulnerable-symfony]
+about = "VulnerableSymfony: PHP, Symfony, MySQL"
+repo = "https://github.com/Secureaks/VulnerableSymfony.git"
+
+# The image has one user account beside the admin; setup registers a second one for access-control
+# checks between users. A successful registration ends on the login form. /local answers only
+# requests from 127.0.0.1, which the verifier's are: that it opens proves no missing check.
+[targets.vulnerable-symfony.app]
+compose = "apps/vulnerable-symfony/compose.yaml"
+service = "app"
+port = 80
+ready = "/login"
+setup = [
+  { path = "/register", form = { username = "user2", email = "user2@user.com", password = "user2", confirmPassword = "user2" }, expect = 'class="login"' },
+]
+accounts = [
+  { user = "user@user.com", password = "user" },
+  { user = "user2@user.com", password = "user2" },
+]
+admin = { user = "admin@admin.com", password = "P@ssw0rd07" }
+marker = "/tmp/verifier-marker.txt"
+
 [targets.dvla]
 about = "Damn Vulnerable LLM Agent: Python, LangChain, LLM agent"
 repo = "https://github.com/ReversecLabs/damn-vulnerable-llm-agent.git"
