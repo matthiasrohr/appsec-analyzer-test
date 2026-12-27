@@ -1,0 +1,98 @@
+# Takes the newest fully verified runs in results/ over to appsec-foundry/appsec-analyzer-examples, one per
+# application and depth (standard, thorough): after every scan, or by hand. Which applications, and what of a
+# run, is decided there, by examples.toml and update-examples.py. It pushes to main of that repository; without
+# a newer run it changes nothing. No model calls.
+#   gh workflow run sync-examples.yml
+#   gh workflow run sync-examples.yml -f dry_run=true
+# Needs the secret EXAMPLES_DEPLOY_KEY, once: the private half of a deploy key with write access to
+# appsec-analyzer-examples and nothing else (README, "Beispiele").
+name: 6 Sync examples
+run-name: "${{ github.event_name == 'workflow_run' && format('after {0}', github.event.workflow_run.display_title) || inputs.dry_run && 'by hand · dry run' || 'by hand' }}"
+
+on:
+  # A scan pushes to results/ with GITHUB_TOKEN, and such a push starts no workflow.
+  workflow_run:
+    workflows: [1 Scan and verify]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would change"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-examples
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.EXAMPLES_DEPLOY_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            echo "::notice::Not synced: the secret EXAMPLES_DEPLOY_KEY is missing, see README, Beispiele"
+          else
+            echo "::error::The secret EXAMPLES_DEPLOY_KEY is missing, see README, Beispiele"
+            exit 1
+          fi
+
+      # main as it is now, not the commit the scan started from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.ready
+        with:
+          ref: main
+          path: suite
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.ready
+        with:
+          repository: appsec-foundry/appsec-analyzer-examples
+          ref: main
+          path: examples
+          ssh-key: ${{ secrets.EXAMPLES_DEPLOY_KEY }}
+
+      - name: Take the newest runs over
+        if: steps.key.outputs.ready
+        working-directory: examples
+        run: |
+          status=0
+          python3 update-examples.py --results ../suite/results > ../output.txt 2>&1 || status=$?
+          { echo '```'; cat ../output.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Commit and push
+        if: steps.key.outputs.ready
+        working-directory: examples
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The examples are up to date." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git diff --cached --shortstat | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = true ]; then
+            echo "Dry run, nothing pushed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          runs=$(sed -nE 's/^([a-z0-9-]+ [a-z]+): new, ([^:]+): .*/\1 \2/p' ../output.txt)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "examples: sync from appsec-analyzer-test" --message "${runs:-README only}"
+          git push --quiet origin HEAD:main
+          echo "Pushed $(git rev-parse --short HEAD) to $(git remote get-url origin)" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -367,6 +367,24 @@ Die Zeit eines Laufs ist sein Start in deutscher Zeit; der Verzeichnisname enth�
 
 `make site` baut dieselbe Seite lokal nach `.work/site/`; `index.html` lässt sich direkt im Browser öffnen.
 
+## Beispiele
+
+[appsec-analyzer-examples](https://github.com/appsec-foundry/appsec-analyzer-examples) zeigt ausgewählte Apps öffentlich als Beispiele. `.github/workflows/sync-examples.yml` übernimmt nach jedem Lauf von `1 Scan and verify` auf `main` je App den neuesten Lauf in standard und den neuesten in thorough, falls es sie gibt, und pusht direkt auf `main` dort. Infrage kommen nur Läufe der Analyzer-Branches `dev` und `main` mit HTML-Report und einer Verifikation aller Findings. Ein neuerer Lauf ersetzt den alten unter denselben Dateinamen; ein Beispiel bleibt stehen, wenn sein Lauf hier gelöscht wird. Welche Apps dabei sind, steht dort in `examples.toml`. Von Hand:
+
+```sh
+gh workflow run sync-examples.yml -f dry_run=true    # nur zeigen, was sich ändern würde
+gh workflow run sync-examples.yml
+```
+
+Einmal nötig ist ein Deploy Key, der nur in das Examples-Repo schreiben darf. Ohne ihn überspringt der Workflow den Sync nach einem Scan mit einem Hinweis.
+
+```sh
+ssh-keygen -t ed25519 -N "" -C sync-examples -f sync-examples
+gh repo deploy-key add sync-examples.pub --allow-write --title sync-examples -R appsec-foundry/appsec-analyzer-examples
+gh secret set EXAMPLES_DEPLOY_KEY -R matthiasrohr/appsec-analyzer-test < sync-examples
+rm sync-examples sync-examples.pub
+```
+
 ## Im Container
 
 `--container` führt den Analyzer in seinem eigenen Image aus, gebaut aus dessen `Dockerfile` (siehe `docs/container.md` im Analyzer). Die Suite baut es vor den Scans aus dem Klon in `.work/analyzer/<branch>` und taggt es als `appsec-analyzer-suite:<commit>`; Docker übernimmt unveränderte Schichten aus dem Cache. Ergebnisse prüfen, ablegen und committen läuft weiter auf dem Host. Der Container sieht nur das Verzeichnis seines Laufs, unter demselben Pfad, und läuft ohne Capabilities und mit `no-new-privileges`.
@@ -504,6 +522,7 @@ Unter Actions stehen fünf Workflows, zuerst die zum Starten, zuletzt der automa
 | `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
 | `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
+| `6 Sync examples` | übernimmt die neuesten verifizierten Läufe als [Beispiele](#beispiele) | nach jedem Scan, von Hand | nein | Commit in [appsec-analyzer-examples](https://github.com/appsec-foundry/appsec-analyzer-examples) |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
