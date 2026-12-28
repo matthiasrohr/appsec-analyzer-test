@@ -525,7 +525,7 @@ Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and ver
 | `verify` | nur die Verifikation eines Assessments aus `results/` |
 | `check` | App, Setup und Logins; prüft kein Finding |
 
-`full-test`, `verify` und `check` laufen mit Proof-Browser, den der Verifier für den Nachweis von XSS braucht. Wer ohne Browser im Container testen will, nimmt den Haken bei `browser` heraus. Mit einem Haken bei `sca` prüft das Assessment auch die Abhängigkeiten der App (`--sca`, siehe [Aufruf](#aufruf)); bei `verify` und `check` wirkt er nicht. Ergebnis, Findings und Kosten eines Laufs stehen auf seiner Übersichtsseite.
+`full-test`, `verify` und `check` laufen mit Proof-Browser, den der Verifier für den Nachweis von XSS braucht. Wer ohne Browser im Container testen will, nimmt den Haken bei `browser` heraus. Das Assessment prüft auch die Abhängigkeiten der App (`--sca`, siehe [Aufruf](#aufruf)), solange der Haken bei `sca` gesetzt ist, wie es voreingestellt ist; bei `verify` und `check` wirkt er nicht. Für einen Analyzer-Branch, der `--sca` nicht kennt, muss er heraus. Ergebnis, Findings und Kosten eines Laufs stehen auf seiner Übersichtsseite.
 
 Der Workflow `.github/workflows/scan-suite.yml` führt ein Make-Ziel auf einem GitHub-Runner aus, mit `--commit`, und pusht die Ergebnis-Commits auf den Branch, auf dem er lief. Start unter Actions → `1 Scan and verify` oder mit:
 
