@@ -73,6 +73,8 @@ RUN_NAME = re.compile(r"[0-9]{8}-[0-9]{6}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 # Runs of other analyzer branches publish only data: no HTML, Markdown, PDF or diagrams.
 FULL_BRANCHES = ("dev", "main")
+# A verification by another verifier branch is a trial: it goes beside the full one. combine-verifications.py has the same.
+FULL_VERIFIER_BRANCHES = ("dev", "main")
 REPORT_SUFFIXES = (".html", ".md", ".svg", ".pdf")
 # After a complete assessment, appsec-analyzer export writes these formats, one call each; the
 # HTML report comes from assess --html. The run keeps them in EXPORT_DIR, named with the slug.
@@ -1104,10 +1106,10 @@ def publish_run(run: Path, name: str, depth: str) -> tuple[str, int, Path]:
                  f"Depth: {depth}, budget USD {manifest['budget_usd']}, profile {manifest['profile']}"]
     if verification.is_file():
         manifest = json.loads(verification.read_text())
-        # A verification of selected findings, or by a verifier branch other than main, is no
+        # A verification of selected findings, or by a verifier branch other than dev and main, is no
         # replacement for the full one of its assessment: it goes beside it.
         selection = manifest.get("selection")
-        trial = manifest["verifier"]["branch"] != "main"
+        trial = manifest["verifier"]["branch"] not in FULL_VERIFIER_BRANCHES
         vdest = dest / f"{PARTIAL_PREFIX}{run.name}" if selection or trial else dest
         count += len(publish_verification(verification.parent, vdest, slug, full)) + 1
         shutil.copyfile(verification, vdest / verification.name)
@@ -1649,7 +1651,7 @@ class Verifier:
         results = assessment.parent
         manifest = json.loads(manifests(outdir.parent, slug)[1].read_text())
         published = [p for p in results.glob(f"**/run-verification-{slug}.json") if p.is_file()]
-        if manifest["verifier"]["branch"] != "main" or not published \
+        if manifest["verifier"]["branch"] not in FULL_VERIFIER_BRANCHES or not published \
                 or not assessment.with_suffix(".html").is_file():
             return ""
         name = f"{PARTIAL_PREFIX}{outdir.parent.name}" if manifest.get("selection") else "."
@@ -2633,8 +2635,8 @@ def main() -> int:
                         help="let the analyzer also check the versions in each target's lockfiles for known "
                              "vulnerabilities and malware and write an SBOM; no model calls, at most two "
                              "more findings, and a download of up to a few hundred MB per scan in its container")
-    parser.add_argument("--verifier", default="main", metavar="BRANCH",
-                        help="verifier branch of the local checkout (default: main)")
+    parser.add_argument("--verifier", default="dev", metavar="BRANCH",
+                        help="verifier branch of the local checkout (default: dev)")
     parser.add_argument("--verifier-checkout", type=Path, metavar="PATH",
                         help="verifier checkout to clone (default: [verifier] checkout in suite.toml)")
     parser.add_argument("--local-verifier", action="store_true",

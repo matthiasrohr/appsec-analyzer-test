@@ -73,6 +73,10 @@ class Sources(unittest.TestCase):
         self.assertEqual([reason for _, reason in left],
                          ["another app image", "another state of the assessment", "verifier branch claude/x"])
 
+    def test_runs_of_verifier_dev_and_main_count_together(self):
+        runs = [source("2026-12-22T11:00:00+00:00", branch="main"), source("2026-12-22T12:00:00+00:00", branch="dev")]
+        self.assertEqual(combine.usable(runs, "d"), (runs, []))
+
     def test_a_new_full_verification_replaces_the_published_one_and_a_selection_does_not(self):
         with tempfile.TemporaryDirectory() as tmp:
             results, run = Path(tmp) / "results", Path(tmp) / "verification"
