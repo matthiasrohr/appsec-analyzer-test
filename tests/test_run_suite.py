@@ -1289,6 +1289,9 @@ class ReviewContext(unittest.TestCase):
         self.assertEqual(self.run_combined()[1].call_args.args[0][:2],
                          ["/venv/bin/python", str(suite.COMBINE_SCRIPT)])
 
+    def test_a_run_of_verifier_dev_is_combined_as_one_of_main(self):
+        self.run_combined(branch="dev")[1].assert_called_once()
+
     def test_no_combined_report_for_a_trial_a_first_verification_or_without_the_html_report(self):
         for case in ({"branch": "claude/x"}, {"published": False}, {"page": False}):
             with self.subTest(case):
@@ -1988,7 +1991,7 @@ class CompatWorkflow(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
         block = text.split("      verifier:\n", 1)[1].split("      verify_minutes:", 1)[0]
         self.assertIn("type: string", block)
-        self.assertIn("default: main", block)
+        self.assertIn("default: dev", block)
         check = text.index("Check the verifier branch name")
         self.assertLess(check, text.index("ref: ${{ inputs.verifier }}"))
         self.assertLess(check, text.index("VERIFIER: ${{ inputs.verifier }}", check + 1))

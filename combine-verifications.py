@@ -9,8 +9,8 @@ since appsec-verifier writes the report. By hand, for results that are published
 
 Each finding shows the result of one run: of the runs with a definite, checked verdict the newest;
 without one, the newest that tested it; otherwise the newest that lists it. It starts no test, makes
-no model call and changes no other report. Runs of other verifier branches than main, of another
-assessment or against another app image are left out.
+no model call and changes no other report. Runs of other verifier branches than dev and main, of
+another assessment or against another app image are left out.
 """
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 
 ROW = re.compile(r"<tr\b.*?</tr>", re.S)
+# As in run-suite.py, which this script does not import: it runs in the verifier's image or venv.
+FULL_VERIFIER_BRANCHES = ("dev", "main")
 CONTEXT = re.compile(r'(<small class="ver-context">.*?)(</small>)', re.S)
 
 
@@ -46,13 +48,13 @@ def load_sources(results: Path, slug: str, run: Path | None = None, name: str = 
 
 
 def usable(sources: list[dict], digest: str) -> tuple[list[dict], list[tuple[dict, str]]]:
-    """The sources that describe the same test as the newest one of verifier main, and the others with the reason."""
+    """The sources that describe the same test as the newest one of verifier dev or main, and the others with the reason."""
     kept, left = [], []
     image = next((s["manifest"]["app"]["image"] for s in reversed(sources)
-                  if s["manifest"]["verifier"]["branch"] == "main"), None)
+                  if s["manifest"]["verifier"]["branch"] in FULL_VERIFIER_BRANCHES), None)
     for source in sources:
         manifest = source["manifest"]
-        if manifest["verifier"]["branch"] != "main":
+        if manifest["verifier"]["branch"] not in FULL_VERIFIER_BRANCHES:
             left.append((source, f"verifier branch {manifest['verifier']['branch']}"))
         elif source["doc"]["meta"].get("source_assessment_sha256") != digest:
             left.append((source, "another state of the assessment"))

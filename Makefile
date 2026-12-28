@@ -128,7 +128,7 @@ ANALYZER ?= dev
 # run in the container that -assess and -full-test use; start them with ./run-suite.py, see README.md.
 PROFILE ?=
 PROFILE_ARG = $(if $(PROFILE),--profile $(PROFILE))
-VERIFIER ?= main
+VERIFIER ?= dev
 # Extra run-suite.py options, as the GitHub workflow passes them.
 ARGS ?=
 # make compat: the targets or patterns, the phase to stop after and the depth.
