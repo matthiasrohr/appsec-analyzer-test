@@ -584,6 +584,32 @@ CONSOLE = """\
 13:23:35  8/8 Finalization      done       100%      33m          6m55s · report published · ≈ USD 2.44 · USD 17.39 of 20.00 used at API prices
 13:40:00  6/8 Consolidation     done       ~81%      45m     ~6m  1m02s · after the resume · ≈ USD 0.50 · USD 14.51 of 20.00 used at API prices
 """
+# The coloured form, whose columns and wrapped lines differ.
+COLOURED_CONSOLE = """\
+\x1b[90m11:09:11\x1b[0m  \x1b[32m✓\x1b[0m \x1b[13G\x1b[32;1mReconnaissance done\x1b[0m     1 repository · ≈ USD 0.16    1m23s    ~3%
+                                                      105k tokens
+                                                      total USD 0.16 of 30.00 used at API prices
+11:30:47  ✓ Survey done                               100 findings · 9 components · ≈ USD 10.59           15m54s   ~40%
+11:39:33  ✓ Threat analysis done                      Survey 15m54s · Verify 8m26s · 9 components         23m48s   ~76%
+                                                      survey 1, verification 3) · ≈ USD 16.20
+                                                      total USD 17.68 of 30.00 used at API prices
+
+11:53:20  ✓ Consolidation done                        134 of 167 findings in the report                   1h02m07s ~81%
+12:04:03  ✓ Finalization done                         report published                                     9m37s   100%
+                                                      management summary 1) · ≈ USD 1.87 · 944k tokens
+✓ Security assessment of juice-shop written in 57m · standard · claude-sonnet-5-5
+
+  Verdict      critical security concerns
+  Findings     137 · 71 risks, counting a repeated practice once
+               Critical   9  ━━━                         3 risks
+               High      63  ━━━━━━━━━━━━━━━━━━━━━━━━   29 risks
+               Medium    64  ━━━━━━━━━━━━━━━━━━━━━━━━   39 risks
+               Low        1  ━                           0 risks
+  Fix first    5 mitigations (P1) · then 48 P2 · 92 P3
+  Verification 270 check results · 37 with findings
+  Cost         ≈ USD 23.33 at API prices · 257 model calls
+  Report       /x/appsec-assessment.html
+"""
 
 VERIFICATION_MD = """\
 ## Summary
@@ -614,6 +640,43 @@ class ResultsOfARun(unittest.TestCase):
             {"name": "Threat analysis", "seconds": 961, "usd": 11.62},
             {"name": "Consolidation", "seconds": 62, "usd": 0.5},
             {"name": "Finalization", "seconds": 415, "usd": 2.44}])
+
+    def test_phases_of_a_coloured_log_with_the_cost_on_the_line_or_below(self):
+        self.assertEqual(suite.analyzer_phases(self.write(COLOURED_CONSOLE)), [
+            {"name": "Reconnaissance", "seconds": 83, "usd": 0.16},
+            {"name": "Threat analysis", "seconds": 1428, "usd": 16.2},
+            {"name": "Consolidation", "seconds": 3727, "usd": None},
+            {"name": "Finalization", "seconds": 577, "usd": 1.87}])
+
+    def test_the_coloured_closing_summary_gives_the_rows_of_the_plain_one(self):
+        self.assertEqual(suite.closing_summary(self.write(COLOURED_CONSOLE)), [
+            "Security assessment of juice-shop written in 57m · standard · claude-sonnet-5-5",
+            "Verdict: critical security concerns", "Findings: 137 · Critical 9 · High 63 · Medium 64 · Low 1",
+            "Risks: 71 · Critical 3 · High 29 · Medium 39",
+            "Mitigations: 145 · 5 fix first (P1) · 48 P2 · 92 P3",
+            "Verification: 270 check results · 37 with findings", "Cost: ≈ USD 23.33 at API prices · 257 model calls"])
+
+    def test_a_coloured_summary_without_risks_of_their_own_or_urgent_mitigations(self):
+        self.assertEqual(suite.closing_summary(self.write(
+            "✓ Security assessment of demo written in 3m\n\n"
+            "  Findings     2\n               Medium     2  ━━━━━━━━\n  Mitigations  2 · 1 P2 · 1 P3\n")), [
+                "Security assessment of demo written in 3m", "Findings: 2 · Medium 2", "Mitigations: 2 · 1 P2 · 1 P3"])
+
+    def test_the_verifier_rows_are_the_same_with_and_without_colour(self):
+        verdicts = "Verdicts: 15 verified · 2 undecided · 66 unsupported or incomplete"
+        run = "Run: 2h00m · 610 model calls · $12.25 of $30.00 at API prices"
+        self.assertEqual(suite.verifier_summary(self.write(
+            "  Usage            3 of 4 accounts\n\x1b[1mVerification finished in 2h00m\x1b[0m\n\n"
+            "  \x1b[90mVerdicts                 \x1b[0m \x1b[31m15 verified\x1b[0m\n"
+            "                             2 undecided\n                            66 unsupported or incomplete\n"
+            "  Review                    T-050 (2 open evidence issues)\n"
+            "                            T-040 (Technical QA needs attention)\n"
+            "  Usage                     610 model calls · $12.25 of $30.00 at API prices\n"
+            "  Status                    Partial\n")), [verdicts, run])
+        self.assertEqual(suite.verifier_summary(self.write(
+            "  Run           : 2h00m · 610 model calls · $12.25 of $30.00 at API prices\n"
+            "  Verdicts      : 15 verified · 2 undecided ·\n                  66 unsupported or incomplete\n")),
+            [run, verdicts])
 
     def test_no_phases_without_a_console_log(self):
         self.assertEqual(suite.analyzer_phases(Path("/nonexistent/console.log")), [])

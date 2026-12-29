@@ -1,0 +1,1256 @@
+meta:
+  schema_version: 1
+  generated: '2026-12-29T15:01:19.373590Z'
+  verifier_version: 0.1.1.dev0 (bcd07201, 2026-12-29)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 55
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/20261229-100643_dev_08fee4e8/appsec-assessment-juice-shop-standard.yaml
+  source_assessment_sha256: 4f6c7cdaf18040d8af00eb69e734801f5e6d7b2dc635d82a3e5cb900747fade8
+  target:
+    base_url: http://127.0.0.1:32768
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/20261229-150052/verification/scope.yaml
+    sha256: d2f9dbedbbd3c0e016de63accefb3065db7163c7e56fae9c9c3f13ca5d8387ca
+    owner: appsec-analyzer-test suite
+    window_from: '2026-12-29T14:56:05Z'
+    window_until: '2026-12-30T03:01:05Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2026-12-29T15:01:07.481010Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 500
+    max_duration_s: 1200.0
+    rate_rps: 5
+    cost_limit_usd: 5.0
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 0
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 4
+    not_attempted: 1
+    total: 5
+    weakness_in_code: 4
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  run_plan:
+    status: used
+    summary: Both findings describe the same stored XSS sink at about.component.ts:120
+      reached via feedback submission; test with one payload submitted as account-1
+      and observed on the About page, then confirm the second finding references the
+      identical behavior.
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+    unplanned: []
+  model_phases:
+    Test agent:
+      calls: 45
+      seconds: 405.4029999999999
+      usd: 0.6576643000000001
+    Technical QA:
+      calls: 4
+      seconds: 67.083
+      usd: 0.1847953
+    Presentation:
+      calls: 3
+      seconds: 36.686
+      usd: 0.057400400000000004
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-003
+    match_key: frontend/src/app/about/about.component.ts|CWE-79
+    instance: frontend/src/app/about/about.component.ts:120
+    title: DOM XSS from trusted HTML rendering
+    cwe: CWE-79
+    variant: variant-001
+    variant_digest: b91d4f4424ac0ae0ea19e60d224452e34298a00526724a1963cc2925fa867351
+    location: frontend/src/app/about/about.component.ts:120
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: the browser did not complete an unblocked execution
+    attempt. Agent''s claim: The POST /api/Feedbacks write stored the comment as plain
+    ''vrf8650eba7'' with the <img onerror=...> payload stripped entirely (step 7 response
+    body), showing server-side sanitizeSecure() removed the injected markup before
+    persistence. Loading /#/about afterward (step 8) showed no executed script and
+    no markup break, consistent with the sanitized stored value. The finding''s claim
+    that feedback comments reach the About gallery''s innerHTML unsanitized is not
+    supported by this test: sanitization at the model layer (models/feedback.ts calling
+    security.sanitizeSecure) intercepts the payload before it could reach the trusted-HTML
+    sink described at about.component.ts:120.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - the browser did not complete an unblocked execution attempt
+    claimed: not-reproducible
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - sanitizeSecure() in lib/insecurity.ts strips HTML tags from feedback comments
+    at write time (models/feedback.ts line 49)
+  - No alert/execution was observed in the browser_check of /#/about after submitting
+    the payload
+  - 'Own test record: created with POST /api/Feedbacks, declared in server.ts, a request
+    outside this finding''s file (VER-008).'
+  - 'Own test record: created with POST /api/Feedbacks, declared in server.ts, a request
+    outside this finding''s file (VER-008).'
+  - 'Prerequisite read: GET /rest/captcha, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /#/about, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Derived request: POST /api/Feedbacks, resolved from the source for the write
+    the agent sends or names. Reason: server.ts:432 declares it; derived by the Verifier
+    for the write the agent sends or names (VER-008)'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-003-b91d4f4424ac0ae0-poc.har
+    redacted: true
+    sha256: 5628dc75ecaecb026968eb8886f0bf62d5258968bd2daba1d567860c0e7b268a
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-003-b91d4f4424ac0ae0-dom-xss-from-trusted-html-rendering-http-1.png
+    sha256: 9212818101e7d24e2eb46e7743720cca48716d99205c3acee1e1cc6ead841b75
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: test-agent
+    reviewable: true
+  poc:
+    file: evidence/T-003-b91d4f4424ac0ae0-poc.har
+    steps:
+    - step: 4
+      line: http_request POST http://127.0.0.1:32768/api/Feedbacks as account-1 →
+        500, 2310 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/rest/captcha as account-1 → 200,
+        47 bytes
+      decisive: false
+    - step: 7
+      line: http_request POST http://127.0.0.1:32768/api/Feedbacks as account-1 →
+        201, 163 bytes
+      decisive: true
+    - step: 8
+      line: browser_check GET /#/about as anonymous → 200, 9984 bytes, marker not
+        executed, 50 requests
+      decisive: true
+    shown:
+    - step: 7
+      request: 'POST /api/Feedbacks HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        authorization: [identity account-1]
+
+        cookie: [identity account-1]
+
+        content-length: 128
+
+        content-type: application/json
+
+
+        {"comment":"vrf8650eba7<img src=x onerror=\"alert(''vrf8650eba7''.concat(''d0309fb0''))\">","rating":5,"captchaId":0,"captcha":"19"}'
+      elapsed_ms: 17
+      response: 'HTTP/1.1 201 Created
+
+        access-control-allow-origin: *
+
+        x-content-type-options: nosniff
+
+        x-frame-options: SAMEORIGIN
+
+        permissions-policy: payment=(self)
+
+        x-recruiting: /#/jobs
+
+        location: /api/Feedbacks/9
+
+        content-type: application/json; charset=utf-8
+
+        content-length: 163
+
+        etag: W/"a3-15U2LAnk0Pq5br832k+1lnIZkhk"
+
+        vary: Accept-Encoding
+
+        date: Tue, 29 Dec 2026 15:01:58 GMT
+
+        connection: keep-alive
+
+        keep-alive: timeout=5
+
+
+        {"status":"success","data":{"id":9,"comment":"vrf8650eba7","rating":5,"updatedAt":"2026-12-29T15:01:58.218Z","createdAt":"2026-12-29T15:01:58.218Z","UserId":null}}'
+      role: attack
+      role_label: POST feedback with XSS payload in comment
+      request_excerpt: 'POST /api/Feedbacks HTTP/1.1
+
+
+        {"comment":"vrf8650eba7<img src=x onerror=\"alert(''vrf8650eba7''.concat(''d0309fb0''))\">","rating":5,"captchaId":0,"captcha":"19"}'
+      response_excerpt: 'HTTP/1.1 201 Created
+
+        location: /api/Feedbacks/9
+
+        content-type: application/json; charset=utf-8'
+      facts: []
+    - step: 8
+      request: 'GET / HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+
+        upgrade-insecure-requests: 1
+
+        user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
+        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+
+        sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+
+        sec-ch-ua-mobile: ?0
+
+        sec-ch-ua-platform: "Linux"
+
+
+        '
+      elapsed_ms: 3
+      response: "HTTP/1.1 200 OK\naccess-control-allow-origin: *\nx-content-type-options:\
+        \ nosniff\nx-frame-options: SAMEORIGIN\npermissions-policy: payment=(self)\n\
+        x-recruiting: /#/jobs\naccept-ranges: bytes\ncache-control: public, max-age=0\n\
+        last-modified: Sat, 28 Nov 2026 22:27:22 GMT\netag: W/\"2700-1a224452910\"\
+        \ncontent-type: text/html; charset=UTF-8\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\ndate: Tue, 29 Dec 2026 15:02:09 GMT\nconnection: keep-alive\nkeep-alive:\
+        \ timeout=5\ntransfer-encoding: chunked\n\n<!--\n  ~ Copyright (c) 2014-2026\
+        \ Bjoern Kimminich & the OWASP Juice Shop contributors.\n  ~ SPDX-License-Identifier:\
+        \ MIT\n  -->\n\n<!doctype html>\n<html lang=\"en\" data-beasties-container>\n\
+        <head>\n  <meta charset=\"utf-8\">\n  <title>OWASP Juice Shop</title>\n  <meta\
+        \ name=\"description\" content=\"Probably the most modern and sophisticated\
+        \ insecure web application\">\n  <meta name=\"viewport\" content=\"width=device-width,\
+        \ initial-scale=1\">\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"\
+        >\n  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n\
+        \  <style>@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isQFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169,\
+        \ U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323,\
+        \ U+0329, U+1EA0-1EF9, U+20AB;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isRFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,\
+        \ U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,\
+        \ U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJU.woff2)\
+        \ format('woff2');unicode-range:U+0000-00FF, U+01\n[… characters 1 to 1500\
+        \ shown of a 9984-byte answer; full response in evidence/T-003-b91d4f4424ac0ae0-poc.har]"
+      role: attack
+      role_label: About page loaded; no script execution observed
+      request_excerpt: GET / HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8'
+      facts:
+      - 'Verifier''s observation: marker not executed'
+    presentation:
+      composed_by: test-agent
+      summary: Submitted a feedback comment containing an <img onerror> XSS payload;
+        the server stripped the HTML tag before storage, and the About page showed
+        no script execution. The finding's described unsanitized trusted-HTML path
+        to the gallery was not reproduced for this feedback input.
+      left_out:
+      - the excerpt of step 7, which is not an exact quote from its recorded answer
+      - the outcome role of step 8, since the verdict is inconclusive; shown as an
+        attack
+      - the excerpt of step 8, which is not an exact quote from its recorded answer
+      - mark 1, which is not in the answer shown of step 7
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-003-b91d4f4424ac0ae0
+    - T-003-3a5bfd063c449ef1
+    - T-003-7ef1c3755d6e620f
+  technical_review:
+    status: needs-attention
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: coverage
+      detail: The test only tried one payload (img onerror) which the sanitize-html
+        library predictably strips event-handler attributes from. This confirms sanitizeSecure
+        blocks that specific vector, but it does not test whether a known sanitize-html
+        bypass (e.g., using tags/attributes outside its default strip list, or a payload
+        matching the persistedXssFeedbackChallenge iframe pattern seen in models/feedback.ts)
+        could still reach the untrusted bypassSecurityTrustHtml sink at about.component.ts:120.
+      question: Can a payload crafted to survive sanitizeHtml (e.g. matching the iframe
+        pattern referenced in the challenge check, or another documented sanitize-html
+        bypass) be submitted via POST /api/Feedbacks and checked for execution on
+        /#/about?
+    - code: coverage
+      detail: The finding also cites last-login-ip.component.ts:40 and states location_count
+        4, but no attempt was made on those other sinks; the proposed verdict only
+        addresses the about.component.ts feedback path.
+      question: Is a separate test planned for the last-login-ip sink or the other
+        two unverified locations, or should this variant's verdict be scoped explicitly
+        to only the feedback/about.component.ts instance?
+    observations:
+    - step: 7
+      status: observed
+      review: 1
+      summary: POST /api/Feedbacks returned the comment stripped of the <img onerror>
+        payload, down to plain text 'vrf8650eba7', showing sanitizeSecure (sanitize-html)
+        removed the specific injected markup before storage for this payload.
+    - step: 8
+      status: open
+      review: 1
+      summary: browser_check on /#/about did not complete a clean unblocked execution
+        attempt (socket.io requests blocked/timed out), and no execution_contexts
+        or dialogs were recorded, leaving confirmation of the sink behavior for non-stripped
+        payloads untested.
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: As account-1, POST to /api/Feedbacks with comment field containing an
+      HTML/script marker payload. Then load the About page in the proof browser (any
+      identity) and check via DOM inspection whether the payload executes or renders
+      as raw HTML instead of being escaped.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+  target_location:
+    source_file: frontend/src/app/about/about.component.ts
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  - verifier-derived
+  timing:
+    started: '2026-12-29T15:01:19.374843Z'
+    finished: '2026-12-29T15:03:54.703866Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-002
+  finding_ref:
+    id: T-051
+    match_key: frontend/src/app/about/about.component.ts|CWE-79
+    instance: frontend/src/app/about/about.component.ts:120
+    title: Stored XSS — about.component.ts:120
+    cwe: CWE-79
+    variant: null
+    variant_digest: null
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: the browser did not complete an unblocked execution
+    attempt. Agent''s claim: The feedback write (step 2) shows the server stripped
+    the injected <img> tag entirely, storing only the marker text ''[vrf5cbbb04c][/vrf5cbbb04c]''
+    with no script-capable markup. A variant using nested tags (step 6) was refused
+    by the controller as a repeat write. Two browser_check executions of the About
+    page (steps 4 and 8) both report executed:false with no execution contexts, confirming
+    the stored comment does not run attacker script. This contradicts the finding''s
+    claim that bypassSecurityTrustHtml lets injected HTML/script execute unsanitized;
+    server-side filtering removed the payload before storage.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - the browser did not complete an unblocked execution attempt
+    claimed: not-reproducible
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Server-side sanitization stripped <img ...> and <svg><img ...> tags from the feedback
+    comment before storage, leaving only the marker brackets.
+  - Two browser_check attempts on /#/about after storing the payload showed no script
+    execution.
+  - 'Own test record: created with POST /api/Feedbacks, declared in server.ts, a request
+    outside this finding''s file (VER-008).'
+  - 'Prerequisite read: GET /rest/captcha, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  - 'Derived request: GET /#/about, resolved from the source before the test. Reason:
+    frontend/src/app/app.routing.ts:90 registers this page for a component of frontend/src/app/about/about.component.ts'
+  - 'Derived request: POST /api/Feedbacks, resolved from the source for the write
+    the agent sends or names. Reason: server.ts:432 declares it; derived by the Verifier
+    for the write the agent sends or names (VER-008)'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-051-poc.har
+    redacted: true
+    sha256: afe75b5966a106bc0d81001f8b9744ede217c2bd270aa044fb6b161e421716ab
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-051-stored-xss-http-1.png
+    sha256: a569f419769b9795a3e7a858859a3c9a23eae5b08d861340d0bd1ce2f6bfd9c9
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: test-agent
+    reviewable: true
+  poc:
+    file: evidence/T-051-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1:32768/rest/captcha as account-1 → 200,
+        48 bytes
+      decisive: false
+    - step: 2
+      line: http_request POST http://127.0.0.1:32768/api/Feedbacks as account-1 →
+        201, 180 bytes
+      decisive: true
+    - step: 4
+      line: browser_check GET /#/about as account-1 → 200, 9984 bytes, marker not
+        executed, 50 requests
+      decisive: true
+    - step: 8
+      line: browser_check GET /#/about as anonymous → 200, 9984 bytes, marker not
+        executed, 50 requests
+      decisive: true
+    shown:
+    - step: 2
+      request: 'POST /api/Feedbacks HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        authorization: [identity account-1]
+
+        cookie: [identity account-1]
+
+        content-length: 145
+
+        content-type: application/json
+
+
+        {"comment":"[vrf5cbbb04c]<img src=x onerror=\"alert(''vrf5cbbb04c''.concat(''6c116c17''))\">[/vrf5cbbb04c]","rating":5,"captchaId":1,"captcha":"-50"}'
+      elapsed_ms: 17
+      response: 'HTTP/1.1 201 Created
+
+        access-control-allow-origin: *
+
+        x-content-type-options: nosniff
+
+        x-frame-options: SAMEORIGIN
+
+        permissions-policy: payment=(self)
+
+        x-recruiting: /#/jobs
+
+        location: /api/Feedbacks/10
+
+        content-type: application/json; charset=utf-8
+
+        content-length: 180
+
+        etag: W/"b4-OUgFG3GjcGMUf4aoZn609//mOcM"
+
+        vary: Accept-Encoding
+
+        date: Tue, 29 Dec 2026 15:04:19 GMT
+
+        connection: keep-alive
+
+        keep-alive: timeout=5
+
+
+        {"status":"success","data":{"id":10,"comment":"[vrf5cbbb04c][/vrf5cbbb04c]","rating":5,"updatedAt":"2026-12-29T15:04:19.072Z","createdAt":"2026-12-29T15:04:19.072Z","UserId":null}}'
+      role: attack
+      role_label: Feedback submitted with XSS payload in comment field
+      request_excerpt: 'POST /api/Feedbacks HTTP/1.1
+
+
+        {"comment":"[vrf5cbbb04c]<img src=x onerror=\"alert(''vrf5cbbb04c''.concat(''6c116c17''))\">[/vrf5cbbb04c]","rating":5,"captchaId":1,"captcha":"-50"}'
+      response_excerpt: 'HTTP/1.1 201 Created
+
+        location: /api/Feedbacks/10
+
+        content-type: application/json; charset=utf-8'
+      facts: []
+    - step: 4
+      request: 'GET / HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+
+        upgrade-insecure-requests: 1
+
+        user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
+        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+
+        sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+
+        sec-ch-ua-mobile: ?0
+
+        sec-ch-ua-platform: "Linux"
+
+        authorization: [identity account-1]
+
+        cookie: [identity account-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\naccess-control-allow-origin: *\nx-content-type-options:\
+        \ nosniff\nx-frame-options: SAMEORIGIN\npermissions-policy: payment=(self)\n\
+        x-recruiting: /#/jobs\naccept-ranges: bytes\ncache-control: public, max-age=0\n\
+        last-modified: Sat, 28 Nov 2026 22:27:22 GMT\netag: W/\"2700-1a224452910\"\
+        \ncontent-type: text/html; charset=UTF-8\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\ndate: Tue, 29 Dec 2026 15:04:33 GMT\nconnection: keep-alive\nkeep-alive:\
+        \ timeout=5\ntransfer-encoding: chunked\n\n<!--\n  ~ Copyright (c) 2014-2026\
+        \ Bjoern Kimminich & the OWASP Juice Shop contributors.\n  ~ SPDX-License-Identifier:\
+        \ MIT\n  -->\n\n<!doctype html>\n<html lang=\"en\" data-beasties-container>\n\
+        <head>\n  <meta charset=\"utf-8\">\n  <title>OWASP Juice Shop</title>\n  <meta\
+        \ name=\"description\" content=\"Probably the most modern and sophisticated\
+        \ insecure web application\">\n  <meta name=\"viewport\" content=\"width=device-width,\
+        \ initial-scale=1\">\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"\
+        >\n  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n\
+        \  <style>@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isQFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169,\
+        \ U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323,\
+        \ U+0329, U+1EA0-1EF9, U+20AB;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isRFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,\
+        \ U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,\
+        \ U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJU.woff2)\
+        \ format('woff2');unicode-range:U+0000-00FF, U+01\n[… characters 1 to 1500\
+        \ shown of a 9984-byte answer; full response in evidence/T-051-poc.har]"
+      role: control
+      role_label: About page loaded; no script execution detected
+      request_excerpt: GET / HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8'
+      facts:
+      - 'Verifier''s observation: marker not executed'
+    - step: 8
+      request: 'GET / HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+
+        upgrade-insecure-requests: 1
+
+        user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
+        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+
+        sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+
+        sec-ch-ua-mobile: ?0
+
+        sec-ch-ua-platform: "Linux"
+
+
+        '
+      elapsed_ms: 4
+      response: "HTTP/1.1 200 OK\naccess-control-allow-origin: *\nx-content-type-options:\
+        \ nosniff\nx-frame-options: SAMEORIGIN\npermissions-policy: payment=(self)\n\
+        x-recruiting: /#/jobs\naccept-ranges: bytes\ncache-control: public, max-age=0\n\
+        last-modified: Sat, 28 Nov 2026 22:27:22 GMT\netag: W/\"2700-1a224452910\"\
+        \ncontent-type: text/html; charset=UTF-8\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\ndate: Tue, 29 Dec 2026 15:06:15 GMT\nconnection: keep-alive\nkeep-alive:\
+        \ timeout=5\ntransfer-encoding: chunked\n\n<!--\n  ~ Copyright (c) 2014-2026\
+        \ Bjoern Kimminich & the OWASP Juice Shop contributors.\n  ~ SPDX-License-Identifier:\
+        \ MIT\n  -->\n\n<!doctype html>\n<html lang=\"en\" data-beasties-container>\n\
+        <head>\n  <meta charset=\"utf-8\">\n  <title>OWASP Juice Shop</title>\n  <meta\
+        \ name=\"description\" content=\"Probably the most modern and sophisticated\
+        \ insecure web application\">\n  <meta name=\"viewport\" content=\"width=device-width,\
+        \ initial-scale=1\">\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"\
+        >\n  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n\
+        \  <style>@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isQFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169,\
+        \ U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323,\
+        \ U+0329, U+1EA0-1EF9, U+20AB;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isRFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,\
+        \ U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,\
+        \ U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJU.woff2)\
+        \ format('woff2');unicode-range:U+0000-00FF, U+01\n[… characters 1 to 1500\
+        \ shown of a 9984-byte answer; full response in evidence/T-051-poc.har]"
+      role: control
+      role_label: Second About page load; no script execution detected
+      request_excerpt: GET / HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8'
+      facts:
+      - 'Verifier''s observation: marker not executed'
+    presentation:
+      composed_by: test-agent
+      summary: Feedback submission with an XSS marker payload was stored, but the
+        server stripped the <img onerror> tag before persisting the comment, leaving
+        only the marker text. The About page was then checked twice in a headless
+        browser and no alert execution was observed, consistent with the payload never
+        reaching the DOM as active markup.
+      left_out:
+      - the excerpt of step 2, which is not an exact quote from its recorded answer
+      - the second entry of step 2
+      - the excerpt of step 4, which is not an exact quote from its recorded answer
+      - the excerpt of step 8, which is not an exact quote from its recorded answer
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-051
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: The feedback write response shows the server stored the comment stripped
+        of the injected <img onerror> markup, leaving only the marker text, indicating
+        server-side filtering removed the script-capable HTML before it could reach
+        the trusted-HTML sink.
+    - step: 4
+      status: observed
+      review: 1
+      summary: browser_check on /#/about loaded the page (status 200) with no execution
+        contexts or dialogs recorded, consistent with the stripped stored comment
+        producing no script execution; unrelated background resource timeouts (continue-code,
+        socket.io, carousel images) do not indicate the about-page render itself was
+        blocked.
+    - step: 8
+      status: observed
+      review: 1
+      summary: A repeat browser_check after a longer wait again shows executed:false
+        with no execution contexts, reinforcing that the stored feedback comment does
+        not execute script on the About page under this payload.
+  selection_reason: null
+  run_plan:
+    position: 2
+    approach: Reuse the result from T-003's submission at about.component.ts:120 (same
+      sink/location) — reload the About page and confirm whether the same payload
+      executed; no new submission needed since it is the identical code path.
+    needs: []
+    builds_on:
+    - T-003
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+  target_location:
+    source_file: frontend/src/app/about/about.component.ts
+    source_line: null
+  request_sources:
+  - verifier-derived
+  timing:
+    started: '2026-12-29T15:03:54.704010Z'
+    finished: '2026-12-29T15:07:58.193701Z'
+  preparation_from:
+  - finding: T-003
+    request: POST /api/Feedbacks
+    status: 201
+  readiness: uncertain
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-003
+  finding_ref:
+    id: T-003
+    match_key: frontend/src/app/about/about.component.ts|CWE-79
+    instance: frontend/src/app/administration/administration.component.ts:92
+    title: DOM XSS from trusted HTML rendering
+    cwe: CWE-79
+    variant: null
+    variant_digest: 3a5bfd063c449ef175cdbafb725320bc7a7a215d4f6a27900a30693f89f283e6
+    location: frontend/src/app/administration/administration.component.ts:92
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'indicative, not proven: the browser did not complete an unblocked execution
+    attempt. Agent''s claim: The finding''s evidenced vector for this location (administration.component.ts:92,
+    fed by feedback comments) was tested: POST /api/Feedbacks with a marker payload
+    containing <img src=x onerror=...> was stored, but the server-side sanitizeHtml
+    (lib/insecurity.ts, invoked in models/feedback.ts:44) stripped all HTML/script
+    content, leaving only the plain marker text in the response (step 2). search_source
+    confirms sanitize-html with allowedTags:[] is applied to comments before storage
+    (step 6), and unit tests show it strips <script> and event-handler-bearing tags
+    similarly. A second resend of an equivalent payload is barred by the one-write-per-finding
+    rule (step 8). The subsequent browser_check of the admin page showed no execution
+    contexts (step 3), consistent with the payload never reaching storage in executable
+    form. The email-based instance mentioned in the finding description was not tested
+    since no evidenced write route for it was established within budget, and is out
+    of scope for this single-location verification. Overall, the comment-to-admin-page
+    path is sanitized server-side and the XSS does not reproduce via this vector.'
+  proof:
+    checked: false
+    contract: 3
+    missing:
+    - the browser did not complete an unblocked execution attempt
+    claimed: not-reproducible
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Server-side sanitizeHtml (allowedTags: [], allowedAttributes: {}) strips HTML
+    from feedback comments before storage, per lib/insecurity.ts and models/feedback.ts:44.'
+  - The email-based injection vector described in the finding (bypassSecurityTrustHtml
+    on user.email) was not independently tested due to write-budget and missing evidenced
+    registration route in this session.
+  - 'Own test record: created with POST /api/Feedbacks, declared in server.ts, a request
+    outside this finding''s file (VER-008).'
+  - 'Prerequisite read: GET /rest/captcha, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  - 'Derived request: GET /#/administration, resolved from the source before the test.
+    Reason: frontend/src/app/app.routing.ts:80 registers this page for a component
+    of frontend/src/app/administration/administration.component.ts'
+  - 'Derived request: POST /api/Feedbacks, resolved from the source for the write
+    the agent sends or names. Reason: server.ts:432 declares it; derived by the Verifier
+    for the write the agent sends or names (VER-008)'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-003-3a5bfd063c449ef1-poc.har
+    redacted: true
+    sha256: 7b9ab2cd36ab6171fa4ead244264318ceed00dcb9a8839d41ffa4f519da07f60
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-003-3a5bfd063c449ef1-dom-xss-from-trusted-html-rendering-http-1.png
+    sha256: 3f79ffc6b32f0a4233916e0f08a159aa9ca38f96301d1d7d4b9b52a8677e4073
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: test-agent
+    reviewable: true
+  poc:
+    file: evidence/T-003-3a5bfd063c449ef1-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1:32768/rest/captcha as account-1 → 200,
+        48 bytes
+      decisive: false
+    - step: 2
+      line: http_request POST http://127.0.0.1:32768/api/Feedbacks as account-1 →
+        201, 164 bytes
+      decisive: true
+    - step: 3
+      line: browser_check GET /#/administration as admin-1 → 200, 9984 bytes, marker
+        not executed, 50 requests
+      decisive: true
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/rest/captcha as account-1 → 200,
+        47 bytes
+      decisive: false
+    shown:
+    - step: 2
+      request: 'POST /api/Feedbacks HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept: */*
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        user-agent: python-httpx/0.28.1
+
+        authorization: [identity account-1]
+
+        cookie: [identity account-1]
+
+        content-length: 159
+
+        content-type: application/json
+
+
+        {"comment":"vrf023a4e96<img src=x onerror=\"eval(atob(''YWxlcnQoJ3ZyZjAyM2E0ZTk2Jy5jb25jYXQoJzNlNWNiZTA2JykpOw==''))\">","rating":5,"captchaId":2,"captcha":"93"}'
+      elapsed_ms: 18
+      response: 'HTTP/1.1 201 Created
+
+        access-control-allow-origin: *
+
+        x-content-type-options: nosniff
+
+        x-frame-options: SAMEORIGIN
+
+        permissions-policy: payment=(self)
+
+        x-recruiting: /#/jobs
+
+        location: /api/Feedbacks/11
+
+        content-type: application/json; charset=utf-8
+
+        content-length: 164
+
+        etag: W/"a4-mq/vUnLYxDYVFBXNqn8qijS4viw"
+
+        vary: Accept-Encoding
+
+        date: Tue, 29 Dec 2026 15:08:20 GMT
+
+        connection: keep-alive
+
+        keep-alive: timeout=5
+
+
+        {"status":"success","data":{"id":11,"comment":"vrf023a4e96","rating":5,"updatedAt":"2026-12-29T15:08:20.158Z","createdAt":"2026-12-29T15:08:20.158Z","UserId":null}}'
+      role: attack
+      role_label: Feedback submitted with XSS payload in comment
+      request_excerpt: 'POST /api/Feedbacks HTTP/1.1
+
+
+        {"comment":"vrf023a4e96<img src=x onerror=\"eval(atob(''YWxlcnQoJ3ZyZjAyM2E0ZTk2Jy5jb25jYXQoJzNlNWNiZTA2JykpOw==''))\">","rating":5,"captchaId":2,"captcha":"93"}'
+      response_excerpt: 'HTTP/1.1 201 Created
+
+        location: /api/Feedbacks/11
+
+        content-type: application/json; charset=utf-8'
+      facts: []
+    - step: 3
+      request: 'GET / HTTP/1.1
+
+        host: 127.0.0.1:32768
+
+        accept-encoding: gzip, deflate
+
+        connection: keep-alive
+
+        accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+
+        upgrade-insecure-requests: 1
+
+        user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
+        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+
+        sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+
+        sec-ch-ua-mobile: ?0
+
+        sec-ch-ua-platform: "Linux"
+
+        authorization: [identity admin-1]
+
+        cookie: [identity admin-1]
+
+
+        '
+      elapsed_ms: 6
+      response: "HTTP/1.1 200 OK\naccess-control-allow-origin: *\nx-content-type-options:\
+        \ nosniff\nx-frame-options: SAMEORIGIN\npermissions-policy: payment=(self)\n\
+        x-recruiting: /#/jobs\naccept-ranges: bytes\ncache-control: public, max-age=0\n\
+        last-modified: Sat, 28 Nov 2026 22:27:22 GMT\netag: W/\"2700-1a224452910\"\
+        \ncontent-type: text/html; charset=UTF-8\nvary: Accept-Encoding\ncontent-encoding:\
+        \ gzip\ndate: Tue, 29 Dec 2026 15:08:25 GMT\nconnection: keep-alive\nkeep-alive:\
+        \ timeout=5\ntransfer-encoding: chunked\n\n<!--\n  ~ Copyright (c) 2014-2026\
+        \ Bjoern Kimminich & the OWASP Juice Shop contributors.\n  ~ SPDX-License-Identifier:\
+        \ MIT\n  -->\n\n<!doctype html>\n<html lang=\"en\" data-beasties-container>\n\
+        <head>\n  <meta charset=\"utf-8\">\n  <title>OWASP Juice Shop</title>\n  <meta\
+        \ name=\"description\" content=\"Probably the most modern and sophisticated\
+        \ insecure web application\">\n  <meta name=\"viewport\" content=\"width=device-width,\
+        \ initial-scale=1\">\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"\
+        >\n  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n\
+        \  <style>@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isQFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169,\
+        \ U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323,\
+        \ U+0329, U+1EA0-1EF9, U+20AB;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isRFJXGdg.woff2)\
+        \ format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,\
+        \ U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,\
+        \ U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJU.woff2)\
+        \ format('woff2');unicode-range:U+0000-00FF, U+01\n[… characters 1 to 1500\
+        \ shown of a 9984-byte answer; full response in evidence/T-003-3a5bfd063c449ef1-poc.har]"
+      role: attack
+      role_label: Admin page loaded; no script execution detected
+      request_excerpt: GET / HTTP/1.1
+      response_excerpt: 'HTTP/1.1 200 OK
+
+        content-type: text/html; charset=UTF-8'
+      facts:
+      - 'Verifier''s observation: marker not executed'
+    presentation:
+      composed_by: test-agent
+      summary: Attacker submitted feedback with an HTML/script payload in the comment
+        field; server-side sanitization stripped the payload before storage, and the
+        admin page browser check showed no script execution.
+      left_out:
+      - the excerpt of step 2, which is not an exact quote from its recorded answer
+      - the outcome role of step 3, since the verdict is inconclusive; shown as an
+        attack
+      - the excerpt of step 3, which is not an exact quote from its recorded answer
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-003-b91d4f4424ac0ae0
+    - T-003-3a5bfd063c449ef1
+    - T-003-7ef1c3755d6e620f
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: coverage
+      detail: The finding bundles two injection vectors (feedback.comment and user.email)
+        under one location, but only the comment vector was exercised. The comment
+        payload was fully stripped by sanitize-html server-side, which only supports
+        a conclusion about that specific vector. The email vector (registration with
+        crafted email, bypassSecurityTrustHtml on an unsanitized span per the evidence)
+        was never attempted, so 'not-reproducible' cannot be generalized to the full
+        finding scope.
+      question: Within remaining budget, can a registration or profile-update with
+        an email containing the marker+HTML payload be submitted and checked on the
+        admin page to determine whether that second, distinctly-sourced value is sanitized
+        the same way, given the evidence notes 'no encoding at this use' for email?
+    - code: interpretation
+      detail: The browser_check that is being cited as corroborating the sanitization
+        result showed no successful rendering signal at all — it was dominated by
+        socket.io polling blocks/timeouts in safe/read-only mode, not by inspection
+        of the feedback table markup. This means the browser check neither confirms
+        execution nor confirms safe rendering of the stored (already-sanitized) comment;
+        it is uninformative noise rather than supporting evidence for the 'not-reproducible'
+        conclusion.
+      question: Can a browser_check be run against the admin page with enough stabilization
+        (or without triggering repeated socket.io reconnects) so that the feedback
+        table's actual DOM content can be inspected, independent of whether XSS executes?
+    observations:
+    - step: 2
+      status: observed
+      review: 1
+      summary: Feedback POST with script/img payload was stored with only the plain
+        marker text 'vrf023a4e96', confirming sanitize-html stripped the injected
+        markup from feedback.comment before storage.
+    - step: 3
+      status: open
+      review: 1
+      summary: Admin page browser_check reported no execution contexts or dialogs,
+        but the result is confounded by many blocked/timed-out socket.io requests
+        in read-only mode, leaving it unclear whether the page's feedback table rendered
+        and was actually inspected.
+    - step: 8
+      status: open
+      review: 1
+      summary: A second attempt to test an alternate payload (and, separately, the
+        user.email vector) was not completed; the email-based injection path described
+        in the finding remains untested.
+    - step: 2
+      status: observed
+      review: 2
+      summary: Feedback comment payload containing script/event-handler markup was
+        stored but the server stripped all HTML, returning only the plain marker text,
+        consistent with sanitize-html applied in models/feedback.ts.
+    - step: 6
+      status: observed
+      review: 2
+      summary: search_source confirms sanitize-html with allowedTags:[] is invoked
+        on feedback comments in lib/insecurity.ts and models/feedback.ts, and unit
+        tests show it strips script/event-handler content, corroborating step 2's
+        result for the comment vector only.
+    - step: 3
+      status: open
+      review: 2
+      summary: The browser_check of the admin page showed no execution contexts but
+        was dominated by socket.io blocked/timeout entries unrelated to the payload,
+        leaving open whether the admin feedback table was actually rendered and inspectable.
+    - step: 8
+      status: open
+      review: 2
+      summary: A second, differently-encoded comment payload submission was refused
+        under the one-write-per-finding rule, and no attempt was made at all on the
+        email vector, leaving that distinct instance of the finding untested.
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: As account-1, POST to /api/Feedbacks with comment field containing an
+      HTML/script marker payload. Then load the About page in the proof browser (any
+      identity) and check via DOM inspection whether the payload executes or renders
+      as raw HTML instead of being escaped.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+  target_location:
+    source_file: frontend/src/app/administration/administration.component.ts
+    source_line: null
+  request_sources:
+  - verifier-derived
+  timing:
+    started: '2026-12-29T15:07:58.201986Z'
+    finished: '2026-12-29T15:12:05.134615Z'
+  preparation_from:
+  - finding: T-051
+    request: POST /api/Feedbacks
+    status: 201
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-004
+  finding_ref:
+    id: T-003
+    match_key: frontend/src/app/about/about.component.ts|CWE-79
+    instance: frontend/src/app/last-login-ip/last-login-ip.component.ts:40
+    title: DOM XSS from trusted HTML rendering
+    cwe: CWE-79
+    variant: null
+    variant_digest: 7ef1c3755d6e620febb99871a29b944075e47eb13bb8a853b478cd8eb95585bb
+    location: frontend/src/app/last-login-ip/last-login-ip.component.ts:40
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: low
+  rationale: The lastLoginIp XSS requires setting the 'true-client-ip' request header
+    on an authenticated request to routes/saveLoginIp.ts, which calls security.sanitizeSecure()
+    unless the httpHeaderXssChallenge flag is enabled (unknown at runtime and not
+    checkable via check_prerequisite, which only accepts runtime-recorded steps, not
+    source reads). The available http_request tool cannot send custom headers (per
+    tool constraints), so there is no way to deliver the payload into the true-client-ip
+    header that saveLoginIp.ts reads. Without that capability, the write path into
+    lastLoginIp cannot be exercised, and therefore the DOM XSS sink in last-login-ip.component.ts
+    cannot be reached with attacker-controlled content through any available action.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - routes/saveLoginIp.ts sanitizes the true-client-ip header value via security.sanitizeSecure()
+    unless challenges.httpHeaderXssChallenge is already solved/enabled, which could
+    not be determined at runtime.
+  - The verifier's http_request tool does not support setting custom request headers,
+    so the attacker-controlled header needed to reach the sink cannot be sent.
+  - No other write route was found that sets lastLoginIp from user-controlled input.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-003-b91d4f4424ac0ae0
+    - T-003-3a5bfd063c449ef1
+    - T-003-7ef1c3755d6e620f
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: The finding's three technical QA judgments have been used.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: As account-1, POST to /api/Feedbacks with comment field containing an
+      HTML/script marker payload. Then load the About page in the proof browser (any
+      identity) and check via DOM inspection whether the payload executes or renders
+      as raw HTML instead of being escaped.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+  target_location:
+    source_file: frontend/src/app/last-login-ip/last-login-ip.component.ts
+    source_line: null
+  request_sources: []
+  timing:
+    started: '2026-12-29T15:12:05.134744Z'
+    finished: '2026-12-29T15:13:24.405722Z'
+  preparation_from:
+  - finding: T-003
+    request: POST /api/Feedbacks
+    status: 201
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-005
+  finding_ref:
+    id: T-003
+    match_key: frontend/src/app/about/about.component.ts|CWE-79
+    instance: frontend/src/app/score-board/score-board.component.ts:103
+    title: DOM XSS from trusted HTML rendering
+    cwe: CWE-79
+    variant: null
+    variant_digest: 0846b0c7e3f47e8024d87fd299316fe96ece997796691540b512398e7e5e7c41
+    location: frontend/src/app/score-board/score-board.component.ts:103
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: not-attempted
+  confidence: low
+  rationale: no answered target request supports the proposed verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Derived request: GET /#/score-board, resolved from the source before the test.
+    Reason: frontend/src/app/app.routing.ts:187 registers this page for a component
+    of frontend/src/app/score-board/score-board.component.ts'
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review: null
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: The finding's three technical QA judgments have been used.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: As account-1, POST to /api/Feedbacks with comment field containing an
+      HTML/script marker payload. Then load the About page in the proof browser (any
+      identity) and check via DOM inspection whether the payload executes or renders
+      as raw HTML instead of being escaped.
+    needs: []
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 and prepare a harmless marker payload (e.g.
+        [marker]<img src=x onerror=alert(document.cookie)>[/marker]) to submit as
+        feedback comment text.
+      findings:
+      - T-003
+      - T-051
+  target_location:
+    source_file: frontend/src/app/score-board/score-board.component.ts
+    source_line: null
+  timing:
+    started: '2026-12-29T15:13:24.405799Z'
+    finished: '2026-12-29T15:14:06.001395Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true

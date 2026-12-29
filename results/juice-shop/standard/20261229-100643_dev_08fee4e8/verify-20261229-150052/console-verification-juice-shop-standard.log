@@ -1,0 +1,181 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.1.dev0 (bcd07201, 2026-12-29) · verify[0m
+  [90mAssessment :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/juice-shop/standard/[0m
+               [95m20261229-100643_dev_08fee4e8/appsec-assessment-juice-shop-standard.yaml · juice-shop[0m
+               [95m2026-12-29T10:57:59Z[0m
+  [90mSelection  :[0m [1m2 findings[0m
+  [90mCategories :[0m [1mCross-Site Scripting (XSS) 2[0m
+  [90mTarget     :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode       :[0m [33mintrusive · state-changing[0m
+  [90mProfile    :[0m [35mclaude · Claude CLI 2.1.352[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel      :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits     :[0m [1m≤ $5.00 · ≤ 500 model calls · ≤ 2000 requests · ≤ 20 min · 5 requests/s[0m
+  [90mParallel   :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts   :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the[0m
+               [90massessment) · a token the login returns is sent as Authorization header and as cookie[0m
+  [90mBrowser    :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mRun plan   :[0m [1mmade by the model before the first test, one more model call[0m[90m (--no-plan turns it off)[0m
+  [90mReport     :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/[0m
+               [95m20261229-150052/verification/verification.html[0m
+  [90mResults    :[0m [31mverified: a weakness to fix[0m
+               [90mweakness only in code: a weakness in the static analysis, exploitability open, no result at runtime[0m
+               [33mundecided: check again[0m[90m · [0m[90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m0 ready[0m[90m · [0m[90m1 conditional[0m[90m · [0m[33m1 uncertain[0m[90m · [0m[90m0 blocked[0m[90m · [0m[90m0 unsupported[0m
+  [90mTime share :[0m [1m600.0s per scheduled finding on average[0m
+
+[1mTest plan[0m     2 of 2 findings will be tested (5 runs with their locations and variants)
+
+  [1mCross-Site Scripting (XSS)[0m[90m · 2 findings[0m
+  T-003  [90mmedium[0m  DOM XSS from trusted HTML rendering[90m · conditional[0m
+                 [90mfrontend/src/app/about/about.component.ts:120 · variant-001  GET /api/Feedbacks/[0m
+                 [90mfrontend/src/app/administration/administration.component.ts:92  no request declared[0m
+                 [90mfrontend/src/app/last-login-ip/last-login-ip.component.ts:40  no request declared[0m
+                 [90mfrontend/src/app/score-board/score-board.component.ts:103  no request declared[0m
+  T-051  [90mhigh  [0m  Stored XSS — about.component.ts:120[90m · no request in the assessment · uncertain[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m …/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2: readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0045
+
+[1mRun plan[0m      [90mSonnet 5 plans 2 findings …[0m
+  [32mplanned[0m in 7s · $0.01
+  Both findings describe the same stored XSS sink at about.component.ts:120 reached via feedback submission; test with
+  one payload submitted as account-1 and observed on the About page, then confirm the second finding references the
+  identical behavior.
+
+  [1mShared preparation[0m
+  · Sign in as account-1 and prepare a harmless marker payload (e.g. [marker]<img src=x
+    onerror=alert(document.cookie)>[/marker]) to submit as feedback comment text. (T-003, T-051)
+
+  [1mOrder and approach[0m
+  1  [1mT-003[0m  [90mmedium[0m  [1mDOM XSS from trusted HTML rendering[0m
+            As account-1, POST to /api/Feedbacks with comment field containing an HTML/script marker payload. Then load
+            the About page in the proof browser (any identity) and check via DOM inspection whether the payload
+            executes or renders as raw HTML instead of being escaped.
+  2  [1mT-051[0m  [90mhigh  [0m  [1mStored XSS — about.component.ts:120[0m
+            Reuse the result from T-003's submission at about.component.ts:120 (same sink/location) — reload the About
+            page and confirm whether the same payload executed; no new submission needed since it is the identical code
+            path.
+            [90mafter [0mT-003
+
+[90m── [0m[35;1m1/2 T-003 · DOM XSS from trusted HTML rendering — about.component.ts:120[0m[90m ───────────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · location 1 of 4 · GET /api/Feedbacks/                         [90m12s · budget 19m[0m
+   [90mPlan  [0mAs account-1, POST to /api/Feedbacks with comment field containing an HTML/script marker payload. Then load
+         the About page in the proof browser (any identity) and check via DOM inspection whether the payload executes
+         or renders as raw HTML instead of being escaped.
+[90m16:03:19  [0m[90m· [0m[95m$0.17[0m of $5.00 · 1 running · 0 of 5 done: T-003 step 11/12                               [90m2m12s · budget 17m[0m
+
+[90m── [0m[35;1m2/2 T-051 · Stored XSS — about.component.ts:120[0m[90m ────────────────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Cross-Site Scripting (XSS) · frontend/src/app/about/about.component.ts:120 · no request in the assessment 
+   [90m2m47s · ~10m left · budget 17m[0m
+   [90mPlan  [0mReuse the result from T-003's submission at about.component.ts:120 (same sink/location) — reload the About
+         page and confirm whether the same payload executed; no new submission needed since it is the identical code
+         path.
+
+[90m16:04:23  [0m[33m✗ [0m[1mretry with nested tag to survive sanitizer filter[0m[90m  step 3[0m                                          [90mmodel 5s[0m
+            [90mIdea     [0m[90mFirst payload's img tag was stripped by server sanitization, leaving only bracket text. Need fresh[0m
+                     [90mcaptcha and a nested tag structure where stripping outer tag leaves inner payload intact.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks {"comment":"[vrf5cbbb04c]<svg><img src=x onerror=\"alert('v… as account-1[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+
+[90m16:05:56  [0m[33m✗ [0m[1mRetry feedback with nested tag to bypass tag-stripping filter[0m[90m  step 6[0m                             [90mmodel 26s[0m
+            [90mIdea     [0m[90mFirst attempt was fully stripped by sanitize-html (entire img tag removed), confirming disallowed[0m
+                     [90mtag filtering not just attribute stripping. Trying a nested-tag technique: since many sanitizers[0m
+                     [90mstrip matched tags in a single non-recursive pass, nesting an img tag inside another may leave a[0m
+                     [90mresidual working tag after one removal pass. This is the one additional harmless variant permitted[0m
+                     [90mwhen the first attempt was filtered.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks {"comment":"[vrf5cbbb04c]<img <img src=x onerror=\"alert('v… as account-1[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+[90m16:07:56  [0m[90m· [0m[95m$0.45[0m of $5.00 · 1 running · 1 of 5 done: T-051 step 11/12                    [90m6m49s · ~7m left · budget 13m[0m
+
+[90m16:07:58  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 4m03s    $0.47[0m
+            runtime test: no result, Insufficient evidence
+
+[90m── [0m[35;1m1/2 T-003 · DOM XSS from trusted HTML rendering — administration.component.ts:92[0m[90m ───────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · second round · location 2 of 4
+   frontend/src/app/administration/administration.component.ts:92 · no request in the assessment  [90m6m51s · ~9m left[0m
+   [90mbudget 13m[0m
+[90m16:09:58  [0m[90m· [0m[95m$0.56[0m of $5.00 · 1 running · 2 of 5 done: T-003 step 7/12                     [90m8m51s · ~7m left · budget 11m[0m
+
+[90m16:10:50  [0m[33m✗ [0m[1mRetry feedback POST with nested-tag filter bypass payload[0m[90m  step 8[0m                                 [90mmodel 35s[0m
+            [90mIdea     [0m[90mFirst attempt was fully stripped by sanitize-html, removing the img tag entirely. The classic[0m
+                     [90mbypass for this parser uses a nested script tag so removing it leaves a valid img tag behind.[0m
+                     [90mTesting this once to see if it survives sanitization before attempting browser execution.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks {"comment":"vrf023a4e96<<script>Foo</script>img src=x onerr… as account-1[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+
+[90m── [0m[35;1m1/2 T-003 · DOM XSS from trusted HTML rendering — last-login-ip.component.ts:40[0m[90m ────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · location 3 of 4 · frontend/src/app/last-login-ip/last-login-ip.component.ts:40
+   no request in the assessment  [90m10m58s · ~7m left · budget 9m[0m
+   [90mPlan  [0mAs account-1, POST to /api/Feedbacks with comment field containing an HTML/script marker payload. Then load
+         the About page in the proof browser (any identity) and check via DOM inspection whether the payload executes
+         or renders as raw HTML instead of being escaped.
+[90m16:12:50  [0m[90m· [0m[95m$0.81[0m of $5.00 · 1 running · 3 of 5 done: T-003 step 6/12                     [90m11m43s · ~6m left · budget 8m[0m
+
+[90m16:13:12  [0m[33m✗ [0m[1mCheck whether challenge flag bypasses sanitization at runtime.[0m[90m  step 8[0m                            [90mmodel 12s[0m
+            [90mIdea     [0m[90mSource shows sanitizeSecure is only applied in the else branch; if httpHeaderXssChallenge is[0m
+                     [90menabled the lastLoginIp header value is stored unsanitized. Need to confirm this runtime condition[0m
+                     [90mbefore attempting the write, since it determines whether the bypass path is reachable.[0m
+            [90mRefused  [0m[33ma runtime prerequisite cites answered target requests, never source reads[0m
+
+[90m── [0m[35;1m1/2 T-003 · DOM XSS from trusted HTML rendering — score-board.component.ts:103[0m[90m ─────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · location 4 of 4 · frontend/src/app/score-board/score-board.component.ts:103
+   no request in the assessment  [90m12m17s · ~3m left · budget 7m[0m
+   [90mPlan  [0mAs account-1, POST to /api/Feedbacks with comment field containing an HTML/script marker payload. Then load
+         the About page in the proof browser (any identity) and check via DOM inspection whether the payload executes
+         or renders as raw HTML instead of being escaped.
+[90m16:14:06  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 8m43s    $0.92[0m
+            3/4 locations tested · runtime test: no result, Insufficient evidence · [33mTechnical QA needs attention[0m
+
+[1mResults[0m
+
+[90mWeakness only (2)[0m
+  [90m◇[0m T-051  high      Stored XSS[90m  runtime test: no result, Insufficient evidence[0m
+  [90m◇[0m T-003  medium    DOM XSS fro…[90m  3/4 locations tested · runtime test: no result, Insufficient evidence, No conclusive proof[0m
+    [90mUndecided at frontend/src/app/about/about.component.ts:120,[0m
+    [90mfrontend/src/app/administration/administration.component.ts:92,[0m
+    [90mfrontend/src/app/last-login-ip/last-login-ip.component.ts:40[0m
+    [90mNot tested: frontend/src/app/score-board/score-board.component.ts:103[0m
+    [33mTechnical QA needs attention[0m
+
+[1mVerification finished in 13m00s[0m
+
+  [90mVerdicts                                  [0m [90m2 weakness only[0m
+  [90mReview                                    [0m [33mT-003 (Technical QA needs attention)[0m
+  [90mUsage                                     [0m [1m55 model calls · 422 requests · $0.92 of $5.00 at API prices[0m
+  [90mCoverage                                  [0m [1m2/2 scheduled findings started[0m[90m (100%) · 5/5 runs including variants[0m
+  [90mWeakness only in code, no runtime result  [0m [1m3 insufficient evidence · 1 other[0m[90m (by attempt)[0m
+  [90mTest agent                                [0m [1m45 model calls · 405.40s · $0.6577 at API prices[0m
+  [90mTechnical QA                              [0m [1m4 model calls · 67.08s · $0.1848 at API prices[0m
+  [90mPresentation                              [0m [1m3 model calls · 36.69s · $0.0574 at API prices[0m
+  [90mReport                                    [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/verification.html[0m[90m (HTML;[0m
+                                             [90mMarkdown: verification.md)[0m
+  [90mData                                      [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/verification.yaml[0m[90m (YAML,[0m
+                                             [90mfor --resume and export)[0m
+  [90mEvidence                                  [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/evidence/[0m
+  [90mAction log                                [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/agent-log.jsonl[0m
+  [90mConsole                                   [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/console.log[0m
+  [90mAnnotated                                 [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report                          [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.html,[0m
+                                             [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.md[0m[90m (may show target data;[0m
+                                             [90mreview before sharing)[0m
+  [90mGuide                                     [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-150052/verification/README.md[0m
