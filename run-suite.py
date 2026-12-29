@@ -92,6 +92,10 @@ SUMMARY_LABELS = ("Verdict", "Findings", "Risks", "Mitigations", "Verification",
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # The longest labels fill their column, so one space separates them from the value.
 SUMMARY_ROW = re.compile(r"\s+(Verification(?= )|Dependencies(?= )|\S.*?(?=\s{2}))\s+(\S.*)$")
+# In colour the closing summary draws the findings and risks per severity on lines of their own, with a bar,
+# and names the mitigations by priority: "Fix first    5 mitigations (P1) · then 48 P2 · 92 P3".
+SEVERITY_LINE = re.compile(r"\s{10,}(Critical|High|Medium|Low|Info)\s+(\d+)(?:\s+━*(?:\s+(\d+) risks?)?)?$")
+FIX_FIRST = re.compile(r"(\d+) mitigations? \(P1\)(?: · then (.*))?$")
 SEVERITY = re.compile(r"(Critical|High|Medium|Low) (\d+)")
 USD = re.compile(r"USD\s*([0-9]+(?:\.[0-9]+)?)")
 # meta.git in appsec-assessment.yaml: the commit the analyzer cloned and its branch.
@@ -113,10 +117,20 @@ APPS = ROOT / "apps"
 VERIFY_WINDOW = dt.timedelta(hours=12)
 # Rows of the verifier's closing block in its console.log.
 VERIFIER_ROW = re.compile(r"^\s+(Verdicts|Run)\s*:\s*(\S.*)$")
+# The same block in colour: a headline with the duration, then rows without a colon, one verdict per line.
+VERIFIER_END = re.compile(r"^Verification (?:finished|interrupted)(?: (?:in|after) (\S.*))?$")
+VERIFIER_COLOURED_ROW = re.compile(r"^  (Verdicts|Usage)\s{2,}(\S.*)$")
 DOLLARS = re.compile(r"\$([0-9]+(?:\.[0-9]+)?) of \$")
 # The end of an analyzer phase in its console.log:
 # "13:15:38  6/8 Consolidation     done   ~81%   25m   ~6m  4m09s · … · ≈ USD 0.86 · …"
 PHASE_DONE = re.compile(r"^\d\d:\d\d:\d\d\s+\d+/\d+ (\S+(?: \S+)*)\s{2,}done\s+(.*)$")
+# The same end in colour, where cost and tokens may stand on the indented lines below; the survey and
+# other methods end with a line of the same form, so the phase is named here:
+# "11:39:33  ✓ Threat analysis done     Survey 15m54s · …     23m48s   ~76%"
+PHASE_DONE_COLOURED = re.compile(
+    r"^\d\d:\d\d:\d\d\s+✓ (Reconnaissance|Architecture|Trust boundaries|Controls|Threat analysis|Consolidation"
+    r"|Abuse cases|Finalization) done(?:\s{2,}(.*))?$")
+PHASE_TIME = re.compile(r"\s{2,}(\d+[hms][\dhms ]*?)(?:\s+~?\d+%)?$")
 PHASE_COST = re.compile(r"≈ USD ([0-9]+(?:\.[0-9]+)?)")
 SPAN = re.compile(r"^(?:(\d+)h ?)?(?:(\d+)m)?(?:(\d+)s)?$")
 # The phases after which the analyzer's --pause-after can stop a run, in run order. A run that
@@ -684,7 +698,11 @@ def closing_summary(console: Path) -> list[str]:
         return []
     summary = [lines[heads[-1]].lstrip("✓ ").strip()]
     column = 0
+    severities: list[tuple[str, str, str | None]] = []
     for line in lines[heads[-1] + 1:]:
+        if severity := SEVERITY_LINE.match(line):
+            severities.append(severity.groups())
+            continue
         if column and line.startswith(" " * column):
             # A long value wraps under its column, between its parts without their "·"; a reason has no parts.
             summary[-1] += (" " if ": not checked: " in summary[-1] else " · ") + line.strip()
@@ -696,7 +714,28 @@ def closing_summary(console: Path) -> list[str]:
             break
         if row and row.group(1) in SUMMARY_LABELS:
             summary.append(f"{row.group(1)}: {row.group(2)}")
-    return summary
+        elif row and row.group(1) == "Fix first" and (first := FIX_FIRST.match(row.group(2))):
+            later = first.group(2) or ""
+            total = int(first.group(1)) + sum(int(n) for n in re.findall(r"(\d+) P\d", later))
+            summary.append(" · ".join([f"Mitigations: {total}", f"{first.group(1)} fix first (P1)",
+                                       *([later] if later else [])]))
+    return plain_counts(summary, severities) if severities else summary
+
+
+def plain_counts(summary: list[str], severities: list[tuple[str, str, str | None]]) -> list[str]:
+    """The summary with the counts of the coloured severity lines in the form of the plain rows:
+    'Findings: 137 · Critical 9 · High 63' and 'Risks: 71 · Critical 3 · High 29'."""
+    rows = []
+    for row in summary:
+        if not row.startswith("Findings: "):
+            rows.append(row)
+            continue
+        findings = [f"{name} {n}" for name, n, _ in severities if int(n)]
+        rows.append(" · ".join([row.split(" · ", 1)[0], *findings]))
+        risks = [(name, int(n)) for name, _, n in severities if n and int(n)]
+        if risks:
+            rows.append(" · ".join([f"Risks: {sum(n for _, n in risks)}", *(f"{name} {n}" for name, n in risks)]))
+    return rows
 
 
 def summary_value(summary: list[str], label: str) -> str:
@@ -718,8 +757,22 @@ def analyzer_phases(console: Path) -> list[dict]:
     if not console.is_file():
         return []
     phases: dict[str, dict] = {}
+    open_phase = None  # a coloured end whose cost may follow on the indented lines below
     for line in console.read_text(errors="replace").splitlines():
-        found = PHASE_DONE.match(ANSI.sub("", line).rstrip())
+        line = ANSI.sub("", line).rstrip()
+        if coloured := PHASE_DONE_COLOURED.match(line):
+            text = "  " + (coloured.group(2) or "")
+            time, cost = PHASE_TIME.search(text), PHASE_COST.search(text)
+            open_phase = phases[coloured.group(1)] = {
+                "name": coloured.group(1), "seconds": span_seconds(time.group(1)) if time else None,
+                "usd": float(cost.group(1)) if cost else None}
+            continue
+        if open_phase and line.startswith(" " * 15):
+            if open_phase["usd"] is None and (cost := PHASE_COST.search(line)):
+                open_phase["usd"] = float(cost.group(1))
+            continue
+        open_phase = None
+        found = PHASE_DONE.match(line)
         if not found:
             continue
         columns = found.group(2).split(" · ", 1)[0].split()
@@ -900,8 +953,23 @@ def verifier_summary(console: Path) -> list[str]:
     if not console.is_file():
         return []
     rows, open_row = [], False
-    for line in console.read_text(errors="replace").splitlines():
-        line = ANSI.sub("", line).rstrip()
+    lines = [ANSI.sub("", line).rstrip() for line in console.read_text(errors="replace").splitlines()]
+    ends = [i for i, line in enumerate(lines) if VERIFIER_END.match(line)]
+    if ends:
+        took = VERIFIER_END.match(lines[ends[-1]]).group(1)
+        for line in lines[ends[-1] + 1:]:
+            if row := VERIFIER_COLOURED_ROW.match(line):
+                if row.group(1) == "Usage":
+                    rows.append("Run: " + " · ".join([*([took] if took else []), row.group(2)]))
+                else:
+                    rows.append(f"Verdicts: {row.group(2)}")
+            elif open_row and line.startswith(" " * 15):
+                # Each verdict has a line of its own; a long usage wraps between its parts.
+                rows[-1] += " · " + line.strip()
+                continue
+            open_row = bool(row)
+        return rows
+    for line in lines:
         row = VERIFIER_ROW.match(line)
         if row:
             rows.append(f"{row.group(1)}: {row.group(2).strip()}")
