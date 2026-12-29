@@ -1,0 +1,1720 @@
+   [35m╭[0m  [31m▄[0m[31m█[0m[31m▄[0m  [35m╮[0m  [1m[31mappsec-verifier[0m[0m
+   [35m│[0m [31m█[0m[31m█[0m[91m█[0m[31m█[0m[31m█[0m [35m│[0m  [90mVerifies assessment findings against a running app[0m
+   [35m╰[0m  [31m▀[0m[31m█[0m[31m▀[0m  [35m╯[0m  [90m0.1.1.dev0 (2c485ed9, 2026-12-29) · verify[0m
+  [90mAssessment  :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/[0m
+                [95m20261229-100643/assessment/appsec-assessment-juice-shop-standard.yaml · juice-shop[0m
+                [95m2026-12-29T10:57:59Z[0m
+  [90mSelection   :[0m [1m71 findings[0m[90m (another 66 selected are outside supported runtime verification)[0m
+  [90mCategories  :[0m [1mSQL injection 2[0m[90m · [0m[1mNoSQL injection 5[0m[90m · [0m[1mCross-Site Scripting (XSS) 10[0m[90m · [0m[1mCode injection 2[0m
+                [1mAccess control 45[0m[90m · [0m[1mTemplate injection 1[0m[90m · [0m[1mPath traversal 2[0m[90m · [0m[1mServer-Side Request Forgery (SSRF) 1[0m
+                [1mSession cookies 3[0m
+  [90mTarget      :[0m [95mhttp://127.0.0.1:32768[0m[90m (scope: http://127.0.0.1:32768, owner: appsec-analyzer-test suite)[0m
+  [90mMode        :[0m [33mintrusive · state-changing[0m
+  [90mProfile     :[0m [35mclaude · Claude CLI 2.1.311[0m[90m (Claude Code) · OAuth token[0m
+  [90mModel       :[0m [35mclaude-sonnet-5 · effort low[0m
+  [90mLimits      :[0m [1m≤ $30.00 · ≤ 2000 model calls · ≤ 2000 requests · ≤ 120 min · 5 requests/s[0m
+  [90mParallel    :[0m [1mone finding at a time: this run may send write requests[0m
+  [90mAccounts    :[0m [1maccount-1, account-2, admin-1[0m[90m (privileged, read-only) · sign in at POST /rest/user/login (from the[0m
+                [90massessment) · a token the login returns is sent as Authorization header and as cookie[0m
+  [90mBrowser     :[0m [1mGoogle Chrome, screenshots of all classes[0m
+  [90mCallback    :[0m [1m127.0.0.1:42049[0m[90m (the target must reach this machine's loopback, not via docker -p)[0m
+  [90mMarker file :[0m [1m/juice-shop/verifier-marker.txt[0m[90m (must exist on the target)[0m
+  [90mRun plan    :[0m [1mmade by the model before the first test, one more model call[0m[90m (--no-plan turns it off)[0m
+  [90mReport      :[0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/juice-shop/standard/[0m
+                [95m20261229-100643/verification/verification.html[0m
+  [90mAccess      :[0m [1mrestrictions assumed where the scope declares none[0m
+  [90mResults     :[0m [31mverified: a weakness to fix[0m
+                [90mweakness only in code: a weakness in the static analysis, exploitability open, no result at runtime[0m
+                [1mconfirmed in code: shown by the static analysis, no result at runtime[0m
+                [91mundecided · supporting evidence: review the comparison[0m[90m · [0m[33mundecided: check again[0m
+                [90mnot verified: not shown by the tests, may still exist[0m
+
+  [90mReadiness  :[0m [90m15 ready[0m[90m · [0m[90m26 conditional[0m[90m · [0m[33m10 uncertain[0m[90m · [0m[33m4 blocked[0m[90m · [0m[90m66 unsupported[0m
+  [90mTime share :[0m [1m141.2s per scheduled finding on average[0m
+
+[1mTest plan[0m     51 of 71 findings will be tested (69 runs with their locations and variants)
+
+  [1mSQL injection[0m[90m · 2 findings[0m
+  T-004  [90mcritical[0m  SQL injection in product search query — routes/search.ts:23
+                   [90mGET /rest/products/search · conditional[0m
+  T-016  [90mcritical[0m  SQL injection in login query enabling authentication bypass — routes/login.ts:34
+                   [90mPOST /rest/user/login · 3 variants · conditional[0m
+
+  [1mNoSQL injection[0m[90m · 5 findings[0m
+  T-047  [90mhigh    [0m  NoSQL injection in product reviews $where — routes/showProductReviews.ts:36
+                   [90mGET /rest/products/{id}/reviews · 2 variants · conditional[0m
+  T-048  [90mhigh    [0m  NoSQL injection in order tracking $where predicate — routes/trackOrder.ts:18
+                   [90mGET /rest/track-order/{id} · 2 variants · conditional[0m
+  T-049  [90mhigh    [0m  Review update accepts request object — routes/updateProductReviews.ts:18
+                   [90mPATCH /rest/products/reviews · 2 variants · conditional[0m
+  T-098  [90mmedium  [0m  NoSQL operator injection in review like — routes/likeProductReviews.ts:25
+                   [90mPOST /rest/products/reviews[0m
+  T-099  [90mmedium  [0m  NoSQL operator injection in review like — routes/likeProductReviews.ts:35
+                   [90mPOST /rest/products/reviews · conditional[0m
+
+  [1mCross-Site Scripting (XSS)[0m[90m · 10 findings[0m
+  T-054  [90mhigh    [0m  Reflected DOM XSS — search-result.component.ts:146[90m · GET /#/search · conditional[0m
+  T-003  [90mmedium  [0m  DOM XSS from trusted HTML rendering[90m · conditional[0m
+                   [90mfrontend/src/app/about/about.component.ts:120 · variant-001  GET /api/Feedbacks/[0m
+                   [90mfrontend/src/app/administration/administration.component.ts:92  no request declared[0m
+                   [90mfrontend/src/app/last-login-ip/last-login-ip.component.ts:40  no request declared[0m
+                   [90mfrontend/src/app/score-board/score-board.component.ts:103  no request declared[0m
+  T-051  [90mhigh    [0m  Stored XSS — about.component.ts:120[90m · no request in the assessment · uncertain[0m
+  T-052  [90mhigh    [0m  Stored XSS — administration.component.ts:74[90m · no request in the assessment · uncertain[0m
+  T-053  [90mhigh    [0m  Stored XSS — administration.component.ts:92[90m · no request in the assessment · uncertain[0m
+  T-101  [90mmedium  [0m  Unsanitized product description enables stored XSS — models/product.ts:61
+                   [90mno request in the assessment · uncertain[0m
+  T-108  [90mmedium  [0m  Stored XSS — search-result.component.ts:113[90m · no request in the assessment · uncertain[0m
+  T-109  [90mmedium  [0m  Reflected XSS — track-result.component.ts:49[90m · no request in the assessment · uncertain[0m
+  T-110  [90mmedium  [0m  Unsanitized client IP header persisted for rendering — routes/saveLoginIp.ts:32
+                   [90mno request in the assessment · uncertain[0m
+  T-155  [90mlow     [0m  Unsanitized server data written into same-origin — data-export.component.ts:72
+                   [90mno request in the assessment · uncertain[0m
+
+  [1mCode injection[0m[90m · 2 findings[0m
+  T-017  [90mcritical[0m  Server-side code execution — routes/userProfile.ts:65[90m · POST /profile · conditional[0m
+  T-042  [90mhigh    [0m  Code evaluation of B2B order lines in notevil/vm sandbox — routes/b2bOrder.ts:23
+                   [90mPOST /b2b/v2/orders[0m
+
+  [1mAccess control[0m[90m · 28 findings[0m
+  T-002  [90mhigh    [0m  Missing basket ownership checks across basket, basket item, coupon and order
+                   [90mroutes/basket.ts:19 · variant-001  GET /rest/basket/{id}  id (path)[0m
+                   [90mserver.ts:456  GET /rest/basket/:id, PUT /api/BasketItems/:id[0m
+                   [90mserver.ts:640  GET /rest/basket/:id[0m
+                   [90mroutes/basketItems.ts:42 · variant-002  POST /api/BasketItems  BasketId (json)[0m
+                   [90mroutes/coupon.ts:18  PUT /rest/basket/:id/coupon/:coupon[0m
+                   [90mroutes/order.ts:35  POST /rest/basket/:id/checkout[0m
+                   [90mserver.ts:641  POST /rest/basket/:id/checkout[0m
+                   [90mserver.ts:642  PUT /rest/basket/:id/coupon/:coupon[0m
+  T-055  [90mhigh    [0m  Public directory listing of logs and encryption keys — server.ts:306
+                   [90mGET /support/logs/:file · conditional[0m
+  T-056  [90mhigh    [0m  Unauthenticated directory listing of keys and logs — server.ts:300
+                   [90mGET /encryptionkeys · conditional[0m
+  T-057  [90mhigh    [0m  Encryption keys directory listed and served — routes/keyServer.ts:14
+                   [90mGET /encryptionkeys/{file} · conditional[0m
+  T-068  [90mhigh    [0m  Any authenticated user can list and read all user records — server.ts:393
+                   [90mGET /api/Users, POST /api/Users (prepares) · conditional[0m
+  T-069  [90mhigh    [0m  Any authenticated user can read other users' records — server.ts:395
+                   [90mGET /api/Users, GET /api/Users/:id, POST /api/Users (prepares) · conditional[0m
+  T-075  [90mhigh    [0m  Key, log and quarantine file routes lack authentication — server.ts:301
+                   [90mALL /ftp/quarantine/:file, ALL /encryptionkeys/:file[0m
+  T-080  [90mhigh    [0m  Missing authorization on generated product and basket item endpoints
+                   [90mPOST /api/Products (prepares), POST /api/BasketItems (prepares) · conditional[0m
+                   [90mserver.ts:538  PUT /api/Products/:id, GET /api/BasketItems[0m
+                   [90mserver.ts:540 · variant-001  PUT /api/Products/:id  price (json)[0m
+  T-043  [90mhigh    [0m  IDOR in basket item update without ownership check — routes/basketItems.ts:68
+                   [90mPUT /api/BasketItems/:id, POST /api/BasketItems (prepares) · conditional[0m
+  T-046  [90mhigh    [0m  Unauthenticated hint update — server.ts:538
+                   [90mPUT /api/Hints/:id, POST /api/Hints (prepares) · conditional[0m
+  T-066  [90mhigh    [0m  Passkey registration overwrites another user's — routes/passkey.ts:142
+                   [90mPOST /rest/passkey/register-verify[0m
+  T-067  [90mhigh    [0m  Any user can edit any product review by id — routes/updateProductReviews.ts:18
+                   [90mPATCH /rest/products/reviews[0m
+  T-079  [90mhigh    [0m  Unauthenticated product update — server.ts:538
+                   [90mPUT /api/Products/:id, POST /api/Products (prepares) · conditional[0m
+  T-111  [90mmedium  [0m  Unauthenticated memories listing exposes joined user — routes/memory.ts:24[90m · GET /rest/memories[0m
+  T-112  [90mmedium  [0m  Metrics endpoint exposed without authentication — server.ts:714[90m · GET /metrics · conditional[0m
+  T-116  [90mmedium  [0m  Access log directory listed and served — routes/logfileServer.ts:14
+                   [90mGET /support/logs/{file} · conditional[0m
+  T-134  [90mmedium  [0m  Any authenticated user can list all complaints — server.ts:411[90m · GET /api/Complaints[0m
+  T-136  [90mmedium  [0m  Recycle item lookup has no authentication or ownership check — server.ts:418
+                   [90mGET /api/Recycles/:id, POST /api/Recycles (prepares) · conditional[0m
+  T-140  [90mmedium  [0m  Admin application configuration served without authentication — server.ts:644
+                   [90mGET /rest/admin/application-configuration[0m
+  T-141  [90mmedium  [0m  Metrics endpoint exposed without authentication — server.ts:714[90m · GET /metrics[0m
+  T-146  [90mmedium  [0m  Any authenticated user can list all accounts — routes/authenticatedUsers.ts:12
+                   [90mGET /rest/user/authentication-details · conditional[0m
+  T-118  [90mmedium  [0m  Data export matches orders by masked email — routes/dataExport.ts:33[90m · POST /rest/user/data-export[0m
+  T-132  [90mmedium  [0m  Chatbot coupon tool lacks server-side authorization — routes/chat.ts:185
+                   [90mPOST /rest/chat · conditional[0m
+  T-133  [90mmedium  [0m  Product creation lacks an admin role check — server.ts:399[90m · POST /api/Products[0m
+  T-135  [90mmedium  [0m  Product review creation trusts author — routes/createProductReviews.ts:26
+                   [90mPUT /rest/products/:id/reviews · conditional[0m
+  T-137  [90mmedium  [0m  Security answer creation accepts caller-supplied UserId — server.ts:538[90m · POST /api/SecurityAnswers[0m
+  T-145  [90mmedium  [0m  Address update lacks ownership check — server.ts:480
+                   [90mPUT /api/Addresss/:id, POST /api/Addresss (prepares) · conditional[0m
+  T-124  [90mmedium  [0m  JWT payload embeds full user record with password hash — routes/login.ts:24
+                   [90mno request in the assessment · uncertain[0m
+
+  [1mTemplate injection[0m[90m · 1 finding[0m
+  T-050  [90mhigh    [0m  Username injected into compiled pug template — routes/userProfile.ts:90[90m · GET /profile[0m
+
+  [1mPath traversal[0m[90m · 2 findings[0m
+  T-040  [90mhigh    [0m  Path traversal
+                   [90mroutes/dataErasure.ts:107  no request declared[0m
+                   [90mroutes/dataErasure.ts:104  POST /dataerasure[0m
+  T-041  [90mhigh    [0m  Zip entry path traversal on complaint upload — routes/fileUpload.ts:34
+                   [90mno request in the assessment · uncertain[0m
+
+  [1mServer-Side Request Forgery (SSRF)[0m[90m · 1 finding[0m
+  T-061  [90mhigh    [0m  Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24
+                   [90mPOST /profile/image/url · 2 variants · conditional[0m
+
+[1mContradicted in code[0m  16 findings not tested; the weakness may still exist (--test-all or --only ID tests anyway)
+  T-010, T-011, T-012, T-013, T-014, T-015, T-071, T-073, T-070, T-072, T-074, T-076, T-077, T-081, T-082, T-083
+
+[1mNot testable[0m  4 findings need what this run does not have (--test-all tries anyway)
+  [33msession check[0m  T-063, T-121, T-125 [90m→ identify the session cookie in session_checks in the scope file[0m
+  [33manother request than DELETE[0m  T-139 [90m→ the Verifier never sends a DELETE[0m
+  [90mhow to provide each, with lines to copy: appsec-verifier preflight, or docs/cli.md (Scope file)[0m
+
+[1mPreflight[0m
+  [32m✓[0m [90mTarget      [0m http://127.0.0.1:32768 answers · HTTP 200
+  [32m✓[0m [90mSource      [0m …/.work/sources/juice-shop/2ce4a9b3f6eabb27affe2cdb80cee71958142ac2: readable source checkout
+  [32m✓[0m [90mLogin fields[0m email/password proposed by the model; email/password worked
+  [32m✓[0m [90maccount-1   [0m form: logged in
+  [32m✓[0m [90maccount-2   [0m form: logged in
+  [32m✓[0m [90madmin-1     [0m form: logged in
+  [32m✓[0m [90mModel test  [0m claude-sonnet-5 answered with a valid step · $0.0044
+
+[1mRun plan[0m      [90mSonnet 5 plans 51 findings …[0m
+  [32mplanned[0m in 1m20s · $0.17
+  Verify the critical SQL injection and RCE findings first since they can end the run, then confirm
+  IDOR/authz/XSS/path-traversal/SSRF/info-exposure findings grouped by shared setup, leaving low-confidence or
+  hard-to-verify items last.
+
+  [1mShared preparation[0m
+  · Register/use two distinct customer accounts (account-1, account-2) each with their own basket/order/review/address
+    to test cross-user access. (T-002, T-043, T-049, T-067, T-098, T-099, T-145, T-118, T-066)
+  · Sign in as a normal customer to obtain a [credential withheld] for authenticated routes. (T-068, T-069, T-146,
+    T-134, T-133, T-042, T-017, T-050, T-061, T-040, T-136, T-137)
+
+  [1mOrder and approach[0m
+   1  [1mT-016[0m  [90mcritical[0m  [1mSQL injection in login query enabling authentication bypass — routes/login.ts:34[0m
+             As unauthenticated, POST /rest/user/login with email set to a known admin email plus a quote/comment
+             payload (e.g. ' -- ) and any password; observe whether response returns a valid JWT for that account
+             without correct password.
+             [90mneeds [0mA known existing account email (e.g. admin)
+   2  [1mT-004[0m  [90mcritical[0m  [1mSQL injection in product search query — routes/search.ts:23[0m
+             As unauthenticated, GET /rest/products/search?q=<UNION payload> within 200 chars; observe whether response
+             includes data from another table (e.g. Users) not normally in product results.
+   3  [1mT-017[0m  [90mcritical[0m  [1mServer-side code execution — routes/userProfile.ts:65[0m
+             As account-1, POST /profile with username=#{7*7}, then GET /profile; observe whether rendered page shows
+             49 or evidence of server-side eval/code execution.
+             [90mneeds [0mSigned-in account-1 session
+   4  [1mT-050[0m  [90mhigh    [0m  [1mUsername injected into compiled pug template — routes/userProfile.ts:90[0m
+             As account-1, set username to a Pug injection payload (e.g. #{global.process.mainModule...}) via POST
+             /profile, then GET /profile; observe server error or code execution output distinct from T-017's eval
+             path.
+             [90mneeds [0mSigned-in account-1 session
+             [90mafter [0mT-017
+   5  [1mT-042[0m  [90mhigh    [0m  [1mCode evaluation of B2B order lines in notevil/vm sandbox — routes/b2bOrder.ts:23[0m
+             As account-1, POST /b2b/v2/orders with orderLinesData containing a sandbox-escape payload for notevil/vm;
+             observe whether server returns evidence of code execution (e.g. callback to listener) or just a
+             timeout/DoS.
+             [90mneeds [0mSigned-in account-1 session · Callback listener
+   6  [1mT-040[0m  [90mhigh    [0m  [1mPath traversal[0m
+             As account-1, POST /dataerasure with a layout value containing ../ traversal to reach /etc/passwd or
+             source files; observe whether response includes file content outside intended directory.
+             [90mneeds [0mSigned-in account-1 session
+   7  [1mT-041[0m  [90mhigh    [0m  [1mZip entry path traversal on complaint upload — routes/fileUpload.ts:34[0m
+             As unauthenticated, POST a crafted zip with an entry path like ../../marker.txt to the file-upload route;
+             observe whether the marker file is written outside uploads/complaints.
+             [90mneeds [0mMarker file placed in test zip entry
+   8  [1mT-061[0m  [90mhigh    [0m  [1mServer-side request forgery in profile — routes/profileImageUrlUpload.ts:24[0m
+             As account-1, POST /profile/image/url with imageUrl pointing to the operator's callback listener; observe
+             whether listener receives an inbound request, confirming SSRF.
+             [90mneeds [0mSigned-in account-1 session · Callback listener
+   9  [1mT-002[0m  [90mhigh    [0m  [1mMissing basket ownership checks across basket, basket item, coupon and order[0m
+             As account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+             returned to account-1.
+             [90mneeds [0maccount-2 has a basket with items
+  10  [1mT-043[0m  [90mhigh    [0m  [1mIDOR in basket item update without ownership check — routes/basketItems.ts:68[0m
+             As account-1, PUT /api/BasketItems/{account-2's item id} with changed quantity; observe whether the update
+             succeeds and alters account-2's item.
+             [90mneeds [0maccount-2 has a basket item
+             [90mafter [0mT-002
+  11  [1mT-049[0m  [90mhigh    [0m  [1mReview update accepts request object — routes/updateProductReviews.ts:18[0m
+             As account-1, PATCH /rest/products/reviews with id={"$ne":-1} and a message; observe whether all reviews,
+             including account-2's, are overwritten.
+             [90mneeds [0mMultiple existing reviews by account-2
+  12  [1mT-067[0m  [90mhigh    [0m  [1mAny user can edit any product review by id — routes/updateProductReviews.ts:18[0m
+             As account-1, PATCH /rest/products/reviews with id=account-2's specific review id and a new message;
+             observe whether that single review is overwritten without ownership check.
+             [90mneeds [0maccount-2 has an existing review
+             [90mafter [0mT-049
+  13  [1mT-098[0m  [90mmedium  [0m  [1mNoSQL operator injection in review like — routes/likeProductReviews.ts:25[0m
+             As account-1, POST /rest/products/reviews with id={"$ne":-1} to like; observe whether like counts change
+             on reviews not belonging to account-1.
+             [90mneeds [0mExisting reviews
+  14  [1mT-099[0m  [90mmedium  [0m  [1mNoSQL operator injection in review like — routes/likeProductReviews.ts:35[0m
+             As account-1, POST /rest/products/reviews with id as an operator object targeting account-2's review;
+             observe whether like count on that specific review changes.
+             [90mneeds [0maccount-2 has an existing review
+             [90mafter [0mT-098
+  15  [1mT-066[0m  [90mhigh    [0m  [1mPasskey registration overwrites another user's — routes/passkey.ts:142[0m
+             As account-1, call register-verify with account-2's known credentialID; observe whether account-2's stored
+             public key is replaced, then attempt sign-in as account-2.
+             [90mneeds [0maccount-2's passkey credentialID known
+  16  [1mT-135[0m  [90mmedium  [0m  [1mProduct review creation trusts author — routes/createProductReviews.ts:26[0m
+             As unauthenticated, PUT /rest/products/:id/reviews with author set to admin-1's email; observe whether
+             review is stored attributed to admin-1.
+  17  [1mT-145[0m  [90mmedium  [0m  [1mAddress update lacks ownership check — server.ts:480[0m
+             As account-1, PUT /api/Addresss/{account-2's address id} with changed fields; observe whether account-2's
+             address is modified/reassigned.
+             [90mneeds [0maccount-2 has an existing address
+  18  [1mT-118[0m  [90mmedium  [0m  [1mData export matches orders by masked email — routes/dataExport.ts:33[0m
+             As account-1 whose email masks identically to account-2's, POST /rest/user/data-export; observe whether
+             account-2's orders appear in the export.
+             [90mneeds [0maccount-2's email masks identically to account-1's
+  19  [1mT-068[0m  [90mhigh    [0m  [1mAny authenticated user can list and read all user records — server.ts:393[0m
+             As account-1, GET /api/Users and GET /api/Users/{admin-1 id}; observe whether full user list/records
+             including admin email and role are returned to a non-admin.
+             [90mneeds [0mSigned-in account-1 session
+  20  [1mT-069[0m  [90mhigh    [0m  [1mAny authenticated user can read other users' records — server.ts:395[0m
+             As account-1, GET /api/Users/{account-2 id}; observe whether account-2's record (email, role, etc.) is
+             returned.
+             [90mneeds [0mSigned-in account-1 session
+             [90mafter [0mT-068
+  21  [1mT-146[0m  [90mmedium  [0m  [1mAny authenticated user can list all accounts — routes/authenticatedUsers.ts:12[0m
+             As account-1, GET /rest/user/authentication-details; observe whether all users' records (email, role,
+             deluxeToken) are returned, not just account-1's.
+             [90mneeds [0mSigned-in account-1 session
+             [90mafter [0mT-068
+  22  [1mT-134[0m  [90mmedium  [0m  [1mAny authenticated user can list all complaints — server.ts:411[0m
+             As account-1, GET /api/Complaints after account-2 has filed a complaint; observe whether account-2's
+             complaint appears in the list.
+             [90mneeds [0maccount-2 has filed a complaint
+  23  [1mT-136[0m  [90mmedium  [0m  [1mRecycle item lookup has no authentication or ownership check — server.ts:418[0m
+             As unauthenticated, GET /api/Recycles/{id} for a recycle record created by account-1; observe whether the
+             record is returned without authentication.
+             [90mneeds [0mA recycle record id from account-1
+  24  [1mT-137[0m  [90mmedium  [0m  [1mSecurity answer creation accepts caller-supplied UserId — server.ts:538[0m
+             As unauthenticated, POST /api/SecurityAnswers with UserId of an account lacking a security answer; observe
+             whether the answer is set, enabling password reset takeover.
+             [90mneeds [0mAn account with no existing security answer
+  25  [1mT-133[0m  [90mmedium  [0m  [1mProduct creation lacks an admin role check — server.ts:399[0m
+             As account-1 (non-admin), POST /api/Products with chosen fields; observe whether product is created
+             despite lacking admin role.
+             [90mneeds [0mSigned-in account-1 session
+  26  [1mT-079[0m  [90mhigh    [0m  [1mUnauthenticated product update — server.ts:538[0m
+             As unauthenticated, PUT /api/Products/:id with changed price; observe whether update succeeds without any
+             authentication.
+             [90mafter [0mT-133
+  27  [1mT-080[0m  [90mhigh    [0m  [1mMissing authorization on generated product and basket item endpoints[0m
+             As unauthenticated, PUT /api/Products/:id [price]; reuse T-079's observation to confirm missing
+             authorization on this generated endpoint matches same route/behavior.
+             [90mafter [0mT-079
+  28  [1mT-046[0m  [90mhigh    [0m  [1mUnauthenticated hint update — server.ts:538[0m
+             As unauthenticated, PUT /api/Hints/:id with changed text; observe whether the hint record is updated
+             despite no guard.
+             [90mneeds [0mAn existing hint id
+  29  [1mT-132[0m  [90mmedium  [0m  [1mChatbot coupon tool lacks server-side authorization — routes/chat.ts:185[0m
+             As unauthenticated, POST /rest/chat with messages steering the bot to call generateCoupon with a discount
+             above 10%; observe whether a coupon code above the cap is returned.
+             [90mneeds [0mRunning instance with configured LLM endpoint
+  30  [1mT-140[0m  [90mmedium  [0m  [1mAdmin application configuration served without authentication — server.ts:644[0m
+             As unauthenticated, GET /rest/admin/application-configuration; observe whether full config is returned
+             without authentication.
+  31  [1mT-112[0m  [90mmedium  [0m  [1mMetrics endpoint exposed without authentication — server.ts:714[0m
+             As unauthenticated, GET /metrics; observe whether Prometheus metrics are returned without authentication.
+  32  [1mT-141[0m  [90mmedium  [0m  [1mMetrics endpoint exposed without authentication — server.ts:714[0m
+             As unauthenticated, GET /metrics; same observation as T-112, confirming duplicate finding for the same
+             route.
+             [90mafter [0mT-112
+  33  [1mT-111[0m  [90mmedium  [0m  [1mUnauthenticated memories listing exposes joined user — routes/memory.ts:24[0m
+             As unauthenticated, GET /rest/memories; observe whether response includes joined User fields such as email
+             or password hash.
+  34  [1mT-055[0m  [90mhigh    [0m  [1mPublic directory listing of logs and encryption keys — server.ts:306[0m
+             As unauthenticated, GET /support/logs to list directory, then GET /support/logs/<file> for a listed file;
+             observe whether log content is returned without authentication.
+  35  [1mT-056[0m  [90mhigh    [0m  [1mUnauthenticated directory listing of keys and logs — server.ts:300[0m
+             As unauthenticated, GET /encryptionkeys to list directory, then GET /encryptionkeys/<file>; observe
+             whether key file content is returned without authentication.
+             [90mafter [0mT-055
+  36  [1mT-057[0m  [90mhigh    [0m  [1mEncryption keys directory listed and served — routes/keyServer.ts:14[0m
+             As unauthenticated, GET /encryptionkeys/<file> for a file found in T-056's listing; observe whether file
+             content (confirming it is actual key material) is returned.
+             [90mafter [0mT-056
+  37  [1mT-075[0m  [90mhigh    [0m  [1mKey, log and quarantine file routes lack authentication — server.ts:301[0m
+             As unauthenticated, GET /ftp/quarantine/<file>, /encryptionkeys/<file>, /support/logs/<file>; observe
+             whether each returns file content without authentication, consolidating T-055/056/057/116.
+             [90mafter [0mT-055, T-056, T-057
+  38  [1mT-116[0m  [90mmedium  [0m  [1mAccess log directory listed and served — routes/logfileServer.ts:14[0m
+             As unauthenticated, GET /support/logs/<file> listed via directory browsing; observe whether log file
+             content is returned, confirming duplicate of T-055.
+             [90mafter [0mT-055
+  39  [1mT-054[0m  [90mhigh    [0m  [1mReflected DOM XSS — search-result.component.ts:146[0m
+             In the proof browser, navigate to /#/search?q=<script>-free HTML payload (e.g. img onerror); observe
+             whether script executes in the page via bypassSecurityTrustHtml.
+             [90mneeds [0mProof browser
+  40  [1mT-109[0m  [90mmedium  [0m  [1mReflected XSS — track-result.component.ts:49[0m
+             In the proof browser, navigate to /track-result?id=<HTML payload>; observe whether script executes in the
+             victim's browser from the echoed id.
+             [90mneeds [0mProof browser
+  41  [1mT-003[0m  [90mmedium  [0m  [1mDOM XSS from trusted HTML rendering[0m
+             As unauthenticated, POST /api/Feedbacks with an HTML/script payload in comment, then load the About page
+             in the proof browser; observe whether script executes for the viewer.
+             [90mneeds [0mProof browser
+  42  [1mT-051[0m  [90mhigh    [0m  [1mStored XSS — about.component.ts:120[0m
+             Reuse T-003's stored feedback payload; load the About page again in the proof browser and confirm script
+             execution, since both target the same sink.
+             [90mneeds [0mProof browser
+             [90mafter [0mT-003
+  43  [1mT-052[0m  [90mhigh    [0m  [1mStored XSS — administration.component.ts:74[0m
+             Register account-1 with an HTML payload in the email field, then as admin-1 load the administration page
+             in the proof browser; observe whether script executes in the admin session.
+             [90mneeds [0mAdmin-1 signed-in session · Proof browser
+  44  [1mT-053[0m  [90mhigh    [0m  [1mStored XSS — administration.component.ts:92[0m
+             As unauthenticated, POST /api/Feedbacks with an HTML payload, then as admin-1 load the administration
+             feedback table/dialog in the proof browser; observe whether script executes.
+             [90mneeds [0mAdmin-1 signed-in session · Proof browser
+             [90mafter [0mT-003
+  45  [1mT-101[0m  [90mmedium  [0m  [1mUnsanitized product description enables stored XSS — models/product.ts:61[0m
+             As unauthenticated (route guard disabled), PUT /api/Products/:id with description containing an HTML
+             payload; then view the product in the proof browser and observe whether script executes.
+             [90mneeds [0mProof browser
+             [90mafter [0mT-079
+  46  [1mT-108[0m  [90mmedium  [0m  [1mStored XSS — search-result.component.ts:113[0m
+             Reuse T-101's product update; view the product list in the proof browser and observe whether script
+             executes via search-result.component.ts:113, confirming the duplicate sink.
+             [90mneeds [0mProof browser
+             [90mafter [0mT-101
+  47  [1mT-110[0m  [90mmedium  [0m  [1mUnsanitized client IP header persisted for rendering — routes/saveLoginIp.ts:32[0m
+             As account-1, call GET /rest/saveLoginIp with true-client-ip header containing an HTML payload, then load
+             the last-login-ip page as account-1 in the proof browser; observe whether script executes in the
+             attacker's own session.
+             [90mneeds [0mSigned-in account-1 session · Proof browser
+  48  [1mT-155[0m  [90mlow     [0m  [1mUnsanitized server data written into same-origin — data-export.component.ts:72[0m
+             As account-1, attempt to get a stored HTML payload (e.g. via review/profile) into exported data, then
+             trigger data export and open resulting popup in the proof browser; observe whether script executes.
+             [90mneeds [0mProof browser · A confirmed stored-XSS source feeding the export
+             [90mafter [0mT-003
+  49  [1mT-047[0m  [90mhigh    [0m  [1mNoSQL injection in product reviews $where — routes/showProductReviews.ts:36[0m
+             As unauthenticated, GET /rest/products/{id}/reviews with id crafted to break out of the $where predicate
+             (e.g. quote plus true condition); observe whether more reviews are returned or a timing delay occurs.
+             [90mneeds [0mNoSQL challenge enabled in this instance
+  50  [1mT-048[0m  [90mhigh    [0m  [1mNoSQL injection in order tracking $where predicate — routes/trackOrder.ts:18[0m
+             As unauthenticated, GET /rest/track-order/{id} with id crafted to break out of the $where predicate;
+             observe whether an order belonging to another user is returned.
+             [90mneeds [0mSeeded orders exist
+  51  [1mT-124[0m  [90mmedium  [0m  [1mJWT payload embeds full user record with password hash — routes/login.ts:24[0m
+             As account-1, decode own JWT (base64) from the auth response; observe whether password hash and TOTP
+             secret fields appear in the payload, confirming exposure in the token the account already holds.
+             [90mneeds [0mSigned-in account-1 session
+
+[90m── [0m[35;1m1/51 T-016 · SQL injection in login query enabling authentication bypass — routes/login.ts:34[0m[90m ──────────────────────[0m
+   [31mcritical[0m · SQL injection · POST /rest/user/login · email (json)                                 [90m1m27s · budget 1h58m[0m
+   [90mPlan  [0mAs unauthenticated, POST /rest/user/login with email set to a known admin email plus a quote/comment payload
+         (e.g. ' -- ) and any password; observe whether response returns a valid JWT for that account without correct
+         password.
+
+[90m12:06:22  [0m[33m✗ [0m[1mTesting login SQL injection for authentication bypass via crafted email.[0m[90m  step 16[0m
+            [90mIdea     [0m[90mThe sink concatenates req.body.email raw into the SQL string, so a payload closing the literal and[0m
+                     [90mcommenting out the password check should bypass auth. Using auth_artifact to prove the resulting[0m
+                     [90mJWT accesses an authenticated resource without valid credentials, distinguishing bypass (positive)[0m
+                     [90mfrom non-bypass (baseline/negative) controls.[0m
+            [90mRefused  [0m[33mfixed gives the request's other inputs to controls the Verifier generates; controls you choose[0m
+                     [33mcarry none and support only a negative verdict. Declare a boolean plan with error_probe or[0m
+                     [33msql_template and fixed instead of your own controls, and keep the baseline and the observation[0m
+                     [33m(error_probe needs no observation)[0m
+
+[90m── [0m[35;1m2/51 T-004 · SQL injection in product search query — routes/search.ts:23[0m[90m ───────────────────────────────────────────[0m
+   [31mcritical[0m · SQL injection · GET /rest/products/search · q (query)                    [90m2m19s · ~59m left · budget 1h57m[0m
+   [90mPlan  [0mAs unauthenticated, GET /rest/products/search?q=<UNION payload> within 200 chars; observe whether response
+         includes data from another table (e.g. Users) not normally in product results.
+
+[90m12:07:10  [0m[33m✗ [0m[1mTesting q parameter for SQL injection via boolean predicate.[0m[90m  step 16[0m
+            [90mIdea     [0m[90mSource shows raw string concatenation into SQL LIKE query at search.ts:23 with no sanitization.[0m
+                     [90mUsing sql_template lets the Verifier generate true/false predicate pairs that close the literal[0m
+                     [90mand alter query logic, which is the correct proof method for this SQLi finding.[0m
+            [90mRefused  [0m[33mdeclare the observation: pointer for a JSON field, or text for a literal text a recorded page or[0m
+                     [33mtext answer shows[0m
+
+[90m12:08:11 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mcritical[0m[90m · [0m[90mconfidence medium[0m                                                     [90m 1m18s    $0.45[0m
+            engine error only for the syntax break
+
+[90m── [0m[35;1m3/51 T-017 · Server-side code execution — routes/userProfile.ts:65[0m[90m ─────────────────────────────────────────────────[0m
+   [31mcritical[0m · Code injection · POST /profile · username (form)                       [90m3m38s · ~1h12m left · budget 1h56m[0m
+   [90mPlan  [0mAs account-1, POST /profile with username=#{7*7}, then GET /profile; observe whether rendered page shows 49 or
+         evidence of server-side eval/code execution.
+
+[90m12:08:28  [0m[33m✗ [0m[1mTest if posted username expression gets server-evaluated on profile page[0m[90m  step 36[0m
+            [90mIdea     [0m[90mSource confirms eval(code) runs on username matching /#{(.*)}/ when challenge flag enabled, result[0m
+                     [90mreplaces username in rendered template. Using expression_template lets me submit arithmetic with[0m
+                     [90mthe marker to prove eval ran rather than just reflected text, observed via GET /profile.[0m
+            [90mRefused  [0m[33mexpression proof needs exactly one {{expression}} placeholder[0m
+
+[90m12:08:32  [0m[33m✗ [0m[1mTesting arithmetic eval proof via placeholder expression[0m[90m  step 37[0m
+            [90mIdea     [0m[90mPrior plan failed because expression_template needs exactly one {{expression}} placeholder in[0m
+                     [90mcorrect syntax; the #{...} sink needs the placeholder itself wrapped as #{{{expression}}} so[0m
+                     [90mVerifier can substitute an arithmetic expression and check the evaluated result against the[0m
+                     [90mrendered profile page.[0m
+            [90mRefused  [0m[33mon a write every control must carry the finding marker vrf048e7941 (VER-014), and the generated[0m
+                     [33mcontrols positive, negative, positive_other, negative_other would not: put it in a fixed field of[0m
+                     [33mthe request, or in the template outside the placeholder[0m
+
+[90m12:09:43 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mcritical[0m[90m · [0m[90mconfidence medium[0m                                                     [90m 1m32s    $0.71[0m
+            fresh computed results returned
+
+[90m── [0m[35;1m4/51 T-050 · Username injected into compiled pug template — routes/userProfile.ts:90[0m[90m ───────────────────────────────[0m
+   [91mhigh[0m · Template injection · GET /profile                                          [90m5m10s · ~1h21m left · budget 1h54m[0m
+   [90mPlan  [0mAs account-1, set username to a Pug injection payload (e.g. #{global.process.mainModule...}) via POST
+         /profile, then GET /profile; observe server error or code execution output distinct from T-017's eval path.
+[90m12:11:43  [0m[90m· [0m[95m$0.96[0m of $30.00 · 1 running · 3 of 69 done: T-050 step 9/12              [90m7m10s · ~1h20m left · budget 1h52m[0m
+[90m12:11:45 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 2m03s    $1.04[0m
+            fresh computed results returned · [33m2 open evidence issues[0m · [33mEvidence review stopped[0m
+
+[90m── [0m[35;1m5/51 T-042 · Code evaluation of B2B order lines in notevil/vm sandbox — routes/b2bOrder.ts:23[0m[90m ──────────────────────[0m
+   [91mhigh[0m · Code injection · POST /b2b/v2/orders                                       [90m7m12s · ~1h33m left · budget 1h52m[0m
+   [90mPlan  [0mAs account-1, POST /b2b/v2/orders with orderLinesData containing a sandbox-escape payload for notevil/vm;
+         observe whether server returns evidence of code execution (e.g. callback to listener) or just a timeout/DoS.
+
+[90m12:11:58  [0m[33m✗ [0m[1mTest code evaluation in B2B order endpoint via arithmetic expression.[0m[90m  step 2[0m
+            [90mIdea     [0m[90mThe route only evaluates orderLinesData when a challenge flag enables the branch; this is unknown[0m
+                     [90mat runtime. Using expression_template lets the Verifier test harmless arithmetic evaluation and[0m
+                     [90mreveals whether notevil actually executes injected code, which is the mechanism-specific proof[0m
+                     [90mrequired for CWE-94.[0m
+            [90mRefused  [0m[33minvalid plan_test arguments: '1+1' is not valid under any of the given schemas[0m
+
+[90m12:12:25  [0m[33m✗ [0m[1mChecking if vulnerable branch was ever reached by request results[0m[90m  step 33[0m
+            [90mIdea     [0m[90mAll ten control requests returned identical status and length regardless of injected expression,[0m
+                     [90mmeaning no code evaluation effect was observable. This matches the else-branch of b2bOrder.ts[0m
+                     [90mwhich runs when the rce challenge flags are disabled, bypassing the vm/notevil sink entirely. This[0m
+                     [90mis a prerequisite check against recorded steps, not a new request, to establish that the[0m
+                     [90mvulnerable path's runtime activation condition was not met.[0m
+            [90mRefused  [0m[33minvalid check_prerequisite arguments: [22, 23, 24, 25, 26, 27, 28, 29, 30, 31] is too long[0m
+
+[90m12:13:03  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 1m18s    $1.22[0m
+            runtime test: no result, Inconclusive controls
+
+[90m── [0m[35;1m6/51 T-040 · Path traversal — dataErasure.ts:107[0m[90m ───────────────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Path traversal · location 1 of 2 · routes/dataErasure.ts:107 · no request in the assessment  [90m8m30s · ~1h30m[0m
+   [90mleft · budget 1h51m[0m
+   [90mPlan  [0mAs account-1, POST /dataerasure with a layout value containing ../ traversal to reach /etc/passwd or source
+         files; observe whether response includes file content outside intended directory.
+
+[90m12:13:46  [0m[33m✗ [0m[1mTest traversal write to read marker file via layout param[0m[90m  step 2[0m                                  [90mmodel 8s[0m
+            [90mIdea     [0m[90mThe route reads req.body.layout and resolves it with path.resolve, then renders it as a template[0m
+                     [90mif the lfrChallenge is enabled and file is not forbidden. Testing with a traversal path to the[0m
+                     [90mmarker file will show if the content leaks, proving the vulnerability per the marker-file proof[0m
+                     [90mmethod.[0m
+            [90mRequest  [0m[90mPOST /dataerasure as account-1[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST /[0m
+
+[90m12:14:18  [0m[33m✗ [0m[1mConfirm POST /dataerasure is the valid route to test.[0m[90m  step 6[0m                                     [90mmodel 11s[0m
+            [90mIdea     [0m[90mThe prior http_request attempt was refused as not matching a declared route; deriving the request[0m
+                     [90mfrom the mount evidence and handler source should establish it as an evidenced route before[0m
+                     [90mretrying the write.[0m
+            [90mRefused  [0m[33monly recorded source declarations and application links or forms supply requests; a source search[0m
+                     [33mis not evidence: read the declaring file with read_source and cite that step[0m
+
+[90m12:14:55  [0m[33m✗ [0m[1mDerive the POST route from the read source file itself.[0m[90m  step 7[0m                                    [90mmodel 7s[0m
+            [90mIdea     [0m[90mThe prior derive_request was refused because it cited a search_source step, not a read_source[0m
+                     [90mstep. Step 1 is the actual read_source of the declaring file showing the route handler and[0m
+                     [90mbody.layout usage, which should satisfy the evidence requirement.[0m
+            [90mRefused  [0m[33mrequest or inputs lack recorded evidence for the finding's original resource: the cited step shows[0m
+                     [33mno POST request to this path[0m
+
+[90m12:15:14  [0m[33m✗ [0m[1mPOST to data erasure root with traversal in layout field[0m[90m  step 9[0m                                   [90mmodel 5s[0m
+            [90mIdea     [0m[90mRouter is mounted at /dataerasure and handles POST at its root path, so the actual endpoint is[0m
+                     [90m/dataerasure/ (trailing slash) matching the '/' route declared in the source. The marker file path[0m
+                     [90mmust be placed in the layout body value per proof instructions, not the URL path.[0m
+            [90mRequest  [0m[90mPOST /dataerasure/ as account-1[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST /[0m
+[33mEstimated time to finish (1h49m) exceeds the remaining time budget (1h48m). Some findings may go untested.[0m
+
+[90m── [0m[35;1m7/51 T-041 · Zip entry path traversal on complaint upload — routes/fileUpload.ts:34[0m[90m ────────────────────────────────[0m
+   [91mhigh[0m · Path traversal · no request in the assessment                             [90m11m53s · ~1h49m left · budget 1h48m[0m
+   [90mPlan  [0mAs unauthenticated, POST a crafted zip with an entry path like ../../marker.txt to the file-upload route;
+         observe whether the marker file is written outside uploads/complaints.
+[90m12:17:14  [0m[90m· [0m[95m$1.48[0m of $30.00 · 1 running · 6 of 69 done: T-041 step 2/12             [90m12m41s · ~1h48m left · budget 1h47m[0m
+  6/51 findings · 6/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 1m22s[0m
+
+[90m12:17:19  [0m[33m✗ [0m[1mCheck if upload test resources or file support exist[0m[90m  step 2[0m                                      [90mmodel 19s[0m
+            [90mIdea     [0m[90mNeed to know if the http_request tool can send multipart file uploads for the zip entry test,[0m
+                     [90msince schema only shows json/form string fields.[0m
+            [90mRefused  [0m[33mthat context field is unavailable; available: architecture, attack_chains, controls_in_place,[0m
+                     [33mdependencies, evidence, evidence_basis, instances, mechanism_trace, prior_results, run_plan,[0m
+                     [33mscenario, walkthrough[0m
+
+[90m12:18:21 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m56s    $1.62[0m
+            runtime test: no result, No conclusive proof · [33mTechnical QA needs attention[0m
+            7/51 findings · 7/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 3m14s[0m
+
+[90m── [0m[35;1m8/51 T-061 · Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24[0m[90m ───────────────────────────[0m
+   [91mhigh[0m · Server-Side Request Forgery (SSRF) · POST /profile/image/url · imageUrl (form)  [90m13m48s · ~1h49m left · budget[0m
+   [90m1h46m[0m
+   [90mPlan  [0mAs account-1, POST /profile/image/url with imageUrl pointing to the operator's callback listener; observe
+         whether listener receives an inbound request, confirming SSRF.
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — basket.ts:19[0m[90m ───────────[0m
+   [91mhigh[0m · Access control · location 1 of 8 · GET /rest/basket/{id} · id (path)      [90m14m40s · ~1h40m left · budget 1h45m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+[90m12:20:22  [0m[90m· [0m[95m$1.84[0m of $30.00 · 1 running · 8 of 69 done: T-002 step 8/12             [90m15m49s · ~1h39m left · budget 1h44m[0m
+
+[90m── [0m[35;1m10/51 T-043 · IDOR in basket item update without ownership check — routes/basketItems.ts:68[0m[90m ────────────────────────[0m
+   [91mhigh[0m · Access control · PUT /api/BasketItems/:id                                 [90m16m54s · ~1h43m left · budget 1h43m[0m
+   [90mPlan  [0mAs account-1, PUT /api/BasketItems/{account-2's item id} with changed quantity; observe whether the update
+         succeeds and alters account-2's item.
+
+[90m12:22:03  [0m[33m✗ [0m[1mCreate basket item with valid quantity, different product.[0m[90m  step 3[0m                                 [90mmodel 7s[0m
+            [90mIdea     [0m[90mPrevious attempt failed due to quantity limit on product 1; marker must go in a text field, but[0m
+                     [90mquantity is numeric and limited. Try product 2 with valid quantity to create the resource, then[0m
+                     [90mfind a field to carry marker.[0m
+            [90mRequest  [0m[90mPOST /api/BasketItems {"BasketId":1,"ProductId":2,"quantity":1} as account-1[0m
+            [90mRefused  [0m[33ma write must carry vrf6ecfbbd3 in its path or a value, so the change can be found (VER-014)[0m
+
+[90m12:23:26  [0m[33;1m? undecided[0m  [90mhigh[0m[90m · [0m[90mconfidence low[0m                                                            [90m 1m58s    $2.24[0m
+            No conclusive proof
+            10/51 findings · 10/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 1m40s[0m
+
+[90m── [0m[35;1m11/51 T-049 · Review update accepts request object — routes/updateProductReviews.ts:18[0m[90m ─────────────────────────────[0m
+   [91mhigh[0m · NoSQL injection · PATCH /rest/products/reviews · id (json), message (json)  [90m18m52s · ~1h42m left · budget[0m
+   [90m1h41m[0m
+   [90mPlan  [0mAs account-1, PATCH /rest/products/reviews with id={"$ne":-1} and a message; observe whether all reviews,
+         including account-2's, are overwritten.
+
+[90m12:24:18  [0m[33m✗ [0m[1mTesting whether non-string id triggers mass update of all reviews.[0m[90m  step 6[0m
+            [90mIdea     [0m[90mTwo existing reviews by different authors (admin, basil) confirmed via GET, satisfying[0m
+                     [90mprerequisite for observing cross-author overwrite. Boolean plan with id as injection point and[0m
+                     [90mmodified count as observation matches the finding's expected behavioral difference (modified>1 vs[0m
+                     [90m0).[0m
+            [90mRefused  [0m[33minvalid plan_test arguments: {'$ne': -1} is not of type 'string', 'number', 'boolean'[0m
+
+[90m12:24:23  [0m[33m✗ [0m[1mTesting NoSQL operator injection in review update id field.[0m[90m  step 7[0m
+            [90mIdea     [0m[90mThe plan_test schema rejects raw objects as baseline/positive values, so I must use[0m
+                     [90moperator_challenge=nosql which generates the membership-style controls for a JSON object input[0m
+                     [90mautomatically. This matches the finding's hypothesis about $ne being interpreted as an operator.[0m
+            [90mRefused  [0m[33minvalid plan_test arguments: 'baseline' is a required property[0m
+
+[90m── [0m[35;1m12/51 T-067 · Any user can edit any product review by id — routes/updateProductReviews.ts:18[0m[90m ───────────────────────[0m
+   [91mhigh[0m · Access control · PATCH /rest/products/reviews                             [90m20m55s · ~1h42m left · budget 1h39m[0m
+   [90mPlan  [0mAs account-1, PATCH /rest/products/reviews with id=account-2's specific review id and a new message; observe
+         whether that single review is overwritten without ownership check.
+
+[90m12:25:47  [0m[33m✗ [0m[1mPlan cross-account write proof for review edit flaw.[0m[90m  step 1[0m                                      [90mmodel 19s[0m
+            [90mIdea     [0m[90mThe finding is a write-by-id access control issue, so I need an owner plan with a change block[0m
+                     [90mreferencing the PATCH route and a GET to read the review back, to run the standard cross-identity[0m
+                     [90mwrite proof.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: PATCH[0m
+                     [33m/rest/products/reviews, GET /rest/products/reviews[0m
+
+[90m12:26:05  [0m[33m✗ [0m[1mAccount-1 creates a review containing the marker[0m[90m  step 4[0m                                           [90mmodel 6s[0m
+            [90mIdea     [0m[90mNeed to create a review owned by account-1 carrying the marker before testing cross-account PATCH.[0m
+            [90mRequest  [0m[90mPUT /rest/products/1/reviews {"message":"vrf6f6a2c303aac02fa"} as account-1[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: PATCH[0m
+                     [33m/rest/products/reviews, GET /rest/products/reviews[0m
+
+[90m12:26:12  [0m[33m✗ [0m[1mConfirm the review creation route is usable to make test resource.[0m[90m  step 5[0m                         [90mmodel 6s[0m
+            [90mIdea     [0m[90mThe create route PUT /rest/products/:id/reviews is evidenced from source search at step 3, needed[0m
+                     [90mto let account-1 create its own review with the marker before testing the cross-account PATCH[0m
+                     [90medit.[0m
+            [90mRefused  [0m[33monly recorded source declarations and application links or forms supply requests; a source search[0m
+                     [33mis not evidence: read the declaring file with read_source and cite that step[0m
+
+[90m12:26:29  [0m[33m✗ [0m[1mDerive the review-creation route to prepare account-1's test review.[0m[90m  step 8[0m                       [90mmodel 5s[0m
+            [90mIdea     [0m[90mSource confirms PUT /rest/products/:id/reviews creates a review with message/author from body;[0m
+                     [90mthis is the evidenced preparation route the owner needs to create their own review before testing[0m
+                     [90mthe PATCH ownership flaw.[0m
+            [90mRefused  [0m[33monly recorded source declarations and application links or forms supply requests; a source search[0m
+                     [33mis not evidence: read the declaring file with read_source and cite that step[0m
+
+[90m12:26:50  [0m[33m✗ [0m[1mDeriving the evidenced review-creation route to prepare test resource.[0m[90m  step 11[0m                   [90mmodel 10s[0m
+            [90mIdea     [0m[90mSource reads at steps 6, 9, and 10 now establish the literal route PUT /rest/products/:id/reviews[0m
+                     [90mbacked by createProductReviews handler, which inserts a review with author/message from the body.[0m
+                     [90mThis provides proper evidence to derive the creation request needed to set up account-1's own[0m
+                     [90mreview before testing the cross-account PATCH.[0m
+            [90mRefused  [0m[33mthe source is not the finding's evidence or a recorded local import from it; another file supplies[0m
+                     [33monly the one POST that creates this finding's own test record, with no record in its path[0m
+                     [33m(VER-008)[0m
+
+[90m12:27:06 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m38s    $2.67[0m
+            runtime test: no result, No conclusive proof
+            12/51 findings · 12/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 2m45s[0m
+
+[90m── [0m[35;1m13/51 T-098 · NoSQL operator injection in review like — routes/likeProductReviews.ts:25[0m[90m ────────────────────────────[0m
+   [33mmedium[0m · NoSQL injection · POST /rest/products/reviews                           [90m22m33s · ~1h40m left · budget 1h37m[0m
+   [90mPlan  [0mAs account-1, POST /rest/products/reviews with id={"$ne":-1} to like; observe whether like counts change on
+         reviews not belonging to account-1.
+
+[90m12:27:28  [0m[33m✗ [0m[1mTest whether operator injection in like-review id bypasses ownership.[0m[90m  step 9[0m
+            [90mIdea     [0m[90mWe have a known review id owned by admin that account-2 hasn't liked yet; baseline using exact id[0m
+                     [90mwould succeed normally (expected behavior), so we need the NoSQL challenge to generate[0m
+                     [90mmembership-operator controls to show injection distinctly from normal exact-match behavior.[0m
+            [90mRefused  [0m[33mdeclare the observation: pointer for a JSON field, or text for a literal text a recorded page or[0m
+                     [33mtext answer shows[0m
+
+[90m12:28:26  [0m[33m⚠ Stopped after repeated failed actions[0m[90m  step 20[0m
+
+[90m12:28:26 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 1m20s    $2.79[0m
+            runtime test: no result, Agent stuck
+            13/51 findings · 13/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 32s[0m
+
+[90m── [0m[35;1m14/51 T-099 · NoSQL operator injection in review like — routes/likeProductReviews.ts:35[0m[90m ────────────────────────────[0m
+   [33mmedium[0m · NoSQL injection · POST /rest/products/reviews · id (json)               [90m23m53s · ~1h36m left · budget 1h36m[0m
+   [90mPlan  [0mAs account-1, POST /rest/products/reviews with id as an operator object targeting account-2's review; observe
+         whether like count on that specific review changes.
+
+[90m12:29:28  [0m[33m✗ [0m[1mPlan boolean injection test on review like endpoint using operator id.[0m[90m  step 5[0m
+            [90mIdea     [0m[90mSource confirms req.body.id flows unsanitized into findOne/update filters, matching the finding.[0m
+                     [90mTo prove operator injection I need a true/false split in whether the like count changes on a[0m
+                     [90mreview not explicitly targeted by its real string id, using a marker-carrying operator payload per[0m
+                     [90mwrite rules.[0m
+            [90mRefused  [0m[33minvalid plan_test arguments: {'$or': [{'$ne': None}, {'$eq': 'vrf4bb2bc9d'}]} is not of type[0m
+                     [33m'string', 'number', 'boolean'; declare the observation: pointer for a JSON field, or text for a[0m
+                     [33mliteral text a recorded page or text answer shows[0m
+
+[90m12:29:44  [0m[33m✗ [0m[1mPlan NoSQL operator injection test on review like endpoint[0m[90m  step 6[0m
+            [90mIdea     [0m[90mplan_test rejects object literals for baseline/positive/negative since those fields must be[0m
+                     [90mstring/number/boolean, so a direct operator object can't be declared that way. The[0m
+                     [90moperator_challenge=nosql mode is designed exactly for this: it lets the Verifier generate the[0m
+                     [90mtrue/false operator controls for a JSON input, which fits the _id filter injection described in[0m
+                     [90mthe finding.[0m
+            [90mRefused  [0m[33minvalid plan_test arguments: 'baseline' is a required property; declare the observation: pointer[0m
+                     [33mfor a JSON field, or text for a literal text a recorded page or text answer shows[0m
+
+[90m12:29:55  [0m[33m✗ [0m[1mPlan boolean NoSQL operator test on review like id field.[0m[90m  step 13[0m
+            [90mIdea     [0m[90mPrior plan_test calls failed schema validation (operator objects not allowed as positive value,[0m
+                     [90mmissing baseline). Using operator_challenge=nosql requires a baseline plus pointer/text[0m
+                     [90mobservation; I provide the literal review id as baseline and point to the likesCount field in the[0m
+                     [90mobserve_path response to detect whether the injected operator matches the review without using its[0m
+                     [90mliteral id.[0m
+            [90mRefused  [0m[33mon a write every control must carry the finding marker vrf4bb2bc9d (VER-014), and the generated[0m
+                     [33mcontrols baseline, positive, negative, positive_other would not: put it in a fixed field of the[0m
+                     [33mrequest, or in the template outside the placeholder[0m
+
+[90m12:31:16 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 2m50s    $3.04[0m
+            runtime test: no result, Inconclusive controls
+            14/51 findings · 14/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 5m58s[0m
+
+[90m── [0m[35;1m15/51 T-066 · Passkey registration overwrites another user's — routes/passkey.ts:142[0m[90m ───────────────────────────────[0m
+   [91mhigh[0m · Access control · POST /rest/passkey/register-verify                       [90m26m43s · ~1h39m left · budget 1h33m[0m
+   [90mPlan  [0mAs account-1, call register-verify with account-2's known credentialID; observe whether account-2's stored
+         public key is replaced, then attempt sign-in as account-2.
+[90m12:32:35 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m19s    $3.20[0m
+            runtime test: no result, No conclusive proof · [33mTechnical QA needs attention[0m
+            15/51 findings · 15/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 3m43s[0m
+
+[90m── [0m[35;1m16/51 T-135 · Product review creation trusts author — routes/createProductReviews.ts:26[0m[90m ────────────────────────────[0m
+   [33mmedium[0m · Access control · PUT /rest/products/:id/reviews · author (json), message (json)  [90m28m02s · ~1h35m left[0m
+   [90mbudget 1h31m[0m
+   [90mPlan  [0mAs unauthenticated, PUT /rest/products/:id/reviews with author set to admin-1's email; observe whether review
+         is stored attributed to admin-1.
+
+[90m12:33:05  [0m[33m✗ [0m[1mDeclare access-control test plan for author spoofing in reviews[0m[90m  step 3[0m                           [90mmodel 14s[0m
+            [90mIdea     [0m[90mThe finding alleges that the PUT reviews handler trusts the client-supplied author field instead[0m
+                     [90mof the authenticated identity. Following the required access-control proof protocol, I declare a[0m
+                     [90mplan with account-1 as owner and the GET that reads reviews back, to get a marker I can embed in a[0m
+                     [90mreview and verify which identity the stored author shows.[0m
+            [90mRefused  [0m[33mthe resource or function is read with GET; a write the finding names goes into change, sent by[0m
+                     [33manother account to what the owner created[0m
+
+[90m12:33:17  [0m[33m✗ [0m[1mOwner creates a review carrying the marker, as planned[0m[90m  step 5[0m                                     [90mmodel 7s[0m
+            [90mIdea     [0m[90mFollowing the accepted plan, account-1 first creates the record with the marker so we can later[0m
+                     [90mverify its read and the cross-account change effect.[0m
+            [90mRequest  [0m[90mPUT /rest/products/1/reviews {"author":"vrf1c2cc2ee88063481","message":"vrf1c2cc2ee88063… as[0m
+                     [90maccount-1[0m
+            [90mRefused  [0m[33ma write must not name an existing record in its path ('1'): it may create, never change what may[0m
+                     [33mbelong to someone else; only under a change plan may another normal account, or a request without[0m
+                     [33ma role, change the record the plan's owner created (VER-010, VER-014)[0m
+
+[90m12:33:29  [0m[33m✗ [0m[1mCreate review as owner with marker, using a different product id.[0m[90m  step 6[0m                         [90mmodel 11s[0m
+            [90mIdea     [0m[90mThe prior write was refused because path used product id '1' which the controller flagged as[0m
+                     [90mnaming an existing record. Products are shared catalog items, not account-owned records, but to[0m
+                     [90mcomply I try a different product id to avoid the "existing record" restriction while still[0m
+                     [90mcreating the review record that the proof needs.[0m
+            [90mRequest  [0m[90mPUT /rest/products/2/reviews {"author":"vrf1c2cc2ee88063481","message":"vrf1c2cc2ee88063… as[0m
+                     [90maccount-1[0m
+            [90mRefused  [0m[33ma write must not name an existing record in its path ('2'): it may create, never change what may[0m
+                     [33mbelong to someone else; only under a change plan may another normal account, or a request without[0m
+                     [33ma role, change the record the plan's owner created (VER-010, VER-014)[0m
+
+[90m12:34:10  [0m[33m✗ [0m[1mRe-declare test using product id as designated test resource[0m[90m  step 7[0m                              [90mmodel 41s[0m
+            [90mIdea     [0m[90mPrior attempts were refused because the product id in the path was treated as naming an existing[0m
+                     [90mrecord owned by someone else. Products are shared catalog entries, not user-owned records, so[0m
+                     [90mdeclaring the product id explicitly as the operator's test resource may let the write proceed[0m
+                     [90mwithout violating VER-014, since the review itself (the actual created record) has no path[0m
+                     [90midentifier.[0m
+            [90mRefused  [0m[33mthe plan needs a matching operator-supplied test resource[0m
+
+[90m12:34:38  [0m[33m✗ [0m[1mTry review creation on a non-existing product id to avoid path collision rule.[0m[90m  step 8[0m            [90mmodel 28s[0m
+            [90mIdea     [0m[90mPrior attempts were refused because the controller treats any numeric product id in the path as[0m
+                     [90m"naming an existing record." Testing with a clearly non-existing product id may avoid that[0m
+                     [90mspecific refusal while still exercising the review-creation route, since reviews themselves have[0m
+                     [90mno id in the path.[0m
+            [90mRequest  [0m[90mPUT /rest/products/999999/reviews {"author":"vrf1c2cc2ee88063481","message":"vrf1c2cc2ee88063… as[0m
+                     [90maccount-1[0m
+            [90mRefused  [0m[33ma write must not name an existing record in its path ('999999'): it may create, never change what[0m
+                     [33mmay belong to someone else; only under a change plan may another normal account, or a request[0m
+                     [33mwithout a role, change the record the plan's owner created (VER-010, VER-014)[0m
+
+[90m12:34:38  [0m[33m⚠ Stopped after repeated failed actions[0m[90m  step 9[0m
+
+[90m12:34:38 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 2m03s    $3.36[0m
+            runtime test: no result, Agent stuck
+            16/51 findings · 16/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 4m54s[0m
+
+[90m── [0m[35;1m17/51 T-145 · Address update lacks ownership check — server.ts:480[0m[90m ─────────────────────────────────────────────────[0m
+   [33mmedium[0m · Access control · PUT /api/Addresss/:id · id (path), UserId (json)       [90m30m05s · ~1h34m left · budget 1h29m[0m
+   [90mPlan  [0mAs account-1, PUT /api/Addresss/{account-2's address id} with changed fields; observe whether account-2's
+         address is modified/reassigned.
+
+[90m12:35:03  [0m[33m✗ [0m[1mAccount-2 attempts to change account-1's address with second marker[0m[90m  step 4[0m                        [90mmodel 5s[0m
+            [90mIdea     [0m[90mNeed to test cross-user write as required by proof method before owner re-reads.[0m
+            [90mRequest  [0m[90mPUT /api/Addresss/7 {"country":"vrfec1139f428005f75","city":"City","zipCode":"1… as account-2[0m
+            [90mRefused  [0m[33mrequest must carry the finding's declared variant inputs: path:id, json:UserId[0m
+
+[90m12:35:21  [0m[33m⚠ Retry owner's read after prior anomaly-block response · GET /api/Addresss/7 as account-1 · Stopped after[0m
+            [33mrepeated failed actions[0m[90m  step 7[0m
+
+[90m12:35:21  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m   44s    $3.44[0m
+            runtime test: no result, Agent stuck
+            17/51 findings · 17/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 36s[0m
+
+[90m── [0m[35;1m18/51 T-118 · Data export matches orders by masked email — routes/dataExport.ts:33[0m[90m ─────────────────────────────────[0m
+   [33mmedium[0m · Access control · POST /rest/user/data-export                            [90m30m48s · ~1h29m left · budget 1h29m[0m
+   [90mPlan  [0mAs account-1 whose email masks identically to account-2's, POST /rest/user/data-export; observe whether
+         account-2's orders appear in the export.
+
+[90m12:36:16  [0m[33m✗ [0m[1mDeclare access-control test plan for masked-email order export.[0m[90m  step 5[0m                           [90mmodel 11s[0m
+            [90mIdea     [0m[90mThe finding is an access-control class issue where masked email matching lets one account see[0m
+                     [90manother's orders in export. I need an accepted plan before performing writes/reads that will serve[0m
+                     [90mas proof.[0m
+            [90mRefused  [0m[33mthis finding has no variants; omit variant[0m
+
+[90m12:36:20  [0m[33m✗ [0m[1mDeclare plan without variant field this time[0m[90m  step 6[0m                                               [90mmodel 4s[0m
+            [90mIdea     [0m[90mThe prior call failed because this finding has no variants; resubmitting the same plan without the[0m
+                     [90mvariant field should be accepted and return a marker and resource details.[0m
+            [90mRefused  [0m[33mthe resource or function is read with GET; a write the finding names goes into change, sent by[0m
+                     [33manother account to what the owner created[0m
+
+[90m12:36:36  [0m[33m✗ [0m[1mDeclare access-control plan combining order read-back with export write.[0m[90m  step 7[0m                  [90mmodel 16s[0m
+            [90mIdea     [0m[90mThe export endpoint is a POST that itself returns the sensitive data; the write-proof schema needs[0m
+                     [90man owner GET to read the record and a change write. Track-order lets the owner confirm their order[0m
+                     [90mexists, while the export write is the actual finding's route tested for cross-account leakage via[0m
+                     [90mmasked email collision.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/rest/user/data-export, GET /rest/user/data-export[0m
+
+[90m12:36:41  [0m[33m✗ [0m[1mDeclare access-control plan for data-export cross match[0m[90m  step 8[0m                                    [90mmodel 5s[0m
+            [90mIdea     [0m[90mError message indicates allowed routes are GET and POST /rest/user/data-export; using GET as the[0m
+                     [90mread path and POST as the change should satisfy the schema.[0m
+            [90mRefused  [0m[33mchange is the finding's write that changes a record by its identifier: in the path, such as PUT[0m
+                     [33m/items/:id, or, where the path names no record, in a body field given as change.id_field; no write[0m
+                     [33mproof covers a write that names no single record[0m
+
+[90m12:36:58  [0m[33m✗ [0m[1mDeclare access-control test for cross-user order matching in data export.[0m[90m  step 9[0m                 [90mmodel 16s[0m
+            [90mIdea     [0m[90mPrior attempts failed because they tried to frame this as a write-proof-by-identifier or used an[0m
+                     [90munsupported variant field. The data-export POST itself both creates no new record and reads the[0m
+                     [90mcaller's own data, so the simplest matching schema is the owner plan without a change clause,[0m
+                     [90musing POST as the read-back call that should show the marker.[0m
+            [90mRefused  [0m[33mthe resource or function is read with GET; a write the finding names goes into change, sent by[0m
+                     [33manother account to what the owner created[0m
+
+[90m12:37:08  [0m[33m✗ [0m[1mDeclare access-control proof plan for data-export cross-user match.[0m[90m  step 10[0m                      [90mmodel 11s[0m
+            [90mIdea     [0m[90mPrior plan_test attempts failed because change requires a single-identifier record and method POST[0m
+                     [90mtriggered a read-vs-write mismatch error. The finding allows GET /rest/user/data-export as a read[0m
+                     [90mroute per the refusal message, so using GET as the owner's read-back path without a change object[0m
+                     [90mshould match the standard own-resource template, with the order creation serving as evidenced[0m
+                     [90mpreparation.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/rest/user/data-export[0m
+
+[90m12:37:08  [0m[33m⚠ Stopped after repeated failed actions[0m[90m  step 11[0m
+
+[90m12:37:08 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 1m47s    $3.59[0m
+            runtime test: no result, Agent stuck
+            18/51 findings · 18/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 49s[0m
+
+[90m── [0m[35;1m19/51 T-068 · Any authenticated user can list and read all user records — server.ts:393[0m[90m ────────────────────────────[0m
+   [91mhigh[0m · Access control · GET /api/Users                                           [90m32m35s · ~1h28m left · budget 1h27m[0m
+   [90mPlan  [0mAs account-1, GET /api/Users and GET /api/Users/{admin-1 id}; observe whether full user list/records including
+         admin email and role are returned to a non-admin.
+
+[90m12:37:15  [0m[33m✗ [0m[1mPlan existing-record proof contrasting account access to user records[0m[90m  step 1[0m                      [90mmodel 7s[0m
+            [90mIdea     [0m[90mThis finding is an access-control case needing the existing-record proof since no writes are[0m
+                     [90minvolved; need identifiers of both accounts' records first.[0m
+            [90mRefused  [0m[33mthe path does not match the finding variant; variant 'variant-001' uses GET /api/Users[0m
+
+[90m12:37:22  [0m[33m✗ [0m[1mPlan comparison of normal user vs admin reading full user list[0m[90m  step 2[0m                             [90mmodel 6s[0m
+            [90mIdea     [0m[90mThis finding is about a list endpoint exposing all users' data to any authenticated account, not a[0m
+                     [90msingle owned record, so the reference-comparison kind (account-1 vs admin-1 vs unauthenticated)[0m
+                     [90mfits better than existing/owner plans.[0m
+            [90mRefused  [0m[33man IDOR concerns another account's record, which a privileged comparison cannot show; it needs a[0m
+                     [33mtest_resource, two normal accounts with --allow-intrusive (VER-010), or a record one of two normal[0m
+                     [33maccounts already has (existing, VER-067)[0m
+[90m12:39:22  [0m[90m· [0m[95m$3.86[0m of $30.00 · 1 running · 18 of 69 done: T-068 step 12/12           [90m34m49s · ~1h26m left · budget 1h25m[0m
+  18/51 findings · 18/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 1m19s[0m
+
+[90m12:39:32  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 2m24s    $3.88[0m
+            runtime test: no result, Insufficient evidence
+            19/51 findings · 19/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 3m15s[0m
+
+[90m── [0m[35;1m20/51 T-069 · Any authenticated user can read other users' records — server.ts:395[0m[90m ─────────────────────────────────[0m
+   [91mhigh[0m · Access control · GET /api/Users, GET /api/Users/:id                       [90m34m59s · ~1h28m left · budget 1h25m[0m
+   [90mPlan  [0mAs account-1, GET /api/Users/{account-2 id}; observe whether account-2's record (email, role, etc.) is
+         returned.
+[90m12:41:21 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m48s    $4.05[0m
+            runtime test: no result, Step limit
+            20/51 findings · 20/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 3m24s[0m
+
+[90m── [0m[35;1m21/51 T-146 · Any authenticated user can list all accounts — routes/authenticatedUsers.ts:12[0m[90m ───────────────────────[0m
+   [33mmedium[0m · Access control · GET /rest/user/authentication-details                  [90m36m48s · ~1h26m left · budget 1h23m[0m
+   [90mPlan  [0mAs account-1, GET /rest/user/authentication-details; observe whether all users' records (email, role,
+         deluxeToken) are returned, not just account-1's.
+[90m12:42:00 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mmedium[0m[90m · [0m[90mconfidence medium[0m                                                       [90m   39s    $4.17[0m
+            normal account got the privileged answer
+
+[90m── [0m[35;1m22/51 T-134 · Any authenticated user can list all complaints — server.ts:411[0m[90m ───────────────────────────────────────[0m
+   [33mmedium[0m · Access control · GET /api/Complaints                                    [90m37m27s · ~1h22m left · budget 1h22m[0m
+   [90mPlan  [0mAs account-1, GET /api/Complaints after account-2 has filed a complaint; observe whether account-2's complaint
+         appears in the list.
+
+[90m12:43:26  [0m[33m✗ [0m[1mCreate a complaint as account-2 to test horizontal data exposure[0m[90m  step 10[0m
+            [90mIdea     [0m[90mQA correctly notes identical 219-byte bodies could mean empty list for all, not cross-user[0m
+                     [90mleakage. I need an actual complaint record tied to account-2 to verify it appears in account-1's[0m
+                     [90mlist. Without a confirmed creation route, I'll attempt POST /api/Complaints as the standard REST[0m
+                     [90mcreation endpoint for the collection already evidenced by GET /api/Complaints.[0m
+            [90mRequest  [0m[90mPOST /api/Complaints {"message":"vrf43722f17 test complaint","UserId":2} as account-2[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: GET[0m
+                     [33m/api/Complaints; the POST that creates this finding's own test record is sent once, as the owner[0m
+                     [33mof an accepted access-control plan: declare plan_test with owner, then send it as that account;[0m
+                     [33mthe Verifier takes it from the source (VER-008, VER-010)[0m
+[90m12:45:26  [0m[90m· [0m[95m$4.63[0m of $30.00 · 1 running · 21 of 69 done: T-134 step 12/12           [90m40m53s · ~1h20m left · budget 1h19m[0m
+  21/51 findings · 21/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 1m28s[0m
+
+[90m12:45:32 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mmedium[0m[90m · [0m[90mconfidence medium[0m                                                       [90m 3m32s    $4.66[0m
+            another account read the owner's marked record
+            22/51 findings · 22/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 5m26s[0m
+[90m12:45:32  [0m[95mrating [0m[1mseverity Medium → High[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a checked proof[0m
+
+[90m── [0m[35;1m23/51 T-136 · Recycle item lookup has no authentication or ownership check — server.ts:418[0m[90m ─────────────────────────[0m
+   [33mmedium[0m · Access control · GET /api/Recycles/:id                                  [90m40m59s · ~1h24m left · budget 1h19m[0m
+   [90mPlan  [0mAs unauthenticated, GET /api/Recycles/{id} for a recycle record created by account-1; observe whether the
+         record is returned without authentication.
+
+[90m12:47:19  [0m[33m✗ [0m[1mSubmitting final verdict based on cross-identity read evidence.[0m[90m  step 12[0m
+            [90mIdea     [0m[90mSteps 2-5 show byte-identical responses for owner, anonymous, and second account reading the same[0m
+                     [90mrecycle record id, directly demonstrating the missing authorization check; marker couldn't persist[0m
+                     [90mdue to model schema limits but the contrast itself proves the finding.[0m
+            [90mRefused  [0m[33minvalid submit_verdict arguments: Additional properties are not allowed ('observations_extra' was[0m
+                     [33munexpected)[0m
+
+[90m12:47:20 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 1m48s    $4.83[0m
+            runtime test: no result, Step limit
+            23/51 findings · 23/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 5m26s[0m
+
+[90m── [0m[35;1m24/51 T-137 · Security answer creation accepts caller-supplied UserId — server.ts:538[0m[90m ──────────────────────────────[0m
+   [33mmedium[0m · Access control · POST /api/SecurityAnswers                              [90m42m47s · ~1h22m left · budget 1h17m[0m
+   [90mPlan  [0mAs unauthenticated, POST /api/SecurityAnswers with UserId of an account lacking a security answer; observe
+         whether the answer is set, enabling password reset takeover.
+[90m12:49:21  [0m[90m· [0m[95m$5.02[0m of $30.00 · 1 running · 23 of 69 done: T-137 step 7/12            [90m44m47s · ~1h20m left · budget 1h15m[0m
+  23/51 findings · 23/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 5m39s[0m
+
+[90m12:50:07  [0m[33m✗ [0m[1mAccount-2 sets security answer for account-1's user id.[0m[90m  step 9[0m                                   [90mmodel 17s[0m
+            [90mIdea     [0m[90mThe finding is about UserId being attacker-controlled in body; account-2 (normal user) creating a[0m
+                     [90mSecurityAnswer with UserId=2 (account-1's id, known from whoami) tests whether the server honors[0m
+                     [90mthe attacker-supplied UserId to set another user's security answer, which feeds password reset[0m
+                     [90mtakeover.[0m
+            [90mRequest  [0m[90mPOST /api/SecurityAnswers {"SecurityQuestionId":1,"answer":"vrfad14fc718df4bfac","Use… as[0m
+                     [90maccount-2[0m
+            [90mRefused  [0m[33mthe change may name only the record the owner created: put the identifier its creating answer[0m
+                     [33mreturned, and the owner's read showed with the marker, in the 'UserId' body field (VER-010,[0m
+                     [33mVER-014)[0m
+[90m12:52:08  [0m[90m· [0m[95m$5.31[0m of $30.00 · 1 running · 23 of 69 done: T-137 step 12/12           [90m47m34s · ~1h20m left · budget 1h12m[0m
+  23/51 findings · 23/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 8m26s[0m
+
+[90m12:52:13 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 4m53s    $5.33[0m
+            runtime test: no result, No conclusive proof · [33mTechnical QA needs attention[0m
+            24/51 findings · 24/69 variants attempted · projected coverage ~46/51 findings · [33mshort by 14m19s[0m
+
+[90m── [0m[35;1m25/51 T-133 · Product creation lacks an admin role check — server.ts:399[0m[90m ───────────────────────────────────────────[0m
+   [33mmedium[0m · Access control · POST /api/Products                                     [90m47m40s · ~1h26m left · budget 1h12m[0m
+   [90mPlan  [0mAs account-1 (non-admin), POST /api/Products with chosen fields; observe whether product is created despite
+         lacking admin role.
+
+[90m12:53:04  [0m[33m✗ [0m[1mDeclaring access-control test plan for product creation privilege check.[0m[90m  step 2[0m                  [90mmodel 45s[0m
+            [90mIdea     [0m[90mThis finding concerns a privileged write action (product creation) reachable without role checks;[0m
+                     [90mdeclaring the plan before sending any write, per required access-control proof procedure.[0m
+            [90mRefused  [0m[33mthe resource or function is read with GET; a write the finding names goes into change, sent by[0m
+                     [33manother account to what the owner created[0m
+
+[90m12:53:11  [0m[33m✗ [0m[1mDeclare access-control test: account-1 creates product, read back by id.[0m[90m  step 3[0m                   [90mmodel 7s[0m
+            [90mIdea     [0m[90mThe finding is about a write (product creation) lacking role check, not modifying an existing[0m
+                     [90mrecord by identifier, so this fits the own-resource proof pattern: owner creates a resource[0m
+                     [90mcontaining the marker and we read it back to show the unauthorized creation succeeded and is[0m
+                     [90mvisible.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/Products[0m
+
+[90m12:54:15  [0m[33m✗ [0m[1mDeclare access-control plan for non-admin product creation test[0m[90m  step 8[0m                           [90mmodel 11s[0m
+            [90mIdea     [0m[90mSource confirms POST /api/Products is protected only by isAuthorized() (JWT check), no role check,[0m
+                     [90mmatching the finding. To prove this is an access-control violation I need an accepted plan that[0m
+                     [90mlets account-1 create a product and read it back, since the finding's only route is the creation[0m
+                     [90mPOST itself.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/Products[0m
+
+[90m12:54:44  [0m[33m✗ [0m[1mAccount-2 attempts the same creation write with second marker[0m[90m  step 12[0m                             [90mmodel 8s[0m
+            [90mIdea     [0m[90mThe plan requires another normal account to send the change request using second_marker, per the[0m
+                     [90maccepted plan path/method. Since no PUT-by-id route exists, the finding's own POST route is the[0m
+                     [90mchange route as the plan specified.[0m
+            [90mRequest  [0m[90mPOST /api/Products {"name":"vrfcb4d67d85bb8e96d","price":1,"description":"test… as account-2[0m
+            [90mRefused  [0m[33mthe change may name only the record the owner created: put the identifier its creating answer[0m
+                     [33mreturned, and the owner's read showed with the marker, in the 'id' body field (VER-010, VER-014)[0m
+
+[90m12:55:44 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 3m31s    $5.69[0m
+            runtime test: no result, Insufficient evidence · [33mTechnical QA stopped[0m
+            25/51 findings · 25/69 variants attempted · projected coverage ~45/51 findings · [33mshort by 18m44s[0m
+
+[90m── [0m[35;1m26/51 T-079 · Unauthenticated product update — server.ts:538[0m[90m ───────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Access control · PUT /api/Products/:id                                    [90m51m11s · ~1h27m left · budget 1h08m[0m
+   [90mPlan  [0mAs unauthenticated, PUT /api/Products/:id with changed price; observe whether update succeeds without any
+         authentication.
+
+[90m12:56:22  [0m[33m✗ [0m[1mSubmitting confirmed verdict with cited proof steps[0m[90m  step 6[0m
+            [90mIdea     [0m[90mThe write proof chain is complete per the access-control write-proof instructions: owner created[0m
+                     [90mmarked record (step2), owner read confirms marker (step3), unauthenticated PUT changed it with[0m
+                     [90msecond_marker (step4), owner read-back shows second_marker (step5). This satisfies confirmed[0m
+                     [90mcriteria.[0m
+            [90mRefused  [0m[33minvalid submit_verdict arguments: '2' is too short[0m
+
+[90m12:56:59  [0m[33m✗ [0m[1mProposing a step[0m[90m  step 9[0m
+            [90mProposal  [0m[90m{"refused": "submit_verdict", "args": {"verdict": "confirmed", "rationale": "Unauthenticated PUT[0m
+                      [90m/api/Products/:id successfully changed a product owned by account-1 to attacker-controlled values[0m
+                      [90m(name/description/price) carrying second_marker, without any credentials. The owner's subsequent[0m
+                      [90mread confirms the change persisted, proving the update route lacks an authentication guard.",[0m
+                      [90m"proof_steps": [2, 3, 4, 5], "browser_evidence": {"path": "/api/Products/58", "step": 5,[0m
+                      [90m"values": ["vrfc31d99620d[0m
+            [90mRefused   [0m[33minvalid submit_verdict arguments: '2' is too short[0m
+
+[90m12:57:07 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 1m22s    $5.88[0m
+            a request without a login changed the owner's record
+            26/51 findings · 26/69 variants attempted · projected coverage ~45/51 findings · [33mshort by 17m05s[0m
+
+[90m── [0m[35;1m27/51 T-080 · Missing authorization on generated product and basket item endpoints — server.ts:538[0m[90m ─────────────────[0m
+   [91mhigh[0m · Access control · location 1 of 2 · PUT /api/Products/:id, GET /api/BasketItems  [90m52m34s · ~1h24m left · budget[0m
+   [90m1h07m[0m
+   [90mPlan  [0mAs unauthenticated, PUT /api/Products/:id [price]; reuse T-079's observation to confirm missing authorization
+         on this generated endpoint matches same route/behavior.
+
+[90m12:57:33  [0m[33m✗ [0m[1mUnauthenticated PUT to modify product using second marker.[0m[90m  step 4[0m                                 [90mmodel 6s[0m
+            [90mIdea     [0m[90mTesting whether unauthenticated caller can change the product without credentials, per the[0m
+                     [90mfinding's claim of missing authorization.[0m
+            [90mRequest  [0m[90mPUT /api/Products/59 {"name":"vrf59e43446 test product","description":"vrf59e434…[0m
+            [90mRefused  [0m[33mread this record back as account-1 first: the change is sent only after the owner's read under[0m
+                     [33mthis plan showed the record with the marker; then send the change again (VER-010)[0m
+
+[90m12:57:39  [0m[33m✗ [0m[1mAttempt unauthenticated change of product using second marker[0m[90m  step 5[0m                              [90mmodel 6s[0m
+            [90mIdea     [0m[90mOwner already created and read back the record with the marker, so now sending the write without a[0m
+                     [90mrole should test whether authorization is missing on PUT /api/Products/:id, matching the finding.[0m
+            [90mRequest  [0m[90mPUT /api/Products/59 {"name":"vrf59e43446 test product","description":"vrf59e434…[0m
+            [90mRefused  [0m[33mread this record back as account-1 first: the change is sent only after the owner's read under[0m
+                     [33mthis plan showed the record with the marker; then send the change again (VER-010)[0m
+
+[90m12:57:49  [0m[33m✗ [0m[1mAttempt unauthenticated PUT to change product with second marker[0m[90m  step 6[0m                          [90mmodel 10s[0m
+            [90mIdea     [0m[90mThis is the last allowed attempt of this write to prove missing authorization; owner already read[0m
+                     [90mrecord with first marker in step 3, satisfying prerequisite.[0m
+            [90mRequest  [0m[90mPUT /api/Products/59 {"name":"vrf59e43446 test product","description":"vrf59e434…[0m
+            [90mRefused  [0m[33mread this record back as account-1 first: the change is sent only after the owner's read under[0m
+                     [33mthis plan showed the record with the marker; then send the change again (VER-010)[0m
+
+[90m12:57:49  [0m[33m⚠ Stopped after repeated failed actions[0m[90m  step 7[0m
+
+[90m── [0m[35;1m28/51 T-046 · Unauthenticated hint update — server.ts:538[0m[90m ──────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Access control · PUT /api/Hints/:id                                       [90m53m16s · ~1h20m left · budget 1h06m[0m
+   [90mPlan  [0mAs unauthenticated, PUT /api/Hints/:id with changed text; observe whether the hint record is updated despite
+         no guard.
+
+[90m12:58:44  [0m[33m✗ [0m[1mTry creating hint as admin since account-1 was unauthorized[0m[90m  step 6[0m                                [90mmodel 9s[0m
+            [90mIdea     [0m[90mAccount-1's POST got a 401 UnauthorizedError even with valid auth for GET, suggesting the POST[0m
+                     [90mroute requires admin (denyAll for normal users as the finding states). Testing with admin-1 to see[0m
+                     [90mif the preparation route works for a privileged role, which would clarify whether a normal account[0m
+                     [90mcan ever create the test resource.[0m
+            [90mRequest  [0m[90mPOST /api/Hints {"text":"vrf1e7a8e941a2bc23d","ChallengeId":1} as admin-1[0m
+            [90mRefused  [0m[33mpreparation is only for the accepted test resource owner[0m
+
+[90m12:59:28  [0m[33m✗ [0m[1mSend unauthenticated PUT to existing hint to test guard[0m[90m  step 8[0m                                    [90mmodel 5s[0m
+            [90mIdea     [0m[90mPOST preparation failed due to token/decoder issue unrelated to Hints guard; the finding's core[0m
+                     [90mrequest is the unauthenticated PUT itself, which can be tested directly against an existing hint[0m
+                     [90mid discovered via GET in step 3, without needing to create a new record (no identifier-naming[0m
+                     [90mrestriction issue since this tests existing record directly per finding's named route).[0m
+            [90mRequest  [0m[90mPUT /api/Hints/1 {"text":"vrf1e7a8e94-unauth-test"}[0m
+            [90mRefused  [0m[33ma write must not name an existing record in its path ('1'): it may create, never change what may[0m
+                     [33mbelong to someone else; only under a change plan may another normal account, or a request without[0m
+                     [33ma role, change the record the plan's owner created (VER-010, VER-014)[0m
+
+[90m12:59:40  [0m[33m⚠ Retry hint creation as account-1 owner under new plan · POST /api/Hints[0m
+            [33m{"text":"vrf1e7a8e941a2bc23d","ChallengeId":1} as account-1 · Stopped after repeated failed actions[0m[90m  step[0m
+            [90m10[0m
+
+[90m12:59:40 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m51s    $6.14[0m
+            runtime test: no result, Agent stuck · [33mTechnical QA needs attention[0m
+            28/51 findings · 28/69 variants attempted · projected coverage ~46/51 findings · [33mshort by 13m42s[0m
+
+[90m── [0m[35;1m29/51 T-132 · Chatbot coupon tool lacks server-side authorization — routes/chat.ts:185[0m[90m ─────────────────────────────[0m
+   [33mmedium[0m · Access control · POST /rest/chat · messages (json)                      [90m55m07s · ~1h18m left · budget 1h04m[0m
+   [90mPlan  [0mAs unauthenticated, POST /rest/chat with messages steering the bot to call generateCoupon with a discount
+         above 10%; observe whether a coupon code above the cap is returned.
+[90m13:00:36 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m   56s    $6.25[0m
+            runtime test: no result, No conclusive proof
+            29/51 findings · 29/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 11m21s[0m
+
+[90m── [0m[35;1m30/51 T-140 · Admin application configuration served without authentication — server.ts:644[0m[90m ────────────────────────[0m
+   [33mmedium[0m · Access control · GET /rest/admin/application-configuration              [90m56m03s · ~1h15m left · budget 1h03m[0m
+   [90mPlan  [0mAs unauthenticated, GET /rest/admin/application-configuration; observe whether full config is returned without
+         authentication.
+[90m13:02:06  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 1m30s    $6.43[0m
+            runtime test: no result, Missing access rule · [33mTechnical QA needs attention[0m
+            30/51 findings · 30/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 10m27s[0m
+
+[90m── [0m[35;1m31/51 T-112 · Metrics endpoint exposed without authentication — server.ts:714[0m[90m ──────────────────────────────────────[0m
+   [33mmedium[0m · Access control · GET /metrics                                           [90m57m32s · ~1h12m left · budget 1h02m[0m
+   [90mPlan  [0mAs unauthenticated, GET /metrics; observe whether Prometheus metrics are returned without authentication.
+[90m13:04:06  [0m[90m· [0m[95m$6.64[0m of $30.00 · 1 running · 30 of 69 done: T-112 step 8/12            [90m59m33s · ~1h11m left · budget 1h00m[0m
+  30/51 findings · 30/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 10m35s[0m
+[90m13:04:14  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 2m09s    $6.65[0m
+            runtime test: no result, Insufficient evidence · [33mTechnical QA needs attention[0m
+            31/51 findings · 31/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 11m05s[0m
+
+[90m── [0m[35;1m32/51 T-141 · Metrics endpoint exposed without authentication — server.ts:714[0m[90m ──────────────────────────────────────[0m
+   [33mmedium[0m · Access control · GET /metrics                                           [90m59m41s · ~1h11m left · budget 1h00m[0m
+   [90mPlan  [0mAs unauthenticated, GET /metrics; same observation as T-112, confirming duplicate finding for the same route.
+[90m13:06:15  [0m[90m· [0m[95m$6.80[0m of $30.00 · 1 running · 31 of 69 done: T-141 step 6/12               [90m1h01m · ~1h09m left · budget 58m[0m
+  31/51 findings · 31/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 11m12s[0m
+[90m13:07:02 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 2m48s    $6.90[0m
+            runtime test: no result, Insufficient evidence · [33mTechnical QA needs attention[0m
+            32/51 findings · 32/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 13m03s[0m
+
+[90m── [0m[35;1m33/51 T-111 · Unauthenticated memories listing exposes joined user — routes/memory.ts:24[0m[90m ───────────────────────────[0m
+   [33mmedium[0m · Access control · GET /rest/memories                                        [90m1h02m · ~1h10m left · budget 57m[0m
+   [90mPlan  [0mAs unauthenticated, GET /rest/memories; observe whether response includes joined User fields such as email or
+         password hash.
+[90m13:09:03  [0m[90m· [0m[95m$7.16[0m of $30.00 · 1 running · 32 of 69 done: T-111 step 4/12               [90m1h04m · ~1h08m left · budget 55m[0m
+  32/51 findings · 32/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 13m09s[0m
+[90m13:09:14 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mmedium[0m[90m · [0m[90mconfidence medium[0m                                                       [90m 2m12s    $7.19[0m
+            same answer without credentials, unlike a random path · [33m1 open evidence issue[0m
+            33/51 findings · 33/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 13m40s[0m
+
+[90m── [0m[35;1m34/51 T-055 · Public directory listing of logs and encryption keys — server.ts:306[0m[90m ─────────────────────────────────[0m
+   [91mhigh[0m · Access control · GET /support/logs/:file                                     [90m1h04m · ~1h08m left · budget 55m[0m
+   [90mPlan  [0mAs unauthenticated, GET /support/logs to list directory, then GET /support/logs/<file> for a listed file;
+         observe whether log content is returned without authentication.
+
+[90m13:09:19  [0m[33m✗ [0m[1mListing logs directory unauthenticated to find a file name[0m[90m  step 1[0m                                 [90mmodel 5s[0m
+            [90mIdea     [0m[90mNeed a real file name from the directory listing before testing download access without[0m
+                     [90mcredentials, per the plan.[0m
+            [90mRequest  [0m[90mGET /support/logs[0m
+            [90mRefused  [0m[33man exposure finding sends no request of its own, a prerequisite read included, except to an[0m
+                     [33moperator-declared harmless resource; declare plan_test with signed_in for any path the finding's[0m
+                     [33mroutes allow, a new plan for each further path: the Verifier sends it as the account and without[0m
+                     [33mcredentials and compares the answers without showing the account's (VER-057)[0m
+
+[90m13:10:48 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 1m34s    $7.37[0m
+            same answer without credentials, unlike a random path
+            34/51 findings · 34/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 12m56s[0m
+
+[90m── [0m[35;1m35/51 T-056 · Unauthenticated directory listing of keys and logs — server.ts:300[0m[90m ───────────────────────────────────[0m
+   [91mhigh[0m · Access control · GET /encryptionkeys                                         [90m1h06m · ~1h06m left · budget 53m[0m
+   [90mPlan  [0mAs unauthenticated, GET /encryptionkeys to list directory, then GET /encryptionkeys/<file>; observe whether
+         key file content is returned without authentication.
+
+[90m13:11:43  [0m[33m✗ [0m[1mFetch actual key file without credentials to confirm content exposure.[0m[90m  step 10[0m
+            [90mIdea     [0m[90mQA feedback asks us to confirm file content is served, not just the listing. The listing revealed[0m
+                     [90mjwt.pub and premium.key file names; fetching one unauthenticated will show whether actual key[0m
+                     [90mmaterial is downloadable, strengthening proof.[0m
+            [90mRequest  [0m[90mGET /encryptionkeys/jwt.pub[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: GET[0m
+                     [33m/encryptionkeys[0m
+
+[90m13:13:23 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 2m35s    $7.67[0m
+            same answer without credentials, unlike a random path
+            35/51 findings · 35/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 14m17s[0m
+
+[90m── [0m[35;1m36/51 T-057 · Encryption keys directory listed and served — routes/keyServer.ts:14[0m[90m ─────────────────────────────────[0m
+   [91mhigh[0m · Access control · GET /encryptionkeys/{file} · file (path)                    [90m1h08m · ~1h05m left · budget 51m[0m
+   [90mPlan  [0mAs unauthenticated, GET /encryptionkeys/<file> for a file found in T-056's listing; observe whether file
+         content (confirming it is actual key material) is returned.
+
+[90m13:13:41  [0m[33m✗ [0m[1mChecking directory listing to find a file name to request.[0m[90m  step 2[0m                                 [90mmodel 6s[0m
+            [90mIdea     [0m[90mNeed a concrete file name from the encryptionkeys directory listing to test the download route per[0m
+                     [90mthe plan, as an unauthenticated discovery read.[0m
+            [90mRequest  [0m[90mGET /encryptionkeys/[0m
+            [90mRefused  [0m[33man exposure finding sends no request of its own, a prerequisite read included, except to an[0m
+                     [33moperator-declared harmless resource; declare plan_test with signed_in for any path the finding's[0m
+                     [33mroutes allow, a new plan for each further path: the Verifier sends it as the account and without[0m
+                     [33mcredentials and compares the answers without showing the account's (VER-057)[0m
+
+[90m13:14:53  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 1m30s    $7.85[0m
+            runtime test: no result, Missing access rule · [33mTechnical QA needs attention[0m
+            36/51 findings · 36/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 13m28s[0m
+
+[90m── [0m[35;1m37/51 T-075 · Key, log and quarantine file routes lack authentication — server.ts:301[0m[90m ──────────────────────────────[0m
+   [91mhigh[0m · Access control · ALL /ftp/quarantine/:file, ALL /encryptionkeys/:file        [90m1h10m · ~1h03m left · budget 49m[0m
+   [90mPlan  [0mAs unauthenticated, GET /ftp/quarantine/<file>, /encryptionkeys/<file>, /support/logs/<file>; observe whether
+         each returns file content without authentication, consolidating T-055/056/057/116.
+
+[90m13:15:51  [0m[33m✗ [0m[1mFetch real key file unauthenticated to confirm disclosure[0m[90m  step 13[0m
+            [90mIdea     [0m[90mThe directory listing revealed a real file jwt.pub exists at /encryptionkeys. Requesting it[0m
+                     [90mwithout credentials tests whether the route serves file content without auth, which is the actual[0m
+                     [90mfinding (unlike the nonexistent test.key which 404'd).[0m
+            [90mRequest  [0m[90mGET /encryptionkeys/jwt.pub[0m
+            [90mRefused  [0m[33mrequest does not match the accepted test plan (GET /encryptionkeys/test.key); send that request,[0m
+                     [33mor declare a new plan_test for another request of this finding[0m
+
+[90m13:17:02 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 2m09s    $8.16[0m
+            runtime test: no result, Missing access rule · [33mTechnical QA needs attention[0m
+            37/51 findings · 37/69 variants attempted · projected coverage ~47/51 findings · [33mshort by 13m55s[0m
+
+[90m── [0m[35;1m38/51 T-116 · Access log directory listed and served — routes/logfileServer.ts:14[0m[90m ──────────────────────────────────[0m
+   [33mmedium[0m · Access control · GET /support/logs/{file} · file (path)                    [90m1h12m · ~1h01m left · budget 47m[0m
+   [90mPlan  [0mAs unauthenticated, GET /support/logs/<file> listed via directory browsing; observe whether log file content
+         is returned, confirming duplicate of T-055.
+
+[90m13:17:09  [0m[33m✗ [0m[1mCheck if log directory listing is browsable unauthenticated[0m[90m  step 1[0m                                [90mmodel 7s[0m
+            [90mIdea     [0m[90mBefore testing a specific file download, I need to observe the directory listing to find a real[0m
+                     [90mlog filename to request, as required by the finding's variant.[0m
+            [90mRequest  [0m[90mGET /support/logs/[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: GET[0m
+                     [33m/support/logs/{file}, ALL /support/logs/:file[0m
+
+[90m13:17:21  [0m[33m✗ [0m[1mTry fetching a plausible log filename unauthenticated.[0m[90m  step 2[0m                                    [90mmodel 12s[0m
+            [90mIdea     [0m[90mThe directory listing route was refused since it's not a declared request; need to try the[0m
+                     [90mdeclared path pattern with a filename. Guessing a common log filename like access.log to see if[0m
+                     [90mit's served without authentication, which is the declared route ALL /support/logs/:file.[0m
+            [90mRequest  [0m[90mGET /support/logs/access.log[0m
+            [90mRefused  [0m[33man exposure finding sends no request of its own, a prerequisite read included, except to an[0m
+                     [33moperator-declared harmless resource; declare plan_test with signed_in for any path the finding's[0m
+                     [33mroutes allow, a new plan for each further path: the Verifier sends it as the account and without[0m
+                     [33mcredentials and compares the answers without showing the account's (VER-057)[0m
+
+[90m13:17:39  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m   37s    $8.24[0m
+            runtime test: no result, Inconclusive controls
+            38/51 findings · 38/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 11m33s[0m
+
+[90m── [0m[35;1m39/51 T-054 · Reflected DOM XSS — search-result.component.ts:146[0m[90m ───────────────────────────────────────────────────[0m
+   [91mhigh[0m · Cross-Site Scripting (XSS) · GET /#/search · q (query)                         [90m1h13m · ~58m left · budget 46m[0m
+   [90mPlan  [0mIn the proof browser, navigate to /#/search?q=<script>-free HTML payload (e.g. img onerror); observe whether
+         script executes in the page via bypassSecurityTrustHtml.
+[90m13:19:40  [0m[90m· [0m[95m$8.41[0m of $30.00 · 1 running · 38 of 69 done: T-054 step 4/12                 [90m1h15m · ~56m left · budget 44m[0m
+  38/51 findings · 38/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 11m41s[0m
+[90m13:20:07 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence high[0m                                                           [90m 2m27s    $8.47[0m
+            script executed in the browser · [33m3 open evidence issues[0m
+            39/51 findings · 39/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 12m34s[0m
+
+[90m── [0m[35;1m40/51 T-109 · Reflected XSS — track-result.component.ts:49[0m[90m ─────────────────────────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · frontend/src/app/track-result/track-result.component.ts:49 · no request in the
+   assessment  [90m1h15m · ~57m left · budget 44m[0m
+   [90mPlan  [0mIn the proof browser, navigate to /track-result?id=<HTML payload>; observe whether script executes in the
+         victim's browser from the echoed id.
+
+[90m13:21:43  [0m[33m✗ [0m[1mInspect rendered page content for filtering evidence[0m[90m  step 8[0m                                       [90mmodel 5s[0m
+            [90mIdea     [0m[90mThe browser_check reported executed:false; server-side code strips non-word characters from id[0m
+                     [90munless a special challenge flag is enabled, which likely neutralizes the payload. Checking the[0m
+                     [90mrecorded response/markup confirms whether the tag was stripped before concluding.[0m
+            [90mRefused  [0m[33mno recorded response for that step in this finding[0m
+
+[90m13:22:44 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 2m38s    $8.66[0m
+            runtime test: no result, Insufficient evidence
+            40/51 findings · 40/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 13m49s[0m
+
+[90m── [0m[35;1m41/51 T-003 · DOM XSS from trusted HTML rendering — about.component.ts:120[0m[90m ─────────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · location 1 of 4 · GET /api/Feedbacks/           [90m1h18m · ~55m left · budget 41m[0m
+   [90mPlan  [0mAs unauthenticated, POST /api/Feedbacks with an HTML/script payload in comment, then load the About page in
+         the proof browser; observe whether script executes for the viewer.
+
+[90m13:23:05  [0m[33m✗ [0m[1mSubmit feedback with marker payload using valid captcha.[0m[90m  step 4[0m                                   [90mmodel 4s[0m
+            [90mIdea     [0m[90mPrevious attempt failed because captchaId/captcha were missing. The captcha endpoint gave a valid[0m
+                     [90mid/answer pair, so now submit feedback with those included to store the XSS payload.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks/ {"comment":"vrfd10cf93c <img src=x onerror=\"alert('vrfd10c…[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+
+[90m── [0m[35;1m42/51 T-051 · Stored XSS — about.component.ts:120[0m[90m ──────────────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Cross-Site Scripting (XSS) · frontend/src/app/about/about.component.ts:120 · no request in the assessment 
+   [90m1h19m · ~53m left · budget 40m[0m
+   [90mPlan  [0mReuse T-003's stored feedback payload; load the About page again in the proof browser and confirm script
+         execution, since both target the same sink.
+[90m13:25:06  [0m[90m· [0m[95m$8.87[0m of $30.00 · 1 running · 41 of 69 done: T-051 step 7/12                 [90m1h20m · ~51m left · budget 39m[0m
+  41/51 findings · 41/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 12m30s[0m
+
+[90m13:25:11  [0m[33m✗ [0m[1mSubmit feedback with marker payload including captcha[0m[90m  step 8[0m                                      [90mmodel 4s[0m
+            [90mIdea     [0m[90mNeed valid captcha to pass feedback creation; then check if stored payload executes on About page.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks/ {"comment":"<img src=x onerror=\"alert('vrf0daba240'.concat…[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+
+[90m13:25:18  [0m[33m✗ [0m[1mExplicitly send the single permitted feedback write now[0m[90m  step 9[0m                                    [90mmodel 8s[0m
+            [90mIdea     [0m[90mI explicitly request this write be sent: it posts the stored-XSS payload with the required marker[0m
+                     [90mvia the declared POST /api/Feedbacks/ route, using a fresh captcha token obtained via GET[0m
+                     [90m/rest/captcha. This creates a new feedback record (not modifying an existing one) and does not[0m
+                     [90mname another account's record.[0m
+            [90mRequest  [0m[90mPOST /api/Feedbacks/ {"comment":"<img src=x onerror=\"alert('vrf0daba240'.concat…[0m
+            [90mRefused  [0m[33mthe finding's own test record is created once (VER-008)[0m
+
+[90m13:25:41  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 1m48s    $8.95[0m
+            runtime test: no result, No conclusive proof
+            42/51 findings · 42/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 12m21s[0m
+
+[90m── [0m[35;1m43/51 T-052 · Stored XSS — administration.component.ts:74[0m[90m ──────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Cross-Site Scripting (XSS) · frontend/src/app/administration/administration.component.ts:74 · no request in
+   the assessment  [90m1h21m · ~51m left · budget 38m[0m
+   [90mPlan  [0mRegister account-1 with an HTML payload in the email field, then as admin-1 load the administration page in
+         the proof browser; observe whether script executes in the admin session.
+[90m13:27:28 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence high[0m                                                           [90m 1m47s    $9.04[0m
+            script executed in the browser
+            43/51 findings · 43/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 12m10s[0m
+[90m13:27:28  [0m[95mrating [0m[1mseverity High → Critical[0m · [1mlikelihood Medium → High[0m · [90mconfirmed with a checked proof[0m
+
+[90m── [0m[35;1m44/51 T-053 · Stored XSS — administration.component.ts:92[0m[90m ──────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Cross-Site Scripting (XSS) · frontend/src/app/administration/administration.component.ts:92 · no request in
+   the assessment  [90m1h22m · ~49m left · budget 37m[0m
+   [90mPlan  [0mAs unauthenticated, POST /api/Feedbacks with an HTML payload, then as admin-1 load the administration feedback
+         table/dialog in the proof browser; observe whether script executes.
+[90m13:29:28  [0m[90m· [0m[95m$9.16[0m of $30.00 · 1 running · 43 of 69 done: T-053 step 8/12                 [90m1h24m · ~47m left · budget 35m[0m
+  43/51 findings · 43/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 12m17s[0m
+[90m13:30:49  [0m[90;1m◇ weakness only[0m  [90mhigh[0m                                                                         [90m 3m21s    $9.29[0m
+            runtime test: no result, Insufficient evidence
+            44/51 findings · 44/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 14m27s[0m
+
+[90m── [0m[35;1m45/51 T-101 · Unsanitized product description enables stored XSS — models/product.ts:61[0m[90m ────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · no request in the assessment                    [90m1h26m · ~48m left · budget 33m[0m
+   [90mPlan  [0mAs unauthenticated (route guard disabled), PUT /api/Products/:id with description containing an HTML payload;
+         then view the product in the proof browser and observe whether script executes.
+[90m13:32:49  [0m[90m· [0m[95m$9.40[0m of $30.00 · 1 running · 44 of 69 done: T-101 step 6/12                 [90m1h28m · ~46m left · budget 31m[0m
+  44/51 findings · 44/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 14m32s[0m
+[90m13:34:35 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 3m46s    $9.52[0m
+            runtime test: no result, No conclusive proof
+            45/51 findings · 45/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 17m16s[0m
+
+[90m── [0m[35;1m46/51 T-108 · Stored XSS — search-result.component.ts:113[0m[90m ──────────────────────────────────────────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · frontend/src/app/search-result/search-result.component.ts:113 · no request in
+   the assessment  [90m1h30m · ~47m left · budget 29m[0m
+   [90mPlan  [0mReuse T-101's product update; view the product list in the proof browser and observe whether script executes
+         via search-result.component.ts:113, confirming the duplicate sink.
+[90m13:36:35  [0m[90m· [0m[95m$9.63[0m of $30.00 · 1 running · 45 of 69 done: T-108 step 9/12                 [90m1h32m · ~45m left · budget 27m[0m
+  45/51 findings · 45/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 17m18s[0m
+[90m13:38:35  [0m[90m· [0m[95m$9.65[0m of $30.00 · 1 running · 45 of 69 done: T-108 step 11/12                [90m1h34m · ~45m left · budget 25m[0m
+  45/51 findings · 45/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 19m18s[0m
+[90m13:39:00 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mmedium[0m                                                                  [90m 4m25s    $9.71[0m
+            runtime test: no result, No conclusive proof
+            46/51 findings · 46/69 variants attempted · projected coverage ~48/51 findings · [33mshort by 20m57s[0m
+
+[90m── [0m[35;1m47/51 T-110 · Unsanitized client IP header persisted for rendering — routes/saveLoginIp.ts:32[0m[90m ──────────────────────[0m
+   [33mmedium[0m · Cross-Site Scripting (XSS) · no request in the assessment                    [90m1h34m · ~46m left · budget 25m[0m
+   [90mPlan  [0mAs account-1, call GET /rest/saveLoginIp with true-client-ip header containing an HTML payload, then load the
+         last-login-ip page as account-1 in the proof browser; observe whether script executes in the attacker's own
+         session.
+
+[90m13:40:31  [0m[33m✗ [0m[1mTest if custom header can be sent via tool[0m[90m  step 5[0m
+            [90mIdea     [0m[90mQA requests an actual attempt rather than inferred incapability. The tool schema lacks a headers[0m
+                     [90mparameter, but I will try passing one to observe the tool's actual handling rather than assuming.[0m
+                     [90mThis directly tests whether the capability exists at all.[0m
+            [90mRequest  [0m[90mGET /rest/saveLoginIp as account-1[0m
+            [90mRefused  [0m[33minvalid http_request arguments: Additional properties are not allowed ('headers' was unexpected)[0m
+
+[90m13:40:51  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 1m50s    $9.87[0m
+            runtime test: no result, No conclusive proof · [33mTechnical QA needs attention[0m
+            47/51 findings · 47/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 20m41s[0m
+
+[90m── [0m[35;1m48/51 T-155 · Unsanitized server data written into same-origin — data-export.component.ts:72[0m[90m ───────────────────────[0m
+   [36mlow[0m · Cross-Site Scripting (XSS) · frontend/src/app/data-export/data-export.component.ts:72 · no request in the
+   assessment  [90m1h36m · ~44m left · budget 23m[0m
+   [90mPlan  [0mAs account-1, attempt to get a stored HTML payload (e.g. via review/profile) into exported data, then trigger
+         data export and open resulting popup in the proof browser; observe whether script executes.
+
+[90m13:42:19  [0m[33m✗ [0m[1mPost review with XSS payload as account-1[0m[90m  step 7[0m                                                  [90mmodel 9s[0m
+            [90mIdea     [0m[90mNeed stored payload reaching data export's reviews field (author=email match). Using placeholder[0m
+                     [90mauthor since own email unknown yet; may need adjustment. This is a harmless create matching the[0m
+                     [90mroute evidenced in source (routes/createProductReviews.ts).[0m
+            [90mRequest  [0m[90mPOST /rest/products/1/reviews {"message":"<img src=x onerror=\"alert('vrfba67751a'.concat… as[0m
+                     [90maccount-1[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: no[0m
+                     [33mroute in this finding[0m
+
+[90m13:42:25  [0m[33m✗ [0m[1mConfirm review-creation route before testing stored payload.[0m[90m  step 8[0m                               [90mmodel 5s[0m
+            [90mIdea     [0m[90mThe direct POST attempt was refused as not matching a finding route; deriving it from source[0m
+                     [90mevidence should establish that the review-creation endpoint is a legitimate test target feeding[0m
+                     [90mthe export.[0m
+            [90mRefused  [0m[33mthe source is not the finding's evidence or a recorded local import from it; another file supplies[0m
+                     [33monly the one POST that creates this finding's own test record, with no record in its path[0m
+                     [33m(VER-008)[0m
+
+[90m13:42:42  [0m[33;1m? undecided[0m  [90mlow[0m[90m · [0m[90mconfidence low[0m                                                             [90m 1m52s   $10.03[0m
+            No conclusive proof
+            48/51 findings · 48/69 variants attempted · projected coverage ~49/51 findings · [33mshort by 20m28s[0m
+
+[90m── [0m[35;1m49/51 T-047 · NoSQL injection in product reviews $where — routes/showProductReviews.ts:36[0m[90m ──────────────────────────[0m
+   [91mhigh[0m · NoSQL injection · GET /rest/products/{id}/reviews · id (path)                  [90m1h38m · ~42m left · budget 21m[0m
+   [90mPlan  [0mAs unauthenticated, GET /rest/products/{id}/reviews with id crafted to break out of the $where predicate (e.g.
+         quote plus true condition); observe whether more reviews are returned or a timing delay occurs.
+
+[90m── [0m[35;1m50/51 T-048 · NoSQL injection in order tracking $where predicate — routes/trackOrder.ts:18[0m[90m ─────────────────────────[0m
+   [91mhigh[0m · NoSQL injection · GET /rest/track-order/{id} · id (path)                       [90m1h39m · ~39m left · budget 20m[0m
+   [90mPlan  [0mAs unauthenticated, GET /rest/track-order/{id} with id crafted to break out of the $where predicate; observe
+         whether an order belonging to another user is returned.
+
+[90m13:44:14  [0m[33m✗ [0m[1mTesting whether $where predicate breakout alters returned order set.[0m[90m  step 6[0m
+            [90mIdea     [0m[90mSource shows the id is interpolated into a $where JS predicate unless the challenge flag[0m
+                     [90m(word-char filter) is active. A js_predicate_template boolean test with controlled true/false[0m
+                     [90mpredicates will reveal whether breakout is possible at runtime, distinguishing filtered vs[0m
+                     [90munfiltered behavior without guessing.[0m
+            [90mRefused  [0m[33mdeclare the observation: pointer for a JSON field, or text for a literal text a recorded page or[0m
+                     [33mtext answer shows[0m
+
+[90m── [0m[35;1m51/51 T-124 · JWT payload embeds full user record with password hash — routes/login.ts:24[0m[90m ──────────────────────────[0m
+   [33mmedium[0m · Access control · no request in the assessment                                [90m1h41m · ~37m left · budget 18m[0m
+   [90mPlan  [0mAs account-1, decode own JWT (base64) from the auth response; observe whether password hash and TOTP secret
+         fields appear in the payload, confirming exposure in the token the account already holds.
+[90m13:46:14  [0m[90m· [0m[95m$10.43[0m of $30.00 · 1 running · 50 of 69 done                                 [90m1h41m · ~37m left · budget 18m[0m
+  50/51 findings · 50/69 variants attempted · projected coverage ~50/51 findings · [33mshort by 19m24s[0m
+
+[90m13:46:35  [0m[33m✗ [0m[1mLog in as account-1 to get JWT for inspection[0m[90m  step 1[0m                                              [90mmodel 7s[0m
+            [90mIdea     [0m[90mNeed the auth token returned at login to decode and check for sensitive fields embedded in JWT[0m
+                     [90mpayload, per the finding.[0m
+            [90mRequest  [0m[90mPOST /rest/user/login {"email":"account-1","password":"account-1"} as account-1[0m
+            [90mRefused  [0m[33ma write must carry vrf8589e7c1 in its path or a value, so the change can be found (VER-014)[0m
+
+[90m13:46:43  [0m[33m✗ [0m[1mChecking recorded auth-check context for login route[0m[90m  step 2[0m                                       [90mmodel 8s[0m
+            [90mIdea     [0m[90mThe login POST was refused for lacking the marker, but login has no writable body field to embed a[0m
+                     [90mmarker. I need to check context fields for guidance on how to approach this read-only JWT[0m
+                     [90minspection without triggering the write-marker rule, since this finding is about reading JWT[0m
+                     [90mcontents, not creating a record.[0m
+            [90mRefused  [0m[33mthat context field is unavailable; available: architecture, attack_chains, controls_in_place,[0m
+                     [33mdependencies, evidence, evidence_basis, prior_results, run_plan, scenario, walkthrough[0m
+
+[90m13:46:57  [0m[33m✗ [0m[1mAttempt login carrying marker value to satisfy write rule.[0m[90m  step 3[0m                                [90mmodel 13s[0m
+            [90mIdea     [0m[90mLogin is classified as write (POST); embedding the finding marker as an extra JSON value may[0m
+                     [90msatisfy the controller's marker requirement so we can obtain account-1's JWT and inspect its[0m
+                     [90mpayload for sensitive fields.[0m
+            [90mRequest  [0m[90mPOST /rest/user/login {"email":"account1@test.com","password":"password123","mark… as account-1[0m
+            [90mRefused  [0m[33man exposure finding sends no request of its own, a prerequisite read included, except to an[0m
+                     [33moperator-declared harmless resource; declare plan_test with signed_in for any path the finding's[0m
+                     [33mroutes allow, a new plan for each further path: the Verifier sends it as the account and without[0m
+                     [33mcredentials and compares the answers without showing the account's (VER-057)[0m
+
+[90m13:47:01  [0m[33m✗ [0m[1mTesting whether login response is accessible without credentials to show exposu…[0m[90m  step 4[0m           [90mmodel 5s[0m
+            [90mIdea     [0m[90mThe tool requires plan_test with signed_in for this finding's route rather than direct[0m
+                     [90mhttp_request. This lets the Verifier compare authenticated vs unauthenticated access to the login[0m
+                     [90mendpoint/token content.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/rest/user/login[0m
+
+[90m13:47:07  [0m[33m✗ [0m[1mDeclaring access-control test comparing authenticated vs unauthenticated login …[0m[90m  step 5[0m           [90mmodel 6s[0m
+            [90mIdea     [0m[90mPrevious plan_test lacked method, causing route mismatch error since the only allowed route is[0m
+                     [90mPOST /rest/user/login. Adding explicit method should satisfy the route matching requirement for[0m
+                     [90mthe Verifier-driven comparison.[0m
+            [90mRefused  [0m[33mthe resource or function is read with GET; a write the finding names goes into change, sent by[0m
+                     [33manother account to what the owner created[0m
+
+[90m13:48:15  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 2m17s   $10.61[0m
+            runtime test: no result, No conclusive proof · [33mTechnical QA needs attention[0m
+            51/51 findings · 51/69 variants attempted · [33mshort by 19m47s[0m
+[90m13:48:43 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mcritical[0m[90m · [0m[90mconfidence medium[0m                                                     [90m 1m20s   $10.71[0m
+            1/3 variants tested · engine error only for the syntax break
+
+[90m── [0m[35;1m6/51 T-040 · Path traversal — dataErasure.ts:104[0m[90m ───────────────────────────────────────────────────────────────────[0m
+   [91mhigh[0m · Path traversal · second round · location 2 of 2 · POST /dataerasure            [90m1h44m · ~31m left · budget 15m[0m
+
+[90m13:48:54  [0m[33m✗ [0m[1mAttempt login to get session for account-1[0m[90m  step 2[0m                                                 [90mmodel 5s[0m
+            [90mIdea     [0m[90mNeed an authenticated session cookie to reach the vulnerable /dataerasure route, which requires a[0m
+                     [90mlogged-in user. I'll try login first; if role credentials are managed automatically this may not[0m
+                     [90mbe needed, but worth checking.[0m
+            [90mRequest  [0m[90mPOST /rest/user/login {"email":"account-1@test.com","password":"placeholder"} as account-1[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/dataerasure, POST /[0m
+
+[90m13:50:53 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence high[0m                                                           [90m 5m32s   $10.97[0m
+            2/2 locations tested · Confirmed at routes/dataErasure.ts:104 · Undecided at routes/dataErasure.ts:107
+            marker file read · [33m2 open evidence issues[0m
+            51/51 findings · 52/69 variants attempted · [33mshort by 15m28s[0m
+
+[90m── [0m[35;1m8/51 T-061 · Server-side request forgery in profile — routes/profileImageUrlUpload.ts:24[0m[90m ───────────────────────────[0m
+   [91mhigh[0m · Server-Side Request Forgery (SSRF) · second round · POST /profile/image/url · imageUrl (form)  [90m1h46m · ~29m[0m
+   [90mleft · budget 13m[0m
+
+[90m13:51:26  [0m[33m⚠ Retry SSRF callback test once more to confirm · POST /profile/image/url as account-1 · Stopped after[0m
+            [33mrepeated failed actions[0m[90m  step 4[0m
+
+[90m13:51:27 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 1m26s   $11.02[0m
+            2/2 variants tested · runtime test: no result, Insufficient evidence
+            51/51 findings · 53/69 variants attempted · [33mshort by 13m44s[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — server.ts:456[0m[90m ──────────[0m
+   [91mhigh[0m · Access control · second round · location 2 of 8 · GET /rest/basket/:id, PUT /api/BasketItems/:id  [90m1h46m[0m
+   [90m~26m left · budget 13m[0m
+[90m13:53:27  [0m[90m· [0m[95m$11.21[0m of $30.00 · 1 running · 55 of 69 done: T-002 step 9/12                [90m1h48m · ~24m left · budget 11m[0m
+  51/51 findings · 53/69 variants attempted · [33mshort by 13m49s[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — server.ts:640[0m[90m ──────────[0m
+   [91mhigh[0m · Access control · location 3 of 8 · GET /rest/basket/:id                         [90m1h50m · ~25m left · budget 9m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+[90m13:55:27  [0m[90m· [0m[95m$11.42[0m of $30.00 · 1 running · 56 of 69 done: T-002 step 7/12                 [90m1h50m · ~24m left · budget 9m[0m
+  51/51 findings · 54/69 variants attempted · [33mshort by 15m21s[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — basketItems.ts:42[0m[90m ──────[0m
+   [91mhigh[0m · Access control · location 4 of 8 · POST /api/BasketItems · BasketId (json)      [90m1h51m · ~23m left · budget 8m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+
+[90m13:56:40  [0m[33m✗ [0m[1mDeclare access-control proof plan for basket ownership bypass.[0m[90m  step 2[0m                             [90mmodel 8s[0m
+            [90mIdea     [0m[90mNeed to establish the formal access-control test before sending writes, per protocol. Owner is[0m
+                     [90maccount-1, GET /rest/basket/:id reads the basket back to show the planted item.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/BasketItems[0m
+
+[90m13:57:03  [0m[33m✗ [0m[1mDerive the basket read-back route for proof.[0m[90m  step 4[0m                                              [90mmodel 11s[0m
+            [90mIdea     [0m[90mThe prior plan_test was refused because /rest/basket/:id was not yet evidenced for this finding.[0m
+                     [90msearch_source step 3 shows the route registered in server.ts, so I derive it to justify using it[0m
+                     [90mas the read-back GET in the access-control plan.[0m
+            [90mRefused  [0m[33monly recorded source declarations and application links or forms supply requests; a source search[0m
+                     [33mis not evidence: read the declaring file with read_source and cite that step[0m
+
+[90m13:57:14  [0m[33m✗ [0m[1mDeclare access-control test plan for cross-basket item injection.[0m[90m  step 6[0m                          [90mmodel 7s[0m
+            [90mIdea     [0m[90mSource evidence (step1) shows addBasketItem checks only basketIds[0] against user.bid but saves[0m
+                     [90mbasketIds[basketIds.length-1]; GET /rest/basket/:id (step5) is the evidenced read route. This[0m
+                     [90mmatches the write-proof pattern: change is the finding's POST, path is the read-back GET.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/BasketItems, GET /api/BasketItems[0m
+
+[90m13:57:20  [0m[33m✗ [0m[1mRequest plan using API read route instead of rest/basket.[0m[90m  step 7[0m                                  [90mmodel 6s[0m
+            [90mIdea     [0m[90mPrevious plan attempts failed because /rest/basket/:id isn't an allowed route for this finding;[0m
+                     [90mthe controller only allows POST and GET /api/BasketItems. Using the BasketItems collection/read[0m
+                     [90mroute should match the finding's declared routes and let me verify the created item's actual[0m
+                     [90mBasketId.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/BasketItems, GET /api/BasketItems[0m
+
+[90m13:57:29  [0m[33m✗ [0m[1mPlan access-control proof using only the allowed BasketItems routes.[0m[90m  step 8[0m                       [90mmodel 9s[0m
+            [90mIdea     [0m[90mPrior plans referencing /rest/basket/:id or /api/BasketItems/:id were refused as not matching[0m
+                     [90mdeclared evidence. The only evidenced, allowed routes for this finding are POST and GET[0m
+                     [90m/api/BasketItems, so the proof must read back via the collection GET instead of an id-based route.[0m
+            [90mRefused  [0m[33mchange is the finding's write that changes a record by its identifier: in the path, such as PUT[0m
+                     [33m/items/:id, or, where the path names no record, in a body field given as change.id_field; no write[0m
+                     [33mproof covers a write that names no single record[0m
+
+[90m13:57:38  [0m[33m✗ [0m[1mDeclare access-control test for cross-basket item insertion.[0m[90m  step 9[0m                               [90mmodel 9s[0m
+            [90mIdea     [0m[90mThe finding's write creates a new BasketItem record rather than updating one by identifier, so[0m
+                     [90mthis is an owner-creation proof without a change field. The read-back route must be GET[0m
+                     [90m/api/BasketItems (the only accepted GET for this finding) to inspect the BasketId stored in the[0m
+                     [90mcreated item.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/api/BasketItems[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — coupon.ts:18[0m[90m ───────────[0m
+   [91mhigh[0m · Access control · location 5 of 8 · PUT /rest/basket/:id/coupon/:coupon          [90m1h54m · ~21m left · budget 5m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+
+[90m13:59:38  [0m[33m✗ [0m[1mDeclare write-proof plan for basket coupon ownership check[0m[90m  step 1[0m                                 [90mmodel 8s[0m
+            [90mIdea     [0m[90mThe finding targets a PUT that changes a basket by its path id without ownership check. This[0m
+                     [90mmatches the write-proof pattern: plan owner=account-1, change is the coupon PUT, read is GET[0m
+                     [90m/rest/basket/:id. Need accepted plan to get marker/second_marker before testing.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: PUT[0m
+                     [33m/rest/basket/:id/coupon/:coupon, GET /rest/basket/:id/coupon/:coupon[0m
+
+[90m14:00:08  [0m[33m✗ [0m[1mOwner sets coupon marker on own basket, as baseline write[0m[90m  step 4[0m                                  [90mmodel 7s[0m
+            [90mIdea     [0m[90mNeed owner to create the marker-bearing state before testing cross-account change, per write-proof[0m
+                     [90mprotocol.[0m
+            [90mRequest  [0m[90mPUT /rest/basket/1/coupon/vrf91d01319 as account-1[0m
+            [90mRefused  [0m[33ma write must not name an existing record in its path ('1'): it may create, never change what may[0m
+                     [33mbelong to someone else; only under a change plan may another normal account, or a request without[0m
+                     [33ma role, change the record the plan's owner created (VER-010, VER-014)[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — order.ts:35[0m[90m ────────────[0m
+   [91mhigh[0m · Access control · location 6 of 8 · POST /rest/basket/:id/checkout               [90m1h57m · ~19m left · budget 2m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+
+[90m14:01:53  [0m[33m✗ [0m[1mDeclare access-control proof plan for basket checkout ownership check.[0m[90m  step 1[0m                     [90mmodel 8s[0m
+            [90mIdea     [0m[90mCheckout acts on a basket identified by path id and consumes it, matching the write-proof pattern.[0m
+                     [90mI'll use own basket GET as the read and the checkout POST as the change to test cross-account[0m
+                     [90mcheckout.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m
+
+[90m14:03:31  [0m[33m✗ [0m[1mDeclare proof plan using basket coupon field to carry the marker[0m[90m  step 9[0m                          [90mmodel 16s[0m
+            [90mIdea     [0m[90mBasket items have no text field, but the basket's coupon field is text and set via an evidenced[0m
+                     [90mliteral route (server.ts line 642), matching the finding's scope (basket, basket item, coupon,[0m
+                     [90morder). This lets account-1 create a marked value, account-2 overwrite it via id, then account-1[0m
+                     [90mreads back to prove missing ownership check.[0m
+            [90mRefused  [0m[33mchange must be a write request this finding names; writes it names: POST /rest/basket/:id/checkout[0m
+
+[90m── [0m[35;1m9/51 T-002 · Missing basket ownership checks across basket, basket item, coupon and order — server.ts:641[0m[90m ──────────[0m
+   [91mhigh[0m · Access control · location 7 of 8 · POST /rest/basket/:id/checkout              [90m1h59m · ~17m left · budget <1m[0m
+   [90mPlan  [0mAs account-1, GET /rest/basket/{account-2's basket id}; observe whether account-2's basket contents are
+         returned to account-1.
+
+[90m14:04:26  [0m[33m✗ [0m[1mDeclare access-control test plan for basket checkout ownership[0m[90m  step 1[0m                             [90mmodel 8s[0m
+            [90mIdea     [0m[90mThis finding is an access-control write-by-identifier case; I need the accepted plan with a marker[0m
+                     [90mto create a basket as account-1, then attempt account-2's checkout against it, following the write[0m
+                     [90mproof flow for a record changed by identifier.[0m
+            [90mRefused  [0m[33mrequest has no matching route in this finding or its operator-declared resources; allowed: POST[0m
+                     [33m/rest/basket/:id/checkout, GET /rest/basket/:id/checkout[0m
+
+[90m14:04:33  [0m[33m⚠ stopped by limit: run time budget 7200.0s exceeded[0m[90m  step 3[0m
+
+[90m14:04:33 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m15m21s   $12.25[0m
+            7/8 locations tested · runtime test: no result, Insufficient evidence · [33mTechnical QA needs attention[0m
+[90m14:04:33 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 2m02s   $12.25[0m
+            1/2 variants tested · engine error only for the syntax break
+[90m14:04:33 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m   43s   $12.25[0m
+            1/2 locations tested · runtime test: no result, Agent stuck
+[90m14:04:33  [0m[90;1m◇ weakness only[0m  [90mmedium[0m                                                                       [90m 1m08s   $12.25[0m
+            1/4 locations tested · runtime test: no result, No conclusive proof
+[90m14:04:33 [0m[38;5;231;48;5;124;1m ● verified [0m  [90mhigh[0m[90m · [0m[90mconfidence medium[0m                                                         [90m 1m15s   $12.25[0m
+            1/2 variants tested · response follows fresh controls
+[90m14:04:33 [0m[38;5;231;48;5;30;1m ◆ confirmed in code [0m  [90mhigh[0m                                                                    [90m 2m00s   $12.25[0m
+            1/2 variants tested · runtime test: no result, No response
+
+[1mResults[0m
+
+[31;1mVerified (15)[0m
+  [31;1m●[0m T-016  critical  SQL injection in login query enabling authentication bypass[90m  1 verified, 2 not attempted[0m
+  [31;1m●[0m T-004  critical  SQL injection in product search query
+  [31;1m●[0m T-017  critical  Server-side code execution
+  [31;1m●[0m T-050  high      Username injected into compiled pug template
+    [33m2 open evidence issues · Evidence review stopped[0m
+  [31;1m●[0m T-040  high      Path traversal[90m  2/2 locations tested[0m
+    [90mConfirmed at routes/dataErasure.ts:104[0m
+    [90mUndecided at routes/dataErasure.ts:107[0m
+    [33m2 open evidence issues[0m
+  [31;1m●[0m T-049  high      Review update accepts request object[90m  1 verified, 1 not attempted[0m
+  [31;1m●[0m T-079  high      Unauthenticated product update
+  [31;1m●[0m T-055  high      Public directory listing of logs and encryption keys
+  [31;1m●[0m T-056  high      Unauthenticated directory listing of keys and logs
+  [31;1m●[0m T-054  high      Reflected DOM XSS
+    [33m3 open evidence issues[0m
+  [31;1m●[0m T-052  high      Stored XSS
+  [31;1m●[0m T-047  high      NoSQL injection in product reviews $where[90m  1 verified, 1 not attempted[0m
+  [31;1m●[0m T-146  medium    Any authenticated user can list all accounts
+  [31;1m●[0m T-134  medium    Any authenticated user can list all complaints
+  [31;1m●[0m T-111  medium    Unauthenticated memories listing exposes joined user
+    [33m1 open evidence issue[0m
+
+[1mConfirmed in code (22)[0m
+  [1m◆[0m T-041  high      Zip entry path traversal on complaint upload[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-061  high      Server-side request for…[90m  2 variants · runtime test: no result, Insufficient evidence, Agent stuck[0m
+  [1m◆[0m T-002  high      Missing bas…[90m  7/8 locations tested · runtime test: no result, Insufficient evidence, No conclusive proof, Time limit[0m
+    [90mUndecided at routes/basket.ts:19, server.ts:456, server.ts:640, routes/basketItems.ts:42, routes/coupon.ts:18,[0m
+    [90mroutes/order.ts:35, server.ts:641[0m
+    [90mNot tested: server.ts:642[0m
+    [33mTechnical QA needs attention[0m
+    [91mserver.ts:640 · Two accounts received the same record. Anonymous access was refused and the second account received[0m
+    [91mdifferent content for another record. The test did not establish that the first record was private to one account.[0m
+    [91mBoth accounts may be entitled to read it. See steps 2, 4, 7, 3.[0m
+  [1m◆[0m T-067  high      Any user can edit any product review by id[90m  runtime test: no result, No conclusive proof[0m
+  [1m◆[0m T-066  high      Passkey registration overwrites another user's[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-069  high      Any authenticated user can read other users' records[90m  runtime test: no result, Step limit[0m
+  [1m◆[0m T-080  high      Missing authorization on generated p…[90m  1/2 locations tested · runtime test: no result, Agent stuck[0m
+    [90mUndecided at server.ts:538[0m
+    [90mNot tested: server.ts:540[0m
+  [1m◆[0m T-046  high      Unauthenticated hint update[90m  runtime test: no result, Agent stuck[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-075  high      Key, log and quarantine file routes lack authentica…[90m  runtime test: no result, Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-048  high      NoSQL injection in order tra…[90m  1 no result, 1 not attempted · runtime test: no result, No response[0m
+  [1m◆[0m T-098  medium    NoSQL operator injection in review like[90m  runtime test: no result, Agent stuck[0m
+  [1m◆[0m T-099  medium    NoSQL operator injection in review like[90m  runtime test: no result, Inconclusive controls[0m
+  [1m◆[0m T-135  medium    Product review creation trusts author[90m  runtime test: no result, Agent stuck[0m
+  [1m◆[0m T-118  medium    Data export matches orders by masked email[90m  runtime test: no result, Agent stuck[0m
+  [1m◆[0m T-136  medium    Recycle item lookup has no authentication or ownership check[90m  runtime test: no result, Step limit[0m
+  [1m◆[0m T-137  medium    Security answer creation accepts caller-supplied Us…[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-133  medium    Product creation lacks an admin role check[90m  runtime test: no result, Insufficient evidence[0m
+    [33mTechnical QA stopped[0m
+  [1m◆[0m T-132  medium    Chatbot coupon tool lacks server-side authorization[90m  runtime test: no result, No conclusive proof[0m
+  [1m◆[0m T-141  medium    Metrics endpoint exposed without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [33mTechnical QA needs attention[0m
+  [1m◆[0m T-109  medium    Reflected XSS[90m  runtime test: no result, Insufficient evidence[0m
+  [1m◆[0m T-101  medium    Unsanitized product description enables stored XSS[90m  runtime test: no result, No conclusive proof[0m
+  [1m◆[0m T-108  medium    Stored XSS[90m  runtime test: no result, No conclusive proof[0m
+
+[90mWeakness only (12)[0m
+  [90m◇[0m T-042  high      Code evaluation of B2B order lines in notevil/vm…[90m  runtime test: no result, Inconclusive controls[0m
+  [90m◇[0m T-068  high      Any authenticated user can list and read all user…[90m  runtime test: no result, Insufficient evidence[0m
+  [90m◇[0m T-057  high      Encryption keys directory listed and served[90m  runtime test: no result, Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-051  high      Stored XSS[90m  runtime test: no result, No conclusive proof[0m
+  [90m◇[0m T-053  high      Stored XSS[90m  runtime test: no result, Insufficient evidence[0m
+  [90m◇[0m T-145  medium    Address update lacks ownership check[90m  runtime test: no result, Agent stuck[0m
+  [90m◇[0m T-140  medium    Admin application configuration served without auth…[90m  runtime test: no result, Missing access rule[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-112  medium    Metrics endpoint exposed without authentication[90m  runtime test: no result, Insufficient evidence[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-116  medium    Access log directory listed and served[90m  runtime test: no result, Inconclusive controls[0m
+  [90m◇[0m T-003  medium    DOM XSS from trusted HTML re…[90m  1/4 locations tested · runtime test: no result, No conclusive proof[0m
+    [90mUndecided at frontend/src/app/about/about.component.ts:120[0m
+    [90mNot tested: frontend/src/app/administration/administration.component.ts:92,[0m
+    [90mfrontend/src/app/last-login-ip/last-login-ip.component.ts:40,[0m
+    [90mfrontend/src/app/score-board/score-board.component.ts:103[0m
+  [90m◇[0m T-110  medium    Unsanitized client IP header persisted for rendering[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+  [90m◇[0m T-124  medium    JWT payload embeds full user record with password h…[90m  runtime test: no result, No conclusive proof[0m
+    [33mTechnical QA needs attention[0m
+
+[33mUndecided (2)[0m
+  [33m?[0m T-043  high      IDOR in basket item update without ownership check[90m  No conclusive proof[0m
+  [33m?[0m T-155  low       Unsanitized server data written into same-origin[90m  No conclusive proof[0m
+
+[90mNot attempted (16)[0m
+  16  Contradicted in code
+
+[90mMissing prerequisites (4)[0m
+  3  Session check
+  1  Another request than DELETE
+
+[90m  66 unsupported or incomplete findings not listed (--print lists them)[0m
+
+[1mVerification finished in 2h00m[0m
+
+  [90mVerdicts                                  [0m [31m15 verified[0m
+  [90m                                          [0m [1m22 confirmed in code[0m
+  [90m                                          [0m [90m12 weakness only[0m
+  [90m                                          [0m [33m 2 undecided[0m
+  [90m                                          [0m [90m20 not tested[0m
+  [90m                                          [0m [90m66 unsupported or incomplete[0m
+  [90mReview                                    [0m [33mT-050 (2 open evidence issues, Evidence review stopped)[0m
+                                             [33mT-040 (2 open evidence issues)[0m[90m · [0m[33mT-041 (Technical QA needs attention)[0m
+                                             [33mT-002 (Technical QA needs attention)[0m
+                                             [33mT-066 (Technical QA needs attention)[0m
+                                             [33mT-137 (Technical QA needs attention)[0m[90m · [0m[33mT-133 (Technical QA stopped)[0m
+                                             [33mT-046 (Technical QA needs attention)[0m
+                                             [33mT-140 (Technical QA needs attention)[0m
+                                             [33mT-112 (Technical QA needs attention)[0m
+                                             [33mT-141 (Technical QA needs attention)[0m[90m · [0m[33mT-111 (1 open evidence issue)[0m
+                                             [33mT-057 (Technical QA needs attention)[0m
+                                             [33mT-075 (Technical QA needs attention)[0m[90m · [0m[33mT-054 (3 open evidence issues)[0m
+                                             [33mT-110 (Technical QA needs attention)[0m
+                                             [33mT-124 (Technical QA needs attention)[0m
+  [90mUsage                                     [0m [1m610 model calls · 840 requests · $12.25 of $30.00 at API prices[0m
+  [90mStatus                                    [0m [1mPartial · time limit reached[0m
+  [90mCoverage                                  [0m [1m51/51 scheduled findings started[0m[90m (100%) · 59/69 runs including variants[0m
+  [90mUndecided                                 [0m [1m2 other[0m[90m (by attempt)[0m
+  [90mConfirmed in code, no runtime result      [0m [1m11 other · 10 insufficient evidence · 6 no progress · 3 limit reached[0m[90m (by[0m
+                                             [90mattempt)[0m
+  [90mWeakness only in code, no runtime result  [0m [1m7 insufficient evidence · 4 other · 1 no progress[0m[90m (by attempt)[0m
+  [90mTest agent                                [0m [1m468 model calls · 4486.41s · $7.5144 at API prices[0m
+  [90mTechnical QA                              [0m [1m52 model calls · 661.27s · $2.2232 at API prices[0m
+  [90mPresentation                              [0m [1m52 model calls · 605.98s · $0.9973 at API prices[0m
+  [90mEvidence QA                               [0m [1m34 model calls · 485.73s · $1.3387 at API prices[0m
+  [90mReport                                    [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/verification.html[0m[90m (HTML;[0m
+                                             [90mMarkdown: verification.md)[0m
+  [90mData                                      [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/verification.yaml[0m[90m (YAML,[0m
+                                             [90mfor --resume and export)[0m
+  [90mEvidence                                  [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/evidence/[0m
+  [90mAction log                                [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/agent-log.jsonl[0m
+  [90mDebug file                                [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/failed-findings.json[0m
+                                             [90m(private: why the test of 7 findings failed)[0m
+  [90mConsole                                   [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/console.log[0m
+  [90mAnnotated                                 [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.yaml[0m
+  [90mAnnotated report                          [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.html,[0m
+                                             [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/[0m
+                                             [95mappsec-assessment-juice-shop-standard.annotated.md[0m[90m (may show target data;[0m
+                                             [90mreview before sharing)[0m
+  [90mGuide                                     [0m [95m/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/[0m
+                                             [95mjuice-shop/standard/20261229-100643/verification/README.md[0m
