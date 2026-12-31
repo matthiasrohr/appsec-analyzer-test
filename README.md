@@ -505,7 +505,7 @@ Für schon veröffentlichte Läufe erzeugt ihn `combine-verifications.py` mit de
 
 ## GitHub Actions
 
-Unter Actions stehen fünf Workflows, zuerst die zum Starten, zuletzt der automatische. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
+Unter Actions stehen sechs Workflows, zuerst die zum Starten, zuletzt die automatischen. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
 
 | Workflow | Wofür | Start | Modellkosten | Ergebnis |
 | --- | --- | --- | --- | --- |
@@ -514,6 +514,7 @@ Unter Actions stehen fünf Workflows, zuerst die zum Starten, zuletzt der automa
 | `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
 | `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
+| `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy | automatisch | nein | nur die Anzeige auf dem Handy |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
@@ -559,7 +560,7 @@ gh workflow run score-run.yml -f tools=dev -f publish=true
 
 Eingaben sind `app`, `tools` (Branch von `appsec-foundry/appsec-tools`, Default `main`) und `publish`. Der Job, der scannt, hat nur Leserechte und braucht keine Secrets. Tabelle und Gründe stehen auf der Übersichtsseite, die Laufverzeichnisse als Artifact `score-runs-<run-id>`. Mit `publish` übernimmt ein zweiter Job mit Schreibrecht die Ergebnisse aus diesem Artifact nach `results/score` und pusht den Commit, auch wenn Ziele durchgefallen sind. Neue Ziele müssen auch hier in die Liste `options`; ein Test prüft das.
 
-Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird.
+Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird. `6 PushWard monitor` braucht das Secret `PUSHWARD_TOKEN`, einen Integration Key von PushWard; ohne das Secret schlägt nur dieser Workflow fehl.
 
 Was die Läufe unter `.work/runs` hinterlassen, auch nach einem Fehler, lädt der Workflow als Artefakt `runs-<app>-<action>-<run-id>` hoch (Actions → Lauf → Artifacts). Nur dort liegt `evidence/` mit HAR-Dateien und Screenshots, auf die `verification-*.md` verweist; `results/` übernimmt es nicht. Bei einem öffentlichen Repo kann jeder angemeldete GitHub-Nutzer die Artefakte herunterladen; sie enthalten Daten der Test-App, darunter die öffentlichen Seed-Passwörter.
 

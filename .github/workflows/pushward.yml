@@ -1,0 +1,110 @@
+# Shows a running scan, compatibility check or security score as a Live Activity on the phone,
+# through PushWard (https://pushward.app). Starts by itself with each of these runs and ends with it.
+# Needs the repository secret PUSHWARD_TOKEN, an integration key that may manage activities.
+# GitHub takes this file from the default branch only; the watched run may be on any branch.
+name: 6 PushWard monitor
+run-name: "watching ${{ github.event.workflow_run.display_title }}"
+
+on:
+  workflow_run:
+    workflows: [1 Scan and verify, 2 Compatibility check, 3 Security score]
+    types: [in_progress]
+
+permissions:
+  actions: read
+
+jobs:
+  monitor:
+    name: Monitor
+    runs-on: ubuntu-24.04
+    # As long as the longest watched job may take, and the maximum for GitHub-hosted runners.
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUSHWARD_TOKEN: ${{ secrets.PUSHWARD_TOKEN }}
+    steps:
+      - name: Monitor workflow
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.error, urllib.request
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              run = json.load(f)["workflow_run"]
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_id = run["id"]
+          slug = f"gha-{run_id}-{run['run_attempt']}"
+          github = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
+          pushward = "https://api.pushward.app/activities"
+
+          def request(url, token, method="GET", data=None):
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(data).encode() if data is not None else None,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/merge-patch+json" if method == "PATCH" else "application/json",
+                      "Accept": "application/json",
+                      "User-Agent": "pushward-monitor",
+                  },
+              )
+              # A scan takes hours: one failed request must not end the monitor.
+              for attempt in range(6):
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as res:
+                          body = res.read()
+                          return json.loads(body) if body else {}
+                  except urllib.error.HTTPError as error:
+                      detail = error.read().decode(errors="replace")[:500]
+                      print(f"{method} {url}: HTTP {error.code} {detail}", flush=True)
+                      if (error.code < 500 and error.code != 429) or attempt == 5:
+                          raise
+                  except OSError as error:
+                      print(f"{method} {url}: {error}", flush=True)
+                      if attempt == 5:
+                          raise
+                  time.sleep(60)
+
+          gh = os.environ["GH_TOKEN"]
+          pw = os.environ["PUSHWARD_TOKEN"]
+
+          request(pushward, pw, "POST", {
+              "slug": slug,
+              "name": run["name"],
+              "ended_ttl": 900,
+              # Ends the activity if this job is cancelled; longer than a scan stays without an update.
+              "stale_ttl": 8 * 3600,
+          })
+
+          previous = None
+
+          while True:
+              status = request(github, gh)
+              jobs = request(github + "/jobs?per_page=100", gh)["jobs"]
+              done = sum(j["status"] == "completed" for j in jobs)
+              active = [j["name"] for j in jobs if j["status"] == "in_progress"]
+              finished = status["status"] == "completed"
+              result = status.get("conclusion")
+
+              payload = {
+                  "state": "ended" if finished else "ongoing",
+                  "content": {
+                      "template": "generic",
+                      "progress": done / max(len(jobs), 1),
+                      "state": result if finished else ", ".join(active) or "Wartet",
+                      "subtitle": f"{repo} | {done}/{len(jobs)} Jobs",
+                      "accent_color": "green" if result == "success" else "red" if finished else "blue",
+                  },
+              }
+
+              # Only changes are sent: PushWard's free plan has 250 updates a month.
+              if payload != previous:
+                  request(f"{pushward}/{slug}", pw, "PATCH", payload)
+                  previous = payload
+
+              if finished:
+                  break
+
+              time.sleep(30)
+          PY
