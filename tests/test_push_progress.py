@@ -63,12 +63,13 @@ class PushProgressTest(unittest.TestCase):
         states = [c["state"] for c in replay("vampi-verify", VERIFICATION)[1]]
         self.assertFalse(any("injection" in s or "off" in s for s in states))
 
-    def test_a_published_full_test_reaches_the_end_in_few_updates(self):
+    def test_a_published_full_test_gets_far_into_the_verification_in_few_updates(self):
         run = max((ROOT / "results/juice-shop/standard").glob("*_dev_*/console-verification-*.log")).parent
         text = "".join(re.sub(r"\r", "", (run / f"console-{kind}juice-shop-standard.log").read_text())
                        for kind in ("", "verification-"))
         progress, sent = replay("juice-shop-full-test-browser", text)
-        self.assertGreater(progress.done, 0.9)
+        # Not 0.9: a time limit may end the verification before its last test.
+        self.assertGreater(progress.done, 0.7)
         self.assertLess(len(sent), 35)
         values = [c["progress"] for c in sent]
         self.assertEqual(values, sorted(values))
@@ -78,6 +79,8 @@ class PushProgressTest(unittest.TestCase):
         monitor = (ROOT / ".github/workflows/pushward.yml").read_text()
         self.assertIn('--slug "gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"', scan)
         self.assertIn("slug = f\"gha-{run_id}-{run['run_attempt']}\"", monitor)
+        # Analyzer and verifier write their progress to standard error, which a plain pipe leaves out.
+        self.assertRegex(scan, r'make "\$TARGET" [^|]* 2>&1 \\\n\s+\| tee "\$RUNNER_TEMP/scan.log"')
         self.assertLess(scan.index("unset PUSHWARD_TOKEN"), scan.index('make "$TARGET"'))
         name = re.search(r"^name: (.+)$", scan, re.M)[1]
         self.assertIn('run["path"].startswith(".github/workflows/scan-suite.yml")', monitor)
