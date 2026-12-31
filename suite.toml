@@ -155,6 +155,30 @@ admin = { user = "admin", password = "pass1" }
 about = "Damn Vulnerable GraphQL Application: Python, GraphQL"
 repo = "https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application.git"
 
+[targets.dvws-node]
+about = "DVWS-Node: Node.js, Express, REST, GraphQL, SOAP and XML-RPC, MongoDB, MySQL"
+repo = "https://github.com/snoopysecurity/dvws-node.git"
+
+# Setup registers two accounts with names no other text holds: the seeded user test would match any
+# test data in an answer. login is set because the app has a second, legacy login that accepts any
+# password. The app allows 10 POSTs to /graphql in 30 seconds and does not limit GET queries there.
+[targets.dvws-node.app]
+compose = "apps/dvws-node/compose.yaml"
+service = "app"
+port = 80
+ready = "/openAPI-spec.json"
+login = "/api/v2/login"
+setup = [
+  { path = "/api/v2/users", form = { username = "suite-alice", password = "alice-pw-4711" }, expect = "suite-alice" },
+  { path = "/api/v2/users", form = { username = "suite-bob", password = "bob-pw-4712" }, expect = "suite-bob" },
+]
+accounts = [
+  { user = "suite-alice", password = "alice-pw-4711" },
+  { user = "suite-bob", password = "bob-pw-4712" },
+]
+admin = { user = "admin", password = "letmein" }
+marker = "/tmp/verifier-marker.txt"
+web_storage = [{ area = "localStorage", name = "JWTSessionID", value = "{token}" }]
 [targets.pygoat]
 about = "PyGoat: Python, Django"
 repo = "https://github.com/adeyosemanputra/pygoat.git"
