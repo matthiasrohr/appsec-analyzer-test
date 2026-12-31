@@ -1,5 +1,6 @@
 # Shows a running scan, compatibility check or security score as a Live Activity on the phone,
 # through PushWard (https://pushward.app). Starts by itself with each of these runs and ends with it.
+# During a scan push-progress.py, started by scan-suite.yml, sends the phase and the percentage.
 # Needs the repository secret PUSHWARD_TOKEN, an integration key that may manage activities.
 # GitHub takes this file from the default branch only; the watched run may be on any branch.
 name: 6 PushWard monitor
@@ -77,6 +78,8 @@ jobs:
               "stale_ttl": 8 * 3600,
           })
 
+          # A scan is one job, so its jobs say nothing about its progress: it reports that itself.
+          scan = run["path"].startswith(".github/workflows/scan-suite.yml")
           previous = None
 
           while True:
@@ -97,6 +100,9 @@ jobs:
                       "accent_color": "green" if result == "success" else "red" if finished else "blue",
                   },
               }
+
+              if scan and not finished:
+                  payload["content"].update(progress=0, state="Vorbereitung", subtitle=repo)
 
               # Only changes are sent: PushWard's free plan has 250 updates a month.
               if payload != previous:

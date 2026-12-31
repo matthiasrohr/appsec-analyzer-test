@@ -297,6 +297,7 @@ jobs:
           VERIFY_FINDINGS: ${{ inputs.verify_findings }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PUSHWARD_TOKEN: ${{ secrets.PUSHWARD_TOKEN }}
         run: |
           # A secret that is not set arrives as an empty variable; the CLI would take it as set.
           [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
@@ -323,6 +324,13 @@ jobs:
               args+=" --verify-category $VERIFY_CATEGORY"
             fi
           fi
+          # Phase and percentage on the phone, see pushward.yml. Only this process gets the token, not the scan.
+          : > "$RUNNER_TEMP/scan.log"
+          python3 push-progress.py "$RUNNER_TEMP/scan.log" --target "$TARGET" --depth "$DEPTH" \
+            --slug "gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &
+          reporter=$!
+          trap 'kill "$reporter" 2>/dev/null || true' EXIT
+          unset PUSHWARD_TOKEN
           set -o pipefail
           make "$TARGET" DEPTH="$DEPTH" ANALYZER="$ANALYZER" VERIFIER="$VERIFIER" ARGS="$args" \
             | tee "$RUNNER_TEMP/scan.log"

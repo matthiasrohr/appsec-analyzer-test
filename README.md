@@ -514,7 +514,7 @@ Unter Actions stehen sechs Workflows, zuerst die zum Starten, zuletzt die automa
 | `3 Security score` | `security-score` gegen die Apps, ohne Analyzer | von Hand | nein | Übersichtsseite und Artifact, mit `publish` auch `results/score` |
 | `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
-| `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy | automatisch | nein | nur die Anzeige auf dem Handy |
+| `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy, bei `1 Scan and verify` mit Phase und Prozent | automatisch | nein | nur die Anzeige auf dem Handy |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
