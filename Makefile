@@ -57,6 +57,7 @@
 #   make juice-shop-full-test          OWASP Juice Shop: TypeScript, Express, Angular
 #   make dvwa-full-test                DVWA: PHP, MariaDB
 #   make vampi-full-test               VAmPI: Python, Flask REST API
+#   make dvws-node-full-test           DVWS-Node: Node.js, REST, GraphQL, SOAP
 #   make aspgoat-full-test             AspGoat: C#, ASP.NET Core MVC
 #   make vulnerable-symfony-full-test  VulnerableSymfony: PHP, Symfony, MySQL
 #   make vampi-check                   VAmPI: app, /createdb and logins only
@@ -145,7 +146,7 @@ COMPAT_BUDGET ?= 40
 # make compat-all: every target of suite.toml by name; tests/test_run_suite.py
 # fails when a target is missing here.
 COMPAT_ALL = \
-	juice-shop dvwa webgoat vulnerableapp nodegoat crapi vampi dvga pygoat \
+	juice-shop dvwa webgoat vulnerableapp nodegoat crapi vampi dvga dvws-node pygoat \
 	railsgoat govwa oopssec-store aspgoat vulnerable-symfony dvla finbot dvmcp terragoat \
 	wrongsecrets androgoat \
 	insecure-spring-app insecure-large-spring-app insecure-python-app insecure-ai-app \

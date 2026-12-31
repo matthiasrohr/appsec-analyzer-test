@@ -90,7 +90,9 @@ Alle Optionen von `run-suite.py`, das die Make-Ziele aufrufen:
 
 ## Ziele
 
-Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, PyGoat, RailsGoat, GoVWA, OopsSec Store, AspGoat, VulnerableSymfony, Damn Vulnerable LLM Agent, OWASP FinBot CTF, Damn Vulnerable MCP Server, TerraGoat, OWASP WrongSecrets, AndroGoat, Insecure Spring App, Insecure Large Spring App, Insecure Python App, Insecure AI App, OWASP DVSA, Appsecco Vulnerable MCP Servers Lab, Damn Vulnerable RESTaurant, Kubernetes Goat und Damn Vulnerable WordPress. Dazu kommen Referenzanwendungen, die nicht absichtlich verwundbar sind: Spring PetClinic, JHipster Sample App, eShop, Lobsters, Miniflux, linkding, Umami, Saleor, Ory Kratos, GitHub MCP Server, Online Boutique, Wagtail, Strapi, Ghost, WordPress und BookStack. Sie zeigen, was der Analyzer bei einer ordentlich gebauten App desselben Stacks meldet. Die Suite übergibt dem Analyzer nur die Repo-URL. Er klont den neuesten Commit des Default-Branches selbst und prüft dabei auch die Plattform-Einstellungen des Repos, ohne Token nur anhand öffentlicher Daten. Den gescannten Commit liest die Suite danach aus dem Report (`meta.git`).
+Die vordefinierten Ziele stehen in `suite.toml` unter `[targets.*]`: Juice Shop, DVWA, WebGoat, VulnerableApp, NodeGoat, crAPI, VAmPI, DVGA, DVWS-Node, PyGoat, RailsGoat, GoVWA, OopsSec Store, AspGoat, VulnerableSymfony, Damn Vulnerable LLM Agent, OWASP FinBot CTF, Damn Vulnerable MCP Server, TerraGoat, OWASP WrongSecrets, AndroGoat, Insecure Spring App, Insecure Large Spring App, Insecure Python App, Insecure AI App, OWASP DVSA, Appsecco Vulnerable MCP Servers Lab, Damn Vulnerable RESTaurant, Kubernetes Goat und Damn Vulnerable WordPress. Dazu kommen Referenzanwendungen, die nicht absichtlich verwundbar sind: Spring PetClinic, JHipster Sample App, eShop, Lobsters, Miniflux, linkding, Umami, Saleor, Ory Kratos, GitHub MCP Server, Online Boutique, Wagtail, Strapi, Ghost, WordPress und BookStack. Sie zeigen, was der Analyzer bei einer ordentlich gebauten App desselben Stacks meldet. Die Suite übergibt dem Analyzer nur die Repo-URL. Er klont den neuesten Commit des Default-Branches selbst und prüft dabei auch die Plattform-Einstellungen des Repos, ohne Token nur anhand öffentlicher Daten. Den gescannten Commit liest die Suite danach aus dem Report (`meta.git`).
+
+Bei DVWS-Node liest der Analyzer mit `CHALLENGES.md` und der README auch die Lösungen mit, und Kommentare im Code nennen viele Lücken. Seine Trefferquote fällt dort deshalb zu gut aus; aussagekräftig ist vor allem, was der Verifier bestätigt.
 
 Budgets in USD stehen unter `[budget]` je Tiefe; ein Ziel kann einzelne Tiefen überschreiben, etwa Juice Shop mit `thorough = 50`. Mit einem Claude-Abo zählt der Analyzer die Nutzung zu API-Preisen. Laut Analyzer-README kostet Juice Shop mit API-Abrechnung etwa USD 8 (quick, 20 min), 15 (standard, 40 min) und 40 (thorough, 1,5 h).
 
@@ -400,7 +402,7 @@ Das Image enthält weder Mermaid CLI noch Chrome; die Diagramme im HTML-Report z
 
 ## Verifikation gegen die laufende App
 
-Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das neueste veröffentlichte Assessment des Branches aus `--analyzer` (Default `dev`) unter `results/<ziel>/<tiefe>/`; `make juice-shop-verify ANALYZER=feature/x` prüft also den neuesten Lauf von `feature/x`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa, vampi, aspgoat und vulnerable-symfony; `--list` markiert sie mit ✓ unter App.
+Mit `--verify` startet die Suite nach jedem vollständigen Assessment die Ziel-App in Docker und lässt appsec-verifier die Befunde gegen sie prüfen. Der Verifier bekommt das Assessment aus dem Laufverzeichnis, schreibgeschützt. `--verify-only` überspringt den Analyzer und nimmt das neueste veröffentlichte Assessment des Branches aus `--analyzer` (Default `dev`) unter `results/<ziel>/<tiefe>/`; `make juice-shop-verify ANALYZER=feature/x` prüft also den neuesten Lauf von `feature/x`. Zusammen mit `--dry-run` läuft nur `appsec-verifier preflight`: App, Setup und Logins werden geprüft, aber kein Befund getestet. Verifizieren lassen sich die Ziele mit einer Tabelle `[targets.<ziel>.app]` in `suite.toml`, derzeit juice-shop, dvwa, vampi, dvws-node, aspgoat und vulnerable-symfony; `--list` markiert sie mit ✓ unter App.
 
 Kurzformen im `Makefile`:
 
@@ -419,6 +421,7 @@ make juice-shop-publish         # letzten vollständigen Lauf nach results/ und 
 make vampi-full-test            # weitere Apps mit ✓
 make aspgoat-full-test
 make vulnerable-symfony-full-test
+make dvws-node-full-test
 make webgoat-assess             # Ziel ohne App: nur Assessment
 ```
 
@@ -516,7 +519,7 @@ Unter Actions stehen sechs Workflows, zuerst die zum Starten, zuletzt die automa
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 | `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy, bei `1 Scan and verify` mit Phase und Prozent | automatisch | nein | nur die Anzeige auf dem Handy |
 
-Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
+Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `dvws-node`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
 | Aktion | Was läuft |
 | --- | --- |
