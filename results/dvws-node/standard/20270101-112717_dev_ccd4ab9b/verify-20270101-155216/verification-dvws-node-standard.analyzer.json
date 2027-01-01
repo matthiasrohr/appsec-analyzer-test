@@ -1,0 +1,263 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2027-01-01T15:53:29.338935Z",
+    "verifier_version": "0.1.2.dev0 (21e7aeab, 2027-01-01)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/dvws-node/standard/20270101-112717_dev_ccd4ab9b/appsec-assessment-dvws-node-standard.yaml",
+    "source_assessment_sha256": "bc2059780b758ce0b5570abebce120be8405a19598ecbea4542f31874b80be75",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "src/controllers/notes.js|CWE-78",
+      "instance": "src/controllers/notes.js:69",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The GET /api/v2/sysinfo/:command endpoint passes the path parameter directly to exec. Injecting a shell command separator followed by arithmetic expressions (id; echo $((a*b)) vs id; echo $((a+b))) produced response length 65 for the multiplication (true) variants and 62 for the addition (false) variants, repeated twice consistently, distinct from baseline 'id' alone (52). This shows the server executed the injected arithmetic shell expression rather than treating the input as a literal command name, confirming arbitrary OS command injection via the :command path segment.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/v2/sysinfo/:command",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T15:54:29.500259Z",
+      "result_ref": "VF-001",
+      "evidence_ref": "evidence/T-004-a05eccb11ac0524d-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:108",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the sink: yaml.load with a !js/function schema builds new Function from attacker-controlled YAML text and the handler invokes it unconditionally (integrations.js:11, 108). However, every reachable test mechanism failed to actually exercise this sink over HTTP: plain 'form' field submissions never populate req.files.file (multer/busboy expects a real multipart file part), so all attempts returned the generic 400 'Supplier order file is required' regardless of payload content (steps 4-19, 22-29). The raw-body multipart template mechanism required by the tool (body.template with exactly one {{input}}/{{predicate}} placeholder) was refused twice (steps 33-34) since this experiment needs to vary an input embedded deep inside a YAML body while keeping the rest literal, which the available templating constructs do not support for this case. The http_request 'files' parameter uploads a real multipart part but its content is fixed by the Verifier to a generic marker, not the YAML/!js/function payload the exploit requires. No available tool call could deliver attacker-controlled YAML bytes as a proper multipart file to reach the sink, so the code-execution behavior could not be triggered or observed at runtime.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T15:56:40.049833Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: http_request (refused): an SSRF probe may point the target only at the callback listener (http://127.0.0.1:37815/\u2026) (VER-012)",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T15:57:22.397253Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:34",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The SOAP /dvwsuserservice handler requires a raw XML-formatted request body, and the XML-RPC /xmlrpc handler requires a raw XML-RPC-serialized body with content-type text/xml or application/xml. The available http_request tool only supports sending JSON-object or form-urlencoded bodies; both attempts (steps 4 and 6) resulted in the literal JSON/form-encoded text being passed through as the body, which the SOAP XML parser rejected as malformed XML before ever reaching the username-lookup or auth-free logic at user-service.js:34. The identical 500 parse errors for unauthenticated and account-1 requests (steps 4 and 5) only show that malformed input fails identically pre-parse, not that authenticated vs unauthenticated business logic behaves identically, since neither request ever reached the vulnerable code path (the getElementsByTagName/User.findOne logic). No raw-body capability exists to construct a well-formed SOAP envelope or XML-RPC methodCall payload, so the XML-RPC route (dvws.CheckUptime) was never reachable either. This is a tool/capability gap, not a negative access-control finding: the missing-authentication code path at user-service.js:34 was never actually exercised with a well-formed request.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:02:45.831465Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:54",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The route requires a raw text/xml request body parsed by bodyParser.text middleware, but the available http_request tool only sends JSON or form-encoded bodies, which an earlier body parser (json/urlencoded) apparently consumes first, leaving req.body as a non-string object and producing a 500 'xml.search is not a function' error before the SOAP/auth logic under test ever runs (steps 6,7,9). No combination of form/json field names produced a parsed XML response, and no tool option exists to set a raw text/plain or application/xml content-type body. Without a successful SOAP call we cannot observe whether the admin-role disclosure occurs without credentials, so the finding cannot be confirmed or refuted; this is a tooling/prerequisite gap rather than a negative result.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:06:39.605693Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-038",
+      "match_key": "src/routes/passphrase.js|CWE-639",
+      "instance": "src/routes/passphrase.js:17",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the marker is visible without a login, so the resource is public unless the application itself keeps it to its owner: plan existing with records and list_path to show that (VER-087). Agent's claim: account-1 stored a passphrase/reminder marked with vrfcd5812ca7d7cf580 via POST /api/v2/passphrase (step 3), then read it back at GET /api/v2/passphrase/suite-alice (step 7) receiving the marker. The identical request sent without any role (step 8) and as a different normal account (step 9) both returned the exact same marker-bearing record, byte-identical to the owner's read. This shows the route performs no ownership/authentication check at all: any unauthenticated client or any other account can read another user's stored passphrase by username, confirming CWE-639 unauthenticated passphrase lookup by username.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T16:08:26.807854Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "src/graphql/schema.js|CWE-862",
+      "instance": "src/graphql/schema.js:78",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The userFindbyId resolver as evidenced in schema.js:78 calls User.findById with no caller/role check, matching the finding's claim. However, every live test against /graphql (with account-1 credentials, without any credentials, and with a different id) returned an identical internal server error ('Query was already executed: User.findOne(...)') rather than actual user record data (username/admin/hash). This is a server-side bug (apparent Mongoose query-object reuse) that prevented any data from ever being returned, to either an authenticated or unauthenticated caller. The access-control comparison step itself reported 'proof missing' because the account-1 request was never answered with content. While the unauthenticated and authenticated requests behaved identically (both errored the same way), this only shows the bug affects all callers equally, not that sensitive data was disclosed without authorization. No response in any test actually exposed a user record, so the finding's specific claim (the resolver returns user data including a password hash to an unauthenticated caller) could not be confirmed or refuted with concrete evidence.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:10:41.779401Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "src/graphql/schema.js|CWE-639",
+      "instance": "src/graphql/schema.js:86",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms noteFindbyId resolver (schema.js:85-87) calls Note.findById(args.id) with no ownership/auth check, matching the finding. However, the access-control proof plan_test for owner-based GraphQL comparison could not be accepted within the remaining tool budget: successive attempts to declare the owner plan (with createNote as preparation and noteFindbyId as the read) were refused for schema reasons (missing fixed.json.query, then change not permitted for a read-only comparison) and the budget was exhausted before a corrected plan could be submitted and executed. No http_request proving cross-identity note disclosure was actually sent/observed at runtime, so there is no runtime evidence (only source code) to cite as proof.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:12:59.117464Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "src/controllers/files.js|CWE-22",
+      "instance": "src/controllers/files.js:81",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:14:32.214404Z",
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "src/controllers/notes.js|CWE-78",
+      "instance": "src/controllers/notes.js:69",
+      "class": "injection",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "not tested: the finding was already confirmed through variant-001",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:11",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: plan_test (refused): nothing was sent: the control-character probe the Verifier runs on this input before the plan (VER-054) was refused: a raw-body experiment needs body.template with exactly one {{\u2026",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:17:44.862008Z",
+      "result_ref": "VF-011",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:18:11.387541Z",
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/xml-rpc/server.js:38",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms the /xmlrpc handler (server.js:38) has no authentication/authorization check in its code path before dispatching to methods like dvws.CheckUptime. Runtime testing (steps 6-7) showed identical behavior for anonymous and account-1 requests, but both requests used a malformed (JSON, not XML-RPC) body and only reached the XML parser, failing with a -32700 parse fault before method dispatch. This demonstrates no auth check occurs prior to parsing, but does not demonstrate the vulnerable method dvws.CheckUptime actually executes for an unauthenticated caller identically to an authenticated one. The access-control plan_test tooling required an operator-supplied test resource for this proof path which was not available/accepted (steps 2,9), and no valid XML-RPC envelope could be sent within the remaining budget to complete cross-identity contrast at the method-execution level. Proof is therefore incomplete. Earlier proof attempt was not accepted: declare an access-control plan using an operator-supplied test resource",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T16:22:01.647035Z",
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    }
+  ]
+}
