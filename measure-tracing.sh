@@ -35,6 +35,10 @@ push() {
   git push -q origin "HEAD:$GITHUB_REF_NAME"
 }
 push "measure: request tracing of $app"
+if [ "${DRY_RUN:-}" != true ] && grep -q '"answered": \[\]' "$out/tracing.json"; then
+  echo "::error::the step worked out no runtime test; nothing to verify"
+  exit 1
+fi
 cp "$saved" "$RUNNER_TEMP/saved.yaml"
 cp suite.toml "$RUNNER_TEMP/suite.toml"
 verify() {  # ARM FINDINGS USD
