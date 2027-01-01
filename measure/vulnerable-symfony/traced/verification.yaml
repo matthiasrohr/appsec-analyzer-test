@@ -1,0 +1,1659 @@
+meta:
+  schema_version: 1
+  generated: '2027-01-01T13:46:03.898938Z'
+  verifier_version: 0.1.2.dev0 (5a292a10, 2027-01-01)
+  model: claude-sonnet-5
+  profile: claude
+  model_effort: low
+  model_calls: 119
+  source_assessment: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/vulnerable-symfony/standard/20270101-090501_dev_5b69b232/appsec-assessment-vulnerable-symfony-standard.yaml
+  source_assessment_sha256: 95065111cacb4c6458bc59210f89b50d2f161212e8f244a6f6702706a4204c02
+  target:
+    base_url: http://127.0.0.1:32768
+    environment: local
+    reachable: null
+    detected_build: null
+    build_match: unknown
+  scope:
+    file: /home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/vulnerable-symfony/standard/20270101-134508/verification/scope.yaml
+    sha256: c2ad2258fea9c0bee7e79b1a6af104a6d8a1ca409706a96f42b548a79088c125
+    owner: appsec-analyzer-test suite
+    window_from: '2027-01-01T13:40:31Z'
+    window_until: '2027-01-02T01:45:31Z'
+  authorization:
+    confirmed: true
+    mode: ci-flag
+    at: '2027-01-01T13:45:32.515669Z'
+  limits:
+    max_requests: 2000
+    max_attempts: 12
+    max_calls: 2000
+    max_duration_s: 7200.0
+    rate_rps: 5
+    cost_limit_usd: 3.4
+  identities:
+  - role: account-1
+    authenticated: true
+  - role: account-2
+    authenticated: true
+  - role: admin-1
+    authenticated: true
+  summary:
+    confirmed: 0
+    shown_without_exploit: 0
+    not_reproducible: 0
+    blocked: 0
+    inconclusive: 9
+    not_attempted: 0
+    total: 9
+    confirmed_in_code: 5
+    weakness_in_code: 4
+  safety:
+    mode: intrusive
+    read_only: false
+    access_restrictions_assumed: true
+    destructive_actions: forbidden
+    state_changes_cleaned: false
+  contacted_target: true
+  interrupted: false
+  earlier_hints: true
+  run_plan:
+    status: used
+    summary: Test the two unauthenticated critical SQL injections first since they
+      can end the run, then the missing role-check and IDOR issues using account-1/account-2,
+      then the authenticated SSRF, stored XSS and SSTI issues, leaving the command
+      injection (which has unclear, possibly conflicting prerequisites) for last.
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+    unplanned: []
+  model_phases:
+    Test agent:
+      calls: 106
+      seconds: 1031.932
+      usd: 1.6528705000000001
+    Technical QA:
+      calls: 10
+      seconds: 116.622
+      usd: 0.4178563
+  api_prices: true
+  show_costs: true
+results:
+- result_id: VF-001
+  finding_ref:
+    id: T-003
+    match_key: src/repository/userrepository.php|CWE-89
+    instance: src/Repository/UserRepository.php:74
+    title: SQL injection in login credential lookup — UserRepository.php:74
+    cwe: CWE-89
+    variant: variant-001
+    variant_digest: ce3d7c025922dc2015b1da782aa475f6a96f5a08e6b3eba1e2044c6cc698a483
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'The source shows raw SQL string concatenation of the email parameter
+    without parameter binding (UserRepository.php:74), consistent with the reported
+    vulnerability mechanism. However, runtime verification did not confirm exploitability:
+    the Verifier''s control-character probe (steps 3-14) found no engine error difference
+    between break and balance variants, and the boolean true/false predicate experiment
+    (steps 22-31) could not establish a distinguishable response split because the
+    baseline email matched no stored user record, so both true and false predicates
+    returned identical ''no row'' responses. QA feedback suggested retrying with a
+    real test-identity email as baseline, but the remaining controller budget (2 decisions)
+    is insufficient to declare and run a new plan_test with send_controls and confirm
+    results. Without a successful behavioural-difference control set or an auth-artifact
+    proof against a protected resource, the injection cannot be confirmed at runtime,
+    though the source-level pattern remains a valid concern worth re-testing with
+    more budget.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - UserRepository.php:74 builds raw SQL with string interpolation of $email and executes
+    via executeQuery([]) with no bound parameters, matching the reported sink.
+  - Control-character probe (steps 3-14) showed no engine_error differences between
+    break/balance variants for quote/backtick characters.
+  - Boolean predicate test (steps 21-31) failed to produce a true/false split because
+    baseline email matched no existing row; both classes returned identical length-1471
+    responses.
+  - 'HTTP evidence composed by the Verifier: the verdict cites no step.'
+  - 'Experiment without proof: no syntax-breaking metacharacter raised a backend engine
+    error; a generic failure or a validation message is not proof'
+  - 'Experiment without proof: the true and false predicates did not separate the
+    observation into two classes; apart from the sent value every answer is the same,
+    the baseline''s too, so the baseline matched no stored record that a condition
+    could show or hide (VER-008): use as baseline the identifier of a record a test
+    identity may read, or create the test''s own record first'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-003-ce3d7c025922dc20-poc.har
+    redacted: true
+    sha256: 6efdecc3f7592f9efbc5cf57c06c77c9f4c0f4a6917a7b3037399b868324fed6
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-003-ce3d7c025922dc20-poc.har
+    steps:
+    - step: 3
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 4
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 5
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 6
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 7
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 8
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 9
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 10
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 11
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 12
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 13
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 14
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 22
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 23
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 24
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 25
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 26
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 27
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 28
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 29
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 30
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    - step: 31
+      line: http_request POST http://127.0.0.1:32768/login as anonymous → 200, 1471
+        bytes
+      decisive: false
+    shown: []
+    presentation:
+      composed_by: verifier
+      reason: the verdict cites no step
+  planning:
+  - step: 2
+    path: /login
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  - step: 21
+    path: /login
+    hypothesis: The email field is concatenated unescaped into the raw SQL login query
+      (UserRepository.php:74); appending a true predicate after closing the string
+      literal makes the WHERE clause match a row and log in, while a false predicate
+      returns no row and shows an 'Invalid credentials' flash error.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-003-ce3d7c025922dc20
+  technical_review:
+    status: clear
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 32
+      status: open
+      review: 1
+      summary: True and false SQL predicates produced identical responses because
+        the baseline email matched no stored user row, so no behavioral split could
+        be observed; this does not refute the hypothesis but leaves it unconfirmed
+        at runtime.
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source confirms the email parameter is concatenated unescaped into
+        a raw SQL string with an empty bound-parameter array in getUserLogin, matching
+        the described injection mechanism.
+    - step: 32
+      status: observed
+      review: 2
+      summary: Boolean true/false predicate test used a baseline email matching no
+        stored row, so both branches returned identical 'no row' responses; this establishes
+        the test did not reach a distinguishing effect, not that injection is absent.
+    - step: 15
+      status: observed
+      review: 2
+      summary: Error-probe with quote/backtick metacharacters produced no backend
+        engine error difference, which is consistent with but does not rule out the
+        concatenation vulnerability (errors may be swallowed by the catch block).
+  selection_reason: null
+  run_plan:
+    position: 1
+    approach: 'As unauthenticated user, POST /login with email=admin@admin.com'' --
+      and any password. Observation: response sets a session/redirects to logged-in
+      admin area without valid credentials.'
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Repository/UserRepository.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:46:03.900016Z'
+    finished: '2027-01-01T13:48:05.125959Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-002
+  finding_ref:
+    id: T-012
+    match_key: src/repository/postrepository.php|CWE-89
+    instance: src/Repository/PostRepository.php:64
+    title: SQL injection in blog search — PostRepository.php:64
+    cwe: CWE-89
+    variant: variant-001
+    variant_digest: ff654812a285bc53faf0501d5567921d9b6db42f9a12f14d5972f1a9761b96d2
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: behavioural-difference'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: the finding''s experiment allowance is exhausted (at most three)'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Experiment without proof: no syntax-breaking metacharacter raised a backend engine
+    error; a generic failure or a validation message is not proof'
+  - 'Experiment without proof: the controls stopped at step 18, where control ''true
+    #1'' got HTTP 500: the template does not form a valid statement there'
+  - 'Experiment without proof: the controls stopped at step 22, where control ''true
+    #1'' got HTTP 500: the template does not form a valid statement there'
+  - 'Experiment without proof: the generated marker did not return through the query
+    channel for its control'
+  limits_hit: stagnation
+  evidence:
+  - kind: har
+    path: evidence/T-012-ff654812a285bc53-poc.har
+    redacted: true
+    sha256: 929a9bed6eed82aa4d978275b0c0555e3bfbfcb6844c10f160d7b5edf510a945
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-012-ff654812a285bc53-poc.har
+    steps:
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/search?s=test%27 as anonymous
+        → 500, 1017 bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/search?s=test%27%27 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 5
+      line: http_request GET http://127.0.0.1:32768/search?s=test%22 as anonymous
+        → 200, 1283 bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/search?s=test%22%22 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 7
+      line: http_request GET http://127.0.0.1:32768/search?s=test%60 as anonymous
+        → 200, 1283 bytes
+      decisive: false
+    - step: 8
+      line: http_request GET http://127.0.0.1:32768/search?s=test%60%60 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 9
+      line: http_request GET http://127.0.0.1:32768/search?s=test%27 as anonymous
+        → 500, 1017 bytes
+      decisive: false
+    - step: 10
+      line: http_request GET http://127.0.0.1:32768/search?s=test%27%27 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 11
+      line: http_request GET http://127.0.0.1:32768/search?s=test%22 as anonymous
+        → 200, 1283 bytes
+      decisive: false
+    - step: 12
+      line: http_request GET http://127.0.0.1:32768/search?s=test%22%22 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 13
+      line: http_request GET http://127.0.0.1:32768/search?s=test%60 as anonymous
+        → 200, 1283 bytes
+      decisive: false
+    - step: 14
+      line: http_request GET http://127.0.0.1:32768/search?s=test%60%60 as anonymous
+        → 200, 1284 bytes
+      decisive: false
+    - step: 17
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 18
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%276c875f685d3a%27%7C%7C%276b84f0f9da88%27%2CNULL%2CNULL+--+
+        as anonymous → 500, 1017 bytes
+      decisive: false
+    - step: 21
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 22
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%276587849fc865%27%7C%7C%27be19e797e63d%27%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 500, 1017 bytes
+      decisive: false
+    - step: 25
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 26
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%271759d9146e22%27%7C%7C%279df81480b029%27%2CNULL%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13044 bytes
+      decisive: false
+    - step: 27
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%276fc4bc47e73b%27%7C%7C%27bbd214fc5059%27%2CNULL%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13044 bytes
+      decisive: false
+    - step: 28
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 29
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%271759d9146e22%27%7C%7C%279df81480b029%27%2CNULL%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13044 bytes
+      decisive: false
+    - step: 30
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2C%276fc4bc47e73b%27%7C%7C%27bbd214fc5059%27%2CNULL%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13044 bytes
+      decisive: false
+    - step: 38
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 39
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2CNULL%2C%2762fb9a825f15%27%7C%7C%271db54eae5041%27%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13045 bytes
+      decisive: false
+    - step: 40
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2CNULL%2C%27e25af9452e33%27%7C%7C%27cfc8d47b1120%27%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13045 bytes
+      decisive: false
+    - step: 41
+      line: http_request GET http://127.0.0.1:32768/search?s=test as anonymous → 200,
+        5028 bytes
+      decisive: false
+    - step: 42
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2CNULL%2C%2762fb9a825f15%27%7C%7C%271db54eae5041%27%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13045 bytes
+      decisive: false
+    - step: 43
+      line: http_request GET http://127.0.0.1:32768/search?s=%27++UNION+SELECT+NULL%2CNULL%2C%27e25af9452e33%27%7C%7C%27cfc8d47b1120%27%2CNULL%2CNULL%2CNULL+--+
+        as anonymous → 200, 13045 bytes
+      decisive: false
+    shown: []
+  planning:
+  - step: 2
+    path: /search
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  - step: 16
+    path: /search
+    hypothesis: The s parameter is concatenated unescaped into a raw SQL LIKE query,
+      allowing UNION-based injection to read arbitrary data via a marker column.
+  - step: 20
+    path: /search
+    hypothesis: The s parameter is concatenated unescaped into a raw SQL LIKE query,
+      allowing UNION-based injection to read arbitrary data via a marker column.
+  - step: 24
+    path: /search
+    hypothesis: The s parameter is concatenated unescaped into a raw SQL LIKE query,
+      allowing UNION-based injection to read arbitrary data via a marker column.
+  - step: 37
+    path: /search
+    hypothesis: The s parameter is concatenated unescaped into a raw SQL UNION query;
+      the marker appears in the title field if placed at the correct column index
+      matching the post table's actual column order (id, title, content, image, date,
+      author_id).
+  - step: 46
+    path: /search
+    hypothesis: The s parameter is concatenated unescaped into a raw SQL UNION query;
+      using CONCAT() instead of || (which MySQL treats as logical OR) will let the
+      marker string appear intact in the title field at column 2.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-012-ff654812a285bc53
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 1
+    inspected_steps: []
+    reason: Questions returned to the test agent within the existing limits.
+    issues:
+    - code: interpretation
+      detail: The 6-column UNION payload grew response length from 5028 to 13044 bytes
+        (steps 25-30) but the marker string was never located in the read excerpts
+        (steps 32-34). The rationale assumes the injected NULL-date row is pushed
+        out by ORDER BY date DESC, but MySQL DESC typically sorts NULL first, not
+        last, so the row should appear near the top, not be hidden. The real column
+        order of the post table and exact marker placement were not verified against
+        source before concluding exclusion.
+      question: Can you locate the specific anomalous article block introduced by
+        the UNION row (e.g. blank title/image/date) in the full response body, and
+        confirm the real post table column order, rather than assuming the row was
+        excluded by sort order?
+    observations:
+    - step: 26
+      status: observed
+      review: 1
+      summary: 6-column UNION payload returns HTTP 200 with length 13044 vs 5028 baseline,
+        establishing the payload altered the query structure without a DB error.
+    - step: 32
+      status: open
+      review: 1
+      summary: The injected marker string was not found in the visible excerpt of
+        the response; whether the extra bytes correspond to a distinguishable injected
+        row, and where the marker landed, was not confirmed.
+  selection_reason: null
+  run_plan:
+    position: 2
+    approach: 'As unauthenticated user, GET /search with s parameter containing a
+      UNION SELECT payload targeting the user table. Observation: response body contains
+      password hash or other user data not normally shown.'
+    needs: []
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Repository/PostRepository.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:48:05.127942Z'
+    finished: '2027-01-01T13:50:46.357392Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-003
+  finding_ref:
+    id: T-005
+    match_key: src/controller/admincontroller.php|CWE-862
+    instance: src/Controller/AdminController.php:32
+    title: Admin operations lack a role check — AdminController.php:32
+    cwe: CWE-862
+    variant: variant-001
+    variant_digest: 22fea7829473a6d60664eaff1eedba482399bc7be81e0fde474e21de85d11c74
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'Claude CLI call failed: action_called_as_tool'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Model call failed: Claude CLI call failed: action_called_as_tool'
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning:
+  - step: 5
+    path: /user/role/{user}
+    hypothesis: An authenticated non-admin account-1 can POST role=1 to /user/role/{own
+      id} with no role check, self-promoting to admin.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-005-22fea7829473a6d6
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: proof
+      detail: The test has only read source and planned the experiment (plan_test
+        at step 5); no http_request has actually been sent and no marker/second_marker
+        confirmation has been observed. The proof contract requires an authenticated
+        account-1 write that sets the marker, a read showing it, the role-change attempt,
+        and the owner's follow-up read, each as an answered request after the plan.
+        None of that runtime evidence exists yet.
+      question: Will you now send the account-1-authenticated POST to /user/role/{account-1
+        id} with role=1, then read back account-1's own record/admin-only access to
+        confirm the marker flipped, completing the four required steps of the access-control
+        proof?
+    - code: counterexample
+      detail: Even once the request succeeds, the result should be checked for a rejection
+        (403/redirect to login) rather than a flash success message alone, since Symfony
+        could enforce access control via a firewall/voter not visible in AdminController.php.
+      question: When you send the POST, will you confirm the HTTP response status
+        and any redirect target, not just the rendered flash message, to rule out
+        an out-of-band security.yaml/voter block?
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: read_source shows changeRole() sets admin flag directly from request
+        'role' param with no authorization check in the visible handler code.
+    - step: 2
+      status: open
+      review: 1
+      summary: search_source confirms isAdmin flag usage across codebase but does
+        not establish whether the runtime request to the route succeeds for a non-admin
+        caller; actual HTTP execution against the target is still required.
+    - step: 1
+      status: observed
+      review: 2
+      summary: Source confirms changeRole() at AdminController.php:27-33 sets admin
+        flag from 'role' form field with no visible authorization check in the handler.
+    - step: 5
+      status: open
+      review: 2
+      summary: plan_test for the access-control experiment was accepted but no actual
+        http_request proving the role flip at runtime has been executed or reported
+        yet.
+  selection_reason: null
+  run_plan:
+    position: 3
+    approach: 'Sign in as account-1 (non-privileged). POST /user/role/{account-1''s
+      own id} with role=1 (no admin claim). Observation: account-1 can subsequently
+      access an admin-only page, showing no role check enforced.'
+    needs:
+    - authenticated account-1 session
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+  target_location:
+    source_file: src/Controller/AdminController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:50:46.358310Z'
+    finished: '2027-01-01T13:53:31.656064Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-004
+  finding_ref:
+    id: T-020
+    match_key: src/controller/usercontroller.php|CWE-639
+    instance: src/Controller/UserController.php:41
+    title: Missing ownership checks on user account routes — UserController.php:41
+    cwe: CWE-639
+    variant: variant-001
+    variant_digest: fede9781994cd8749017742d711711c959f7a46b43ba3e0a47f4ebc9545f3365
+  class: access-control
+  eligibility:
+    status: dynamic
+    reason: 'proof: cross-identity-contrast'
+  verdict: inconclusive
+  confidence: low
+  rationale: The accepted access-control plan requires account-1 to first create/own
+    a record whose read-back displays the finding's marker in a text field (write-proof
+    protocol), then have account-2 overwrite that field via POST /user/password/{user}
+    with second_marker, then re-read as account-1. However /user/password/{user} only
+    sets a password hash (md5), which is never echoed back in any GET response (the
+    /user page shows username/email/about, not password), so no readable field exists
+    to carry the marker or second_marker. No alternate creation route or readable
+    field was evidenced for this finding's route, so the required marker read-back
+    chain cannot be constructed within the declared proof protocol. Source inspection
+    (step 1) confirms the handler lacks an ownership check (no comparison of $user
+    to $this->getUser(), unlike uploadAvatar which does compare), consistent with
+    the reported vulnerability, but this is a source observation, not a runtime-proven
+    cross-identity read/write marker chain as required. Budget for further plan_test/http_request
+    attempts is exhausted.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Source at UserController.php:41 shows changePassword() has no ownership/identity
+    check comparing {user} to the session user, unlike uploadAvatar() which explicitly
+    checks $user !== $this->getUser() and rejects otherwise.
+  - The password field is never rendered back in any GET response, preventing construction
+    of the required marker-based read-back proof for this route within the session
+    budget.
+  - 'HTTP evidence composed by the Verifier: the verdict cites no step.'
+  - 'Prerequisite read: GET /user, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-020-fede9781994cd874-poc.har
+    redacted: true
+    sha256: 5a6099987b8fa073b9d3995495f77631ba32e39e7aac041c72dd7c35a34eca95
+    note: may show target data; review before sharing
+  poc:
+    file: evidence/T-020-fede9781994cd874-poc.har
+    steps:
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/user as account-1 → 200, 3357
+        bytes
+      decisive: false
+    shown: []
+    presentation:
+      composed_by: verifier
+      reason: the verdict cites no step
+  planning:
+  - step: 5
+    path: /user/password/{user}
+    hypothesis: POST /user/password/{user} changes the target user's password without
+      checking that {user} matches the logged-in session, allowing account-1 to overwrite
+      account-2's password.
+  - step: 9
+    path: /user/password/{user}
+    hypothesis: POST /user/password/{user} changes the target user's password without
+      checking that {user} matches the logged-in session, allowing account-1 to overwrite
+      account-2's password.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-020-fede9781994cd874
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source confirms changePassword(User $user) never compares $user to
+        $this->getUser(), unlike uploadAvatar which explicitly checks $user !== $this->getUser()
+        and rejects with a flash message, establishing the missing-ownership-check
+        pattern asymmetry.
+    - step: 6
+      status: observed
+      review: 1
+      summary: GET /user as account-1 shows only username/first/last name/email/admin
+        flag and a change-password form posting to /user/password/{id}; no field renders
+        the password value, so no marker placed via a password write could ever be
+        read back.
+    - step: 8
+      status: open
+      review: 1
+      summary: Attempt to use /user/about/ as a marker-bearing substitute route was
+        refused as out of scope for this finding's declared routes, leaving the write-read-overwrite-reread
+        marker chain unbuildable for the password endpoint specifically.
+  selection_reason: null
+  run_plan:
+    position: 4
+    approach: 'Sign in as account-1. POST /user/password/{account-2''s id} with newPassword/confirmPassword.
+      Observation: account-2''s password is changed and account-2 can no longer log
+      in with old password, proving missing ownership check.'
+    needs:
+    - authenticated account-1 session
+    - account-2's user id
+    builds_on:
+    - T-005
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:53:31.656946Z'
+    finished: '2027-01-01T13:58:29.718331Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-005
+  finding_ref:
+    id: T-017
+    match_key: src/services/avatar.php|CWE-918
+    instance: src/Services/Avatar.php:18
+    title: SSRF — Avatar.php:18
+    cwe: CWE-918
+    variant: variant-001
+    variant_digest: 88139813df1fe74d7927c1bdc333b893675bfa301c7f9e1cd1313773e4e923a7
+  class: ssrf
+  eligibility:
+    status: dynamic
+    reason: 'proof: out-of-band-callback'
+  verdict: inconclusive
+  confidence: low
+  rationale: The finding's declared route POST /user/avatar/url/{user} requires the
+    caller's own existing user id in the path (the controller's self-check at line
+    118 rejects any id other than the authenticated user's own). Attempting this write
+    with account-1's own id (2, confirmed via the password-change form action in the
+    /user page, step 4/7) was refused by the run controller under VER-014 ('must not
+    name an existing record in its path'), and the same happened with id 1. There
+    is no way to invoke this route without naming an existing (the caller's own) record
+    identifier, since the application itself enforces that the path id must equal
+    the logged-in user. This is a structural conflict between the route's required
+    shape and the write-restriction rule, not a missing technical capability on the
+    target side, so the SSRF callback could not be attempted. No out-of-band callback
+    was observed.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Route /user/avatar/url/{user} self-checks that {user} equals the authenticated
+    user (UserController.php ~line 118), so only an existing, self-owned id can ever
+    be valid for this endpoint.
+  - Two write attempts (ids 1 and 2) were both refused by the run controller under
+    VER-014 before reaching the target, preventing any callback test.
+  - 'Prerequisite read: GET /user/profile, a request this finding''s test needed but
+    the assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /user/me, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Prerequisite read: GET /user, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: null
+  evidence:
+  - kind: har
+    path: evidence/T-017-88139813df1fe74d-poc.har
+    redacted: true
+    sha256: 1b1e54e87bc971c385cd2262c4d2a52bea2752de14de41790b24bc6867ee293f
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-017-88139813df1fe74d-ssrf-http-1.png
+    sha256: b5d9164d046245ac2c3efe1229d6b518eb448bb93e0060c193c8d0a03ef28dd9
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-017-88139813df1fe74d-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1:32768/user/profile as account-1 → 404,
+        993 bytes
+      decisive: false
+    - step: 2
+      line: http_request GET http://127.0.0.1:32768/user/me as account-1 → 404, 993
+        bytes
+      decisive: false
+    - step: 4
+      line: http_request GET http://127.0.0.1:32768/user as account-1 → 200, 3357
+        bytes
+      decisive: false
+    - step: 6
+      line: http_request GET http://127.0.0.1:32768/user as account-1 → 200, 3357
+        bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-017-88139813df1fe74d
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 3
+      status: observed
+      review: 1
+      summary: 'Source confirms the sink: user-supplied url is passed to Avatar::getFromUrl
+        with no validation, and content is stored as avatar if not false.'
+    - step: 5
+      status: observed
+      review: 1
+      summary: 'Attempt to invoke the SSRF route with the caller''s own existing user
+        id (1) was refused by the run controller (VER-010/VER-014: write must not
+        name an existing record in path).'
+    - step: 8
+      status: observed
+      review: 1
+      summary: Same refusal recurred with id 2, confirming the route's required self-referential
+        id (per line 118 self-check) structurally conflicts with the write-restriction
+        rule, leaving no permitted way to invoke the route.
+  selection_reason: null
+  run_plan:
+    position: 5
+    approach: 'Sign in as account-1. POST /user/avatar/url/{account-1''s id} with
+      url=http://127.0.0.1/ or a marker-file path. Observation: stored avatar content
+      reflects the internal resource rather than an error, checked via proof browser
+      or marker file contents.'
+    needs:
+    - authenticated account-1 session
+    - marker file reachable via file:// or loopback listener
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+  target_location:
+    source_file: src/Services/Avatar.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:58:29.719224Z'
+    finished: '2027-01-01T13:59:45.090471Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-006
+  finding_ref:
+    id: T-011
+    match_key: templates/blog/post.html.twig|CWE-79
+    instance: templates/blog/post.html.twig:40
+    title: Stored XSS in post comments — post.html.twig:40
+    cwe: CWE-79
+    variant: variant-001
+    variant_digest: 9bbdf120f1a14023fd3ccf68386fd42af4d28a99310a0458238f04247ff8778d
+  class: xss
+  eligibility:
+    status: dynamic
+    reason: 'proof: browser-execution'
+  verdict: inconclusive
+  confidence: null
+  rationale: 'stopped: action repetition allowance exhausted; no further execution'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Prerequisite read: GET /, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  limits_hit: stagnation
+  evidence:
+  - kind: har
+    path: evidence/T-011-9bbdf120f1a14023-poc.har
+    redacted: true
+    sha256: 49479e37f74cc8c7691ea5b20e9e1f4efbc8dc6cd1825a879d1a177c77f989b3
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-011-9bbdf120f1a14023-stored-xss-in-post-comments-http-1.png
+    sha256: 091f83e7ea46c9bbc07002094bead34eb15bd4e39159a1b9e46deed6d5d10b98
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 0
+    composed_by: verifier
+  poc:
+    file: evidence/T-011-9bbdf120f1a14023-poc.har
+    steps:
+    - step: 1
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    - step: 2
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    shown: []
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-011-9bbdf120f1a14023
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 6
+    approach: 'Sign in as account-1. POST /post/{post}/comment with comment=<script>
+      calling the callback listener. Observation: viewing the post as account-2 (or
+      via proof browser) triggers the callback, confirming unsanitized stored script
+      execution.'
+    needs:
+    - authenticated account-1 session
+    - an existing post id to comment on
+    - callback listener
+    builds_on: []
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+  target_location:
+    source_file: templates/blog/post.html.twig
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T13:59:45.092140Z'
+    finished: '2027-01-01T14:00:01.226684Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-007
+  finding_ref:
+    id: T-006
+    match_key: src/twig/templatefromstringextension.php|CWE-1336
+    instance: src/Twig/TemplateFromStringExtension.php:22
+    title: Server-side template injection — TemplateFromStringExtension.php:22
+    cwe: CWE-1336
+    variant: variant-001
+    variant_digest: 69e0b1b49ee9ff0fa5031c6307784890ea81fa0382a31821e4a0fc0c4e40f1b0
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: null
+  rationale: step budget exhausted without a verdict
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - 'Prerequisite read: GET /, a request this finding''s test needed but the assessment
+    does not name (VER-047).'
+  - 'Prerequisite read: GET /post/1, a request this finding''s test needed but the
+    assessment does not name (VER-047).'
+  - 'Experiment without proof: no syntax-breaking metacharacter raised a backend engine
+    error; a generic failure or a validation message is not proof'
+  - 'Experiment without proof: fresh arithmetic results were not returned in the controls''
+    answers'
+  limits_hit: attempts
+  evidence:
+  - kind: har
+    path: evidence/T-006-69e0b1b49ee9ff0f-poc.har
+    redacted: true
+    sha256: 60589304837f9b82752f55f98aa20bbb34dd23fdb8d1065f7f660749de2fd1f5
+    note: may show target data; review before sharing
+  - kind: screenshot
+    path: evidence/T-006-69e0b1b49ee9ff0f-server-side-template-injection-http-1.png
+    sha256: 922184c4e2168f778744411989e65ccd51df25803f66c77e8bd13841714ea20a
+    redacted: true
+    note: may show target data; review before sharing
+    marked: 2
+    composed_by: verifier
+  poc:
+    file: evidence/T-006-69e0b1b49ee9ff0f-poc.har
+    steps:
+    - step: 2
+      line: http_request GET http://127.0.0.1:32768/ as account-1 → 200, 13404 bytes
+      decisive: false
+    - step: 3
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 5852
+        bytes
+      decisive: false
+    - step: 11
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 12
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 13
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 14
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 15
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 16
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 500, 1017
+        bytes
+      decisive: false
+    - step: 17
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 18
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 19
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 20
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 21
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 22
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 23
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 24
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 25
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 26
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 27
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 28
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 29
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 30
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 31
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 32
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 500, 1017
+        bytes
+      decisive: false
+    - step: 33
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 34
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 35
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 36
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 37
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 38
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 39
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 40
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6038
+        bytes
+      decisive: false
+    - step: 41
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 42
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6036
+        bytes
+      decisive: false
+    - step: 46
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 47
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6034
+        bytes
+      decisive: false
+    - step: 48
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 49
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 50
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 51
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 52
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 53
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 54
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 55
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 56
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 57
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6034
+        bytes
+      decisive: false
+    - step: 58
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 59
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 60
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 61
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 62
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 63
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    - step: 64
+      line: http_request POST http://127.0.0.1:32768/user/about/ as account-1 → 302,
+        266 bytes
+      decisive: false
+    - step: 65
+      line: http_request GET http://127.0.0.1:32768/post/1 as account-1 → 200, 6032
+        bytes
+      decisive: false
+    shown: []
+  planning:
+  - step: 10
+    path: /user/about/
+    hypothesis: The Verifier's control-character probe on this input, run before the
+      declared experiment (VER-054)
+  - step: 45
+    path: /user/about/
+    hypothesis: The about field is stored unsanitized and later compiled by template_from_string,
+      so a Twig arithmetic expression stored via POST /user/about/ will be evaluated
+      server-side, producing a fresh computed value shown when the post the author
+      commented on is viewed, rather than the literal expression text.
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-006-69e0b1b49ee9ff0f
+  technical_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    inspected_steps: []
+    reason: No proposed conclusion was reviewed.
+    issues: []
+  selection_reason: null
+  run_plan:
+    position: 7
+    approach: 'Sign in as account-1, POST /user/about/ with a Twig expression payload,
+      then comment on a post as account-1. View the post as account-2/proof browser;
+      observation: rendered output shows evaluated Twig expression result, not literal
+      text.'
+    needs:
+    - authenticated account-1 session
+    - a post to comment on
+    builds_on:
+    - T-011
+    shared_preparations:
+    - preparation: Sign in as account-1 (and have account-2's id available) for routes
+        requiring an authenticated, non-privileged session.
+      findings:
+      - T-005
+      - T-020
+      - T-017
+      - T-011
+      - T-006
+  target_location:
+    source_file: src/Twig/TemplateFromStringExtension.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T14:00:01.228025Z'
+    finished: '2027-01-01T14:01:50.669742Z'
+  readiness: conditional
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  weakness_in_code: true
+- result_id: VF-008
+  finding_ref:
+    id: T-002
+    match_key: src/services/analytics.php|CWE-78
+    instance: src/Services/Analytics.php:32
+    title: Shell command injection
+    cwe: CWE-78
+    variant: null
+    variant_digest: f186f1ffe337351a4539baed3068d78d2b1160952d07e779f34229a09bf63479
+    location: src/Services/Analytics.php:32
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: The finding instructs verifying only the Analytics.php:32 sink, which
+    requires sending a crafted HTTP Referer header containing shell metacharacters
+    in a GET / request. The available http_request tool does not support setting custom
+    headers (confirmed unavailable per tool capabilities), so the attack vector described
+    (Referer-based command injection) cannot be exercised. Source review (step 1)
+    confirms the sink exists and the validate() function only performs FILTER_VALIDATE_URL
+    with no sanitization, and trackingEnabled is configured via TRACKING_ENABLED env
+    var (step 4) whose runtime value could not be determined from source alone (steps
+    5,6,8). Without the ability to control the Referer header, no request reaching
+    this specific sink could be sent, so the vulnerability at this location cannot
+    be confirmed or refuted at runtime. The alternate sink (UserController.php:195,
+    avatar resize) is a separate evidence location not in scope for this verification
+    per the task instructions.
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Avatar-resize shell_exec sink at UserController.php:195 appears similarly vulnerable
+    (no escaping of the stored filename) but is a separate finding location excluded
+    from this verification's scope.
+  - TRACKING_ENABLED env var default could not be resolved from source; no .env or
+    docker-compose default found.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-002-f186f1ffe337351a
+    - T-002-c3cf1e2329c2a2d9
+  technical_review:
+    status: needs-attention
+    rounds: 1
+    reviews: 2
+    inspected_steps: []
+    reason: Technical objections remain; correction rounds or test steps are exhausted.
+    issues:
+    - code: coverage
+      detail: The proposed verdict is inconclusive solely because the Referer header
+        cannot be set by the http_request tool. But the finding also describes an
+        independently testable sink at UserController.php:195 (avatar resize command
+        injection) needing only a file upload with a crafted filename and a GET to
+        the resize route — both within declared capabilities (account-1 session, file
+        upload, callback). No HTTP request was attempted against either sink; testing
+        stopped at source reading and self-review, leaving a feasible in-scope test
+        path unexercised.
+      question: Please attempt the avatar upload with a filename/extension containing
+        shell metacharacters that trigger the callback listener, followed by GET /user/avatar/resize/{user}
+        as account-1, and report whether the callback fires.
+    - code: prerequisite
+      detail: Source review found TRACKING_ENABLED is read via env(bool:TRACKING_ENABLED)
+        in services.yaml but its actual runtime value in this deployed environment
+        was never determined. Without this, it's unclear whether the Analytics.php:32
+        sink executes on a normal GET /, independent of the Referer header issue.
+      question: Is there any accessible runtime configuration (docker-compose env
+        vars, .env.local) that reveals the actual TRACKING_ENABLED value in this environment?
+    observations:
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source confirms Analytics.php track() reads HTTP_REFERER, validates
+        via FILTER_VALIDATE_URL only, and concatenates it unescaped into a shell_exec
+        curl command, gated by trackingEnabled flag whose default is unknown.
+    - step: 2
+      status: open
+      review: 1
+      summary: Attempted read_context for test_resources failed; no further test steps
+        were taken to probe header-injection alternatives or the avatar/resize sink
+        despite remaining budget and capabilities.
+    - step: 1
+      status: observed
+      review: 2
+      summary: Source confirms Analytics::track() concatenates unsanitized $referer
+        into a curl shell command guarded only by FILTER_VALIDATE_URL and a trackingEnabled
+        flag.
+    - step: 7
+      status: observed
+      review: 2
+      summary: Source confirms UserController::resizeAvatar concatenates the stored
+        avatar filename into a convert shell command with only a same-user check,
+        and this route was never exercised via HTTP despite being within stated capabilities.
+    - step: 4
+      status: open
+      review: 2
+      summary: trackingEnabled is set from env var TRACKING_ENABLED in services.yaml,
+        but its actual deployed value was not determined, leaving reachability of
+        the Referer sink unconfirmed.
+  selection_reason: null
+  run_plan:
+    position: 8
+    approach: 'As account-1, first upload an avatar (POST /user/avatar/{user}) with
+      a filename/extension containing shell metacharacters calling back to the listener,
+      then GET /user/avatar/resize/{user} as owner; also try GET / with a crafted
+      Referer header. Observation: callback listener receives a hit, proving command
+      execution.'
+    needs:
+    - authenticated account-1 session
+    - ability to upload a file with crafted filename
+    - callback listener
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Services/Analytics.php
+    source_line: null
+  request_sources:
+  - assessment
+  timing:
+    started: '2027-01-01T14:01:50.670952Z'
+    finished: '2027-01-01T14:04:13.702311Z'
+  readiness: ready
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
+- result_id: VF-009
+  finding_ref:
+    id: T-002
+    match_key: src/services/analytics.php|CWE-78
+    instance: src/Controller/UserController.php:195
+    title: Shell command injection
+    cwe: CWE-78
+    variant: variant-001
+    variant_digest: c3cf1e2329c2a2d9eb59ae540cc54dca1544aaf98b15e13b72aa41627948080a
+    location: src/Controller/UserController.php:195
+  class: injection
+  eligibility:
+    status: dynamic
+    reason: 'proof: mechanism-specific'
+  verdict: inconclusive
+  confidence: low
+  rationale: 'This finding''s variant-001 only declares GET /user/avatar/resize/{user}
+    as the request in scope. Proving command injection requires first uploading an
+    avatar with a shell-metacharacter-laden filename via POST /user/avatar/{user},
+    but that write route is not declared for this finding and the plan_test tool refused
+    it as out of scope (''allowed: GET /user/avatar/resize/{user}''). Without the
+    ability to establish the required stored precondition (a malicious avatar filename
+    already on disk), the resize GET alone cannot demonstrate command execution -
+    it simply runs shell_exec on whatever filename is already stored for the current
+    user, and no malicious filename could be planted within this finding''s permitted
+    requests. This is a missing prerequisite, not a negative test result.'
+  proof: null
+  identities_used: []
+  state_changes: []
+  deviation: null
+  observations:
+  - Source at UserController.php confirms resizeAvatar() builds 'convert '.$avatarFile.'
+    -resize 200x200 '.$avatarFile and passes it unescaped to shell_exec(), consistent
+    with the vulnerability description.
+  - The filename is only attacker-controlled via POST /user/avatar/{user} (uploadAvatar(),
+    line ~72), which is not part of this finding's declared/allowed request set for
+    variant-001.
+  - plan_test explicitly refused the upload step as having no matching route in this
+    finding's scope, blocking the only path to establish the required stored precondition.
+  limits_hit: null
+  evidence: []
+  poc: null
+  planning: []
+  evidence_review:
+    status: not-reviewed
+    rounds: 0
+    reviews: 0
+    visual_review: not-performed
+    images_reviewed: []
+    reason: 'Review not started: no confirmed variant to present.'
+    issues: []
+    presentations: []
+    variants:
+    - T-002-f186f1ffe337351a
+    - T-002-c3cf1e2329c2a2d9
+  technical_review:
+    status: clear
+    rounds: 0
+    reviews: 1
+    inspected_steps: []
+    reason: No unresolved technical objections in the reviewed attempts.
+    issues: []
+    observations:
+    - step: 4
+      status: observed
+      review: 1
+      summary: plan_test to upload a malicious-filename avatar via POST /user/avatar/{user}
+        was refused as out of scope for this variant, which only declares GET /user/avatar/resize/{user}.
+    - step: 1
+      status: observed
+      review: 1
+      summary: Source confirms resize route concatenates stored avatar filename unescaped
+        into shell_exec, consistent with the hypothesis, but execution requires a
+        pre-existing malicious filename on disk.
+    - step: 3
+      status: open
+      review: 1
+      summary: Upload route stores attacker-controlled extension without sanitization,
+        but this variant has no in-scope request to plant that precondition, leaving
+        the full exploit chain unconfirmed by this variant alone.
+  selection_reason: null
+  run_plan:
+    position: 8
+    approach: 'As account-1, first upload an avatar (POST /user/avatar/{user}) with
+      a filename/extension containing shell metacharacters calling back to the listener,
+      then GET /user/avatar/resize/{user} as owner; also try GET / with a crafted
+      Referer header. Observation: callback listener receives a hit, proving command
+      execution.'
+    needs:
+    - authenticated account-1 session
+    - ability to upload a file with crafted filename
+    - callback listener
+    builds_on: []
+    shared_preparations: []
+  target_location:
+    source_file: src/Controller/UserController.php
+    source_line: null
+  request_sources:
+  - analyzer-variant
+  timing:
+    started: '2027-01-01T14:04:13.702379Z'
+    finished: '2027-01-01T14:05:35.652595Z'
+  readiness: ready
+  scheduled: true
+  tested_build:
+    detected_build: null
+    build_match: unknown
+  retained: false
+  confirmed_in_code: true
