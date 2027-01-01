@@ -1,9 +1,17 @@
 """push-progress.py against the console output of published runs."""
 
+import contextlib
+import datetime
 import importlib.util
+import io
+import json
+import os
 import re
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("push_progress", ROOT / "push-progress.py")
@@ -85,6 +93,61 @@ class PushProgressTest(unittest.TestCase):
         name = re.search(r"^name: (.+)$", scan, re.M)[1]
         self.assertIn('run["path"].startswith(".github/workflows/scan-suite.yml")', monitor)
         self.assertIn(name, monitor)
+
+
+class MonitorTest(unittest.TestCase):
+    """The script in pushward.yml, against a fake GitHub and a fake PushWard."""
+
+    def monitor(self, looks, path=".github/workflows/scan-suite.yml", reports=None):
+        """The states sent. looks: per look the running step and the minutes it runs, None once the run is over;
+        reports: {look: state the scan itself sends after it}."""
+        text = (ROOT / ".github/workflows/pushward.yml").read_text()
+        script = textwrap.dedent(re.search(r"<<'PY'\n(.*?)\n +PY\n", text, re.S)[1])
+        sent, shown, look = [], {}, [0]
+
+        def urlopen(request, timeout):
+            url, now = request.full_url, looks[min(look[0], len(looks) - 1)]
+            answer = {}
+            if "pushward" in url:
+                if request.method == "PATCH":
+                    shown.update(json.loads(request.data)["content"])
+                    sent.append(shown["state"])
+                answer = {"content": dict(shown)}
+            elif url.endswith("per_page=100"):
+                steps = []
+                if now:
+                    start = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=now[1])
+                    steps = [{"name": now[0], "status": "in_progress", "started_at": f"{start:%Y-%m-%dT%H:%M:%SZ}"}]
+                answer = {"jobs": [{"name": "Scan", "status": "in_progress" if now else "completed", "steps": steps}]}
+            else:
+                answer = {"status": "in_progress" if now else "completed", "conclusion": None if now else "success"}
+            return io.BytesIO(json.dumps(answer).encode())
+
+        def sleep(seconds):
+            if reports and look[0] in reports:
+                shown["state"] = reports[look[0]]
+            look[0] += 1
+
+        with tempfile.TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            event.write_text(json.dumps({"workflow_run": {"id": 1, "run_attempt": 1, "name": "x", "path": path}}))
+            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY": "o/r", "GH_TOKEN": "g", "PUSHWARD_TOKEN": "p"}
+            with mock.patch.dict(os.environ, env), mock.patch("urllib.request.urlopen", urlopen), \
+                    mock.patch("time.sleep", sleep), contextlib.redirect_stdout(io.StringIO()):
+                exec(compile(script, "pushward.yml", "exec"), {})
+        return sent
+
+    def test_a_scan_that_reports_nothing_names_its_long_step_once(self):
+        sent = self.monitor([("Check out", 0), ("Measure", 1), ("Measure", 4), ("Measure", 4), None])
+        self.assertEqual([re.sub(r"\d\d:\d\d", "HH:MM", s) for s in sent],
+                         ["Vorbereitung", "Läuft seit HH:MM: Measure", "success"])
+
+    def test_the_phase_a_scan_reports_stays(self):
+        sent = self.monitor([("Run", 0), ("Run", 4), ("Later", 5), None], reports={0: "5 % · Controls (4/8)"})
+        self.assertEqual(sent, ["Vorbereitung", "success"])
+
+    def test_other_workflows_show_their_job(self):
+        self.assertEqual(self.monitor([("Run", 9), None], path=".github/workflows/score-run.yml"), ["Scan", "success"])
 
 
 if __name__ == "__main__":

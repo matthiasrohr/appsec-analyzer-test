@@ -689,6 +689,15 @@ class ResultsOfARun(unittest.TestCase):
              "title": "SQL injection in login query[2J — routes/login.ts:34"},
             {"id": "T-041", "severity": "High → Critical", "title": "Unauthenticated memories listing"}])
 
+    def test_a_limit_of_single_tests_is_not_reported_as_the_end_of_the_run(self):
+        for status, expected in (
+                ("- **Status** Partial · time limit reached\n",
+                 ("time limit reached", "the run ended early; not every finding was tested")),
+                ("- **Undecided** 1 limit reached (by attempt)\n",
+                 ("single tests reached a limit", "the run itself was not cut short"))):
+            with self.subTest(status):
+                self.assertEqual(suite.limit_note(self.write("# Verification\n\n" + status)), expected)
+
     def test_spans(self):
         for text, seconds in (("51s", 51), ("16m01s", 961), ("1h 02m", 3720), ("1m", 60),
                               ("~7m", None), ("", None), ("planning", None)):

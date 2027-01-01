@@ -1,6 +1,7 @@
 # Shows a running scan, compatibility check or security score as a Live Activity on the phone,
 # through PushWard (https://pushward.app). Starts by itself with each of these runs and ends with it.
-# During a scan push-progress.py, started by scan-suite.yml, sends the phase and the percentage.
+# During a scan push-progress.py, started by scan-suite.yml, sends the phase and the percentage. Where it sends
+# nothing, as in a step of its own on a branch, this workflow names the running step and since when.
 # Needs the repository secret PUSHWARD_TOKEN, an integration key that may manage activities.
 # GitHub takes this file from the default branch only; the watched run may be on any branch.
 name: 6 PushWard monitor
@@ -27,7 +28,7 @@ jobs:
       - name: Monitor workflow
         run: |
           python3 - <<'PY'
-          import json, os, time, urllib.error, urllib.request
+          import datetime, json, os, time, urllib.error, urllib.request, zoneinfo
 
           with open(os.environ["GITHUB_EVENT_PATH"]) as f:
               run = json.load(f)["workflow_run"]
@@ -82,6 +83,16 @@ jobs:
           scan = run["path"].startswith(".github/workflows/scan-suite.yml")
           previous = None
 
+          def scan_state(jobs):
+              # The steps before the scan take seconds; one that runs for minutes is the work itself.
+              for step in (step for job in jobs for step in job.get("steps") or []):
+                  if step["status"] == "in_progress" and step.get("started_at"):
+                      start = datetime.datetime.fromisoformat(step["started_at"])
+                      if (datetime.datetime.now(datetime.timezone.utc) - start).total_seconds() >= 180:
+                          local = start.astimezone(zoneinfo.ZoneInfo("Europe/Berlin"))
+                          return f"Läuft seit {local:%H:%M}: {step['name']}"
+              return "Vorbereitung"
+
           while True:
               status = request(github, gh)
               jobs = request(github + "/jobs?per_page=100", gh)["jobs"]
@@ -102,7 +113,12 @@ jobs:
               }
 
               if scan and not finished:
-                  payload["content"].update(progress=0, state="Vorbereitung", subtitle=repo)
+                  payload["content"].update(progress=0, state=scan_state(jobs), subtitle=repo)
+                  # Once the scan reports itself, its phase stays.
+                  if previous and payload != previous:
+                      shown = request(f"{pushward}/{slug}", pw)["content"].get("state")
+                      if shown != previous["content"]["state"]:
+                          payload = previous
 
               # Only changes are sent: PushWard's free plan has 250 updates a month.
               if payload != previous:

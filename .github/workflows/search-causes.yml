@@ -1,0 +1,178 @@
+# Claude looks for the causes of what check-run.py found in a run and proposes general fixes.
+# It only reads, changes nothing and opens no pull request; the proposals are on the run's summary
+# page and in the log. "1 Scan and verify" calls it after a run with something new; by hand it
+# takes the newest published run of an app, and then also what several apps have had for long.
+#   gh workflow run search-causes.yml -f app=vulnerable-symfony
+name: 8 Search for causes
+run-name: "Causes · ${{ inputs.app }} · ${{ inputs.depth }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App whose newest published run is looked into; costs at most USD 3"
+        type: choice
+        default: juice-shop
+        options:
+          - juice-shop
+          - dvwa
+          - vampi
+          - dvws-node
+          - aspgoat
+          - vulnerable-symfony
+          - androgoat
+          - bookstack
+          - crapi
+          - dvga
+          - dvla
+          - dvmcp
+          - dvrestaurant
+          - dvsa
+          - dvwp
+          - eshop
+          - finbot
+          - ghost
+          - github-mcp-server
+          - govwa
+          - insecure-ai-app
+          - insecure-large-spring-app
+          - insecure-python-app
+          - insecure-spring-app
+          - jhipster-sample-app
+          - kubernetes-goat
+          - linkding
+          - lobsters
+          - miniflux
+          - nodegoat
+          - online-boutique
+          - oopssec-store
+          - ory-kratos
+          - pygoat
+          - railsgoat
+          - saleor
+          - spring-petclinic
+          - strapi
+          - terragoat
+          - umami
+          - vulnerable-mcp-lab
+          - vulnerableapp
+          - wagtail
+          - webgoat
+          - wordpress
+          - wrongsecrets
+      depth:
+        description: "Depth of the assessment"
+        type: choice
+        options: [standard, quick, thorough]
+        default: standard
+      analyzer:
+        description: "Analyzer branch on GitHub whose code is searched"
+        type: string
+        default: dev
+      verifier:
+        description: "Verifier branch on GitHub whose code is searched"
+        type: string
+        default: dev
+  workflow_call:
+    inputs:
+      check:
+        description: "Artifact of this workflow run with the output of check-run.py"
+        type: string
+        required: true
+      analyzer:
+        type: string
+        default: dev
+      verifier:
+        type: string
+        default: dev
+    secrets:
+      ANTHROPIC_API_KEY:
+      CLAUDE_CODE_OAUTH_TOKEN:
+
+permissions:
+  contents: read
+
+jobs:
+  causes:
+    name: Search for causes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # The most one search may cost, at API prices; the Claude CLI stops there.
+      MAX_USD: "3"
+      MODEL: sonnet
+    steps:
+      # Three checkouts side by side: Claude reads in this directory and nowhere else. The branch, not the
+      # commit that started the run, so that the results the scan pushed are there.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          path: suite
+          persist-credentials: false
+
+      - name: Check out the analyzer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-analyzer
+          ref: ${{ inputs.analyzer }}
+          path: analyzer
+          persist-credentials: false
+
+      - name: Check out the verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: appsec-foundry/appsec-verifier
+          ref: ${{ inputs.verifier }}
+          path: verifier
+          persist-credentials: false
+
+      - name: Fetch the check of the run
+        if: inputs.check
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.check }}
+          path: check
+
+      - name: Install PyYAML
+        run: |
+          python3 -c "import yaml" 2>/dev/null || { sudo apt-get update -q && sudo apt-get install --yes --no-install-recommends python3-yaml; }
+
+      # Inputs reach the shell only as environment variables, never as expanded text.
+      - name: Check the newest published run
+        if: ${{ !inputs.check }}
+        env:
+          APP: ${{ inputs.app }}
+          DEPTH: ${{ inputs.depth }}
+        run: python3 suite/check-run.py "$APP" --depth "$DEPTH" --output check --github
+
+      # The version and hash the verifier pins, as in scan-suite.yml. No npm install script runs.
+      - name: Install the Claude CLI
+        run: |
+          dockerfile=verifier/Dockerfile
+          version=$(sed -n 's/^ARG CLAUDE_CLI_VERSION=//p' "$dockerfile")
+          sha512=$(sed -n 's/^ARG CLAUDE_CLI_SHA512_X64=//p' "$dockerfile")
+          if [ -z "$version" ] || [ -z "$sha512" ]; then
+            echo "no pinned Claude CLI version and hash in $dockerfile" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --output "$RUNNER_TEMP/claude.tgz" \
+            "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$version.tgz"
+          echo "$sha512  $RUNNER_TEMP/claude.tgz" | sha512sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/claude.tgz" -C "$RUNNER_TEMP" package/claude
+          install -D -m 0755 "$RUNNER_TEMP/package/claude" "$HOME/.local/bin/claude"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Search for causes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 suite/search-causes.py --check check --workspace . --output "$RUNNER_TEMP/causes" --max-usd "$MAX_USD" --model "$MODEL"
+
+      - name: Keep the proposals
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: causes-${{ github.run_id }}
+          path: ${{ runner.temp }}/causes
+          if-no-files-found: ignore

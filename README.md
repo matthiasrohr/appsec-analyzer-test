@@ -508,7 +508,7 @@ Für schon veröffentlichte Läufe erzeugt ihn `combine-verifications.py` mit de
 
 ## GitHub Actions
 
-Unter Actions stehen sieben Workflows, zuerst die zum Starten, zuletzt die automatischen. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
+Unter Actions stehen acht Workflows, zuerst die zum Starten, zuletzt die automatischen. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
 
 | Workflow | Wofür | Start | Modellkosten | Ergebnis |
 | --- | --- | --- | --- | --- |
@@ -519,6 +519,7 @@ Unter Actions stehen sieben Workflows, zuerst die zum Starten, zuletzt die autom
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 | `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy, bei `1 Scan and verify` mit Phase und Prozent | automatisch | nein | nur die Anzeige auf dem Handy |
 | `7 Tests` | die Tests der Skripte dieses Repos, lokal mit `python3.12 -m unittest discover -s tests` | bei jedem Pull Request und Push auf `main`, der nicht nur `results/` ändert | nein | nur der Status des Laufs |
+| `8 Search for causes` | Claude sucht im Code von Analyzer und Verifier nach Ursachen für [Auffälligkeiten eines Laufs](#fehler-check-und-ursachensuche) und schlägt allgemeine Korrekturen vor | nach `1 Scan and verify`, wenn es etwas Neues gibt, oder von Hand | ja, höchstens 3 USD | Übersichtsseite, Log und Artifact; ändert nichts |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `dvws-node`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
@@ -541,7 +542,7 @@ gh workflow run scan-suite.yml -f app=juice-shop -f action=assess -f depth=quick
 gh run watch
 ```
 
-Eingaben sind `app`, `action` und `browser`, aus denen der Workflow das Make-Ziel bildet, etwa `juice-shop-full-test-browser`, dazu `depth`, `sca`, `analyzer`, `verifier`, `resume_run` und `dry_run`. `analyzer` ist ein Freitextfeld für den Branch (Default `dev`, ebenso `main` oder ein Feature-Branch); der erste Schritt prüft den Namen wie im [Kompatibilitätslauf](#kompatibilitätslauf)-Workflow. Der Branch muss auf GitHub liegen. Seine Ergebnisse landen in einem eigenen Verzeichnis, siehe [Ablage](#ablage). Der Workflow ruft `make <app>-<action> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier`, vom Branch in `verifier` (Default `dev`, geprüft wie `analyzer`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Mit einem Feature-Branch des Verifiers lässt sich eine Änderung vor ihrem Merge messen, etwa `-f app=juice-shop -f action=verify -f verify_findings=T-068 -f verifier=claude/x`; ihr Ergebnis legt die Suite wie das einer Auswahl unter `verify-<Zeit des Laufs>/` neben die vollständige Verifikation. Mit `browser=false` verifizieren `full-test`, `verify` und `check` im Container, ohne Proof-Browser. Mit `browser`, dem Default, nehmen sie `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` von `app`, alphabetisch und eines mit App vor den anderen; ein Test prüft das.
+Eingaben sind `app`, `action` und `browser`, aus denen der Workflow das Make-Ziel bildet, etwa `juice-shop-full-test-browser`, dazu `depth`, `sca`, `analyzer`, `verifier`, `resume_run`, `dry_run` und `causes` (siehe [Fehler-Check und Ursachensuche](#fehler-check-und-ursachensuche)). `analyzer` ist ein Freitextfeld für den Branch (Default `dev`, ebenso `main` oder ein Feature-Branch); der erste Schritt prüft den Namen wie im [Kompatibilitätslauf](#kompatibilitätslauf)-Workflow. Der Branch muss auf GitHub liegen. Seine Ergebnisse landen in einem eigenen Verzeichnis, siehe [Ablage](#ablage). Der Workflow ruft `make <app>-<action> DEPTH=… ANALYZER=… ARGS=…` auf und gibt über `ARGS` `--commit`, `--checkout` und `--verifier-checkout` mit. Den Analyzer holt er von `appsec-foundry/appsec-analyzer`, den Verifier von `appsec-foundry/appsec-verifier`, vom Branch in `verifier` (Default `dev`, geprüft wie `analyzer`); Commits, die nur in lokalen Checkouts liegen, fehlen also. Mit einem Feature-Branch des Verifiers lässt sich eine Änderung vor ihrem Merge messen, etwa `-f app=juice-shop -f action=verify -f verify_findings=T-068 -f verifier=claude/x`; ihr Ergebnis legt die Suite wie das einer Auswahl unter `verify-<Zeit des Laufs>/` neben die vollständige Verifikation. Mit `browser=false` verifizieren `full-test`, `verify` und `check` im Container, ohne Proof-Browser. Mit `browser`, dem Default, nehmen sie `--local-verifier`: Der Workflow erlaubt dafür auf dem Runner unprivilegierte User-Namespaces (`kernel.apparmor_restrict_unprivileged_userns=0`, der Runner wird nach dem Job verworfen), prüft `unshare` und Chrome und installiert die Claude CLI in der Version und mit dem Hash, die das Dockerfile des Verifiers festlegt; der Verifier nutzt dann `CLAUDE_CODE_OAUTH_TOKEN` statt eines Logins. Kommt ein neues Ziel in `suite.toml` dazu, muss es auch in die Liste `options` von `app`, alphabetisch und eines mit App vor den anderen; ein Test prüft das.
 
 Bricht ein Assessment ab, setzt `resume_run` es fort, auch nach einer Korrektur am Analyzer:
 
@@ -571,6 +572,35 @@ gh workflow run score-run.yml -f tools=dev -f publish=true
 ```
 
 Eingaben sind `app`, `tools` (Branch von `appsec-foundry/appsec-tools`, Default `main`) und `publish`. Der Job, der scannt, hat nur Leserechte und braucht keine Secrets. Tabelle und Gründe stehen auf der Übersichtsseite, die Laufverzeichnisse als Artifact `score-runs-<run-id>`. Mit `publish` übernimmt ein zweiter Job mit Schreibrecht die Ergebnisse aus diesem Artifact nach `results/score` und pusht den Commit, auch wenn Ziele durchgefallen sind. Neue Ziele müssen auch hier in die Liste `options`; ein Test prüft das.
+
+### Fehler-Check und Ursachensuche
+
+Nach jedem Lauf von `1 Scan and verify` und `2 Compatibility check` sucht `check-run.py` nach Fehlern und Schwachstellen des Laufs, ohne Modellaufrufe. Das Ergebnis steht auf der Übersichtsseite, Neues auch als Warnung am Lauf. Der Check lässt keinen Lauf fehlschlagen. Lokal prüft er veröffentlichte Läufe (braucht PyYAML):
+
+```sh
+./check-run.py vulnerable-symfony                # neuester Lauf in results/, standard
+./check-run.py juice-shop --run 20261223-191950_dev_e6a6d137
+```
+
+Er erfasst:
+
+- Abbrüche von Analyzer, Verifier oder Suite mit ihrer Meldung
+- Einträge aus `run-issues-*.json` des Analyzers
+- Findings ohne Route und ohne Testanfrage
+- Findings, die der Verifier nicht testete oder deren Test vorzeitig endete, nach Grund
+- abgelehnte Schritte des Verifiers bei Findings, die unbestätigt blieben, nach Grund
+- Findings, bei denen das Modell seine Werkzeuge für nicht verfügbar hielt
+- Findings, die in den beiden vorigen Läufen bestätigt waren und es nicht mehr sind, und deutlich weniger Findings
+
+Aus den Meldungen entfernt er Namen, Pfade und Zahlen, damit dieselbe Ursache bei jeder App gleich zählt. *Neu* ist, was noch kein veröffentlichter Lauf einer App zeigte und mindestens zwei Findings betrifft; bei einem Abbruch genügt einer. *Mehr* heißt: mindestens drei Findings mehr als im vorigen Lauf derselben App und ein mindestens anderthalbfacher Anteil. Alles andere steht eingeklappt darunter. Die Schwellen stehen oben in `check-run.py`.
+
+Gibt es Neues oder mehr davon, startet `1 Scan and verify` danach `search-causes.py`, abschaltbar mit `-f causes=false`. Claude liest den Code von Analyzer und Verifier, diesen Lauf und die Läufe anderer Apps und schlägt höchstens drei Korrekturen vor, auf Deutsch, mit Ursache, Belegstellen, Nebenwirkungen und Prüfung. Eine Korrektur muss für andere Apps und Frameworks gelten; wurde die Ursache nur bei einer App gesehen, steht das dabei. Belegstellen, die es nicht gibt, lässt das Skript weg. Umgesetzt wird nichts, und es entsteht kein Pull Request.
+
+Eine Suche kostet höchstens 3 USD zu API-Preisen (`MAX_USD` in `.github/workflows/search-causes.yml`, dort steht auch das Modell). Claude kann nur lesen, nur in diesen Checkouts und ohne Befehle oder Netzzugriff, weil die Läufe Texte fremder, absichtlich verwundbarer Apps enthalten. Von Hand sieht sich der Workflow den neuesten veröffentlichten Lauf einer App an, dann auch Bekanntes, das mehrere Apps betrifft:
+
+```sh
+gh workflow run search-causes.yml -f app=vulnerable-symfony
+```
 
 Einrichtung: unter Settings → Secrets and variables → Actions ein Repository-Secret `ANTHROPIC_API_KEY` oder `CLAUDE_CODE_OAUTH_TOKEN` anlegen. Für `ANTHROPIC_API_KEY` am besten einen eigenen Key mit Ausgabenlimit in der Anthropic Console verwenden, weil im Container fremder, absichtlich verwundbarer Code verarbeitet wird. `6 PushWard monitor` braucht das Secret `PUSHWARD_TOKEN`, einen Integration Key von PushWard; ohne das Secret schlägt nur dieser Workflow fehl.
 
