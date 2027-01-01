@@ -508,7 +508,7 @@ Für schon veröffentlichte Läufe erzeugt ihn `combine-verifications.py` mit de
 
 ## GitHub Actions
 
-Unter Actions stehen sechs Workflows, zuerst die zum Starten, zuletzt die automatischen. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
+Unter Actions stehen sieben Workflows, zuerst die zum Starten, zuletzt die automatischen. Die Nummer im Namen legt die Reihenfolge fest, weil GitHub nach Namen sortiert:
 
 | Workflow | Wofür | Start | Modellkosten | Ergebnis |
 | --- | --- | --- | --- | --- |
@@ -518,6 +518,7 @@ Unter Actions stehen sechs Workflows, zuerst die zum Starten, zuletzt die automa
 | `4 Clean up old runs` | zeigt die Läufe in `results/` und [löscht alte](#alte-läufe-löschen) | von Hand, montags automatisch | nein | Commit, danach die Website ohne diese Läufe |
 | `5 Publish website` | baut die [Website](#reports-im-browser) aus `results/` | automatisch | nein | Website |
 | `6 PushWard monitor` | zeigt laufende Workflows 1 bis 3 über [PushWard](https://pushward.app) als Live-Aktivität auf dem Handy, bei `1 Scan and verify` mit Phase und Prozent | automatisch | nein | nur die Anzeige auf dem Handy |
+| `7 Tests` | die Tests der Skripte dieses Repos, lokal mit `python3.12 -m unittest discover -s tests` | bei jedem Pull Request und Push auf `main`, der nicht nur `results/` ändert | nein | nur der Status des Laufs |
 
 Zum Starten links den Workflow wählen, dann `Run workflow`. Bei `1 Scan and verify` wählt man App und Aktion. `juice-shop`, `dvwa`, `vampi`, `dvws-node`, `aspgoat` und `vulnerable-symfony` stehen oben, weil die Suite sie starten und verifizieren kann; die übrigen Apps folgen alphabetisch. Bei ihnen führt `full-test` nur das Assessment aus, wie `assess`, und der Lauf zeigt dazu eine Warnung; `assess-base-url`, `verify` und `check` lehnt der Workflow ab, bevor Kosten entstehen.
 
