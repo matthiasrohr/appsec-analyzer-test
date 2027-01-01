@@ -1821,10 +1821,61 @@ class DependencyCheck(unittest.TestCase):
                     env = {"PATH": f"{tmp}:{os.environ['PATH']}", "RUNNER_TEMP": tmp, "TARGET": f"vampi-{action}",
                            "SCA": sca, "DEPTH": "quick", "ANALYZER": "dev", "VERIFIER": "main", "DRY_RUN": "false",
                            "VERIFY_MINUTES": "", "VERIFY_CATEGORY": "all", "VERIFY_FINDINGS": "",
-                           "ANTHROPIC_API_KEY": "", "CLAUDE_CODE_OAUTH_TOKEN": ""}
+                           "RESUME_RUN": "", "ANTHROPIC_API_KEY": "", "CLAUDE_CODE_OAUTH_TOKEN": ""}
                     done = subprocess.run(["bash", "-e", "-c", script], env=env, text=True, capture_output=True)
                     self.assertEqual(done.returncode, 0, done.stderr)
                     self.assertEqual("--sca" in done.stdout, passed)
+
+
+class ResumeInTheWorkflow(unittest.TestCase):
+    """resume_run of scan-suite.yml: the steps around the download, run as the runner does."""
+
+    def script(self, name):
+        text = (ROOT / ".github" / "workflows" / "scan-suite.yml").read_text()
+        return textwrap.dedent(text.split(f"- name: {name}\n", 1)[1].split("run: |\n", 1)[1].split("\n\n", 1)[0])
+
+    def run_step(self, name, env, cwd=None):
+        return subprocess.run(["bash", "-e", "-c", self.script(name)], cwd=cwd, text=True, capture_output=True,
+                              env={"PATH": os.environ["PATH"], **env})
+
+    def test_only_a_run_number_and_one_assessment_are_taken(self):
+        for number, target, depth, dry, taken in (
+                ("", "vampi-check", "all", "true", True), ("53131758875", "vampi-full-test-browser", "quick", "false", True),
+                ("53131758875", "vampi-assess", "standard", "false", True), ("5; id", "vampi-assess", "quick", "false", False),
+                ("../5", "vampi-assess", "quick", "false", False), ("5", "vampi-verify", "quick", "false", False),
+                ("5", "vampi-assess", "all", "false", False), ("5", "vampi-assess", "quick", "true", False)):
+            with self.subTest(number=number, target=target, depth=depth, dry=dry):
+                done = self.run_step("Check the run to continue", {
+                    "RESUME_RUN": number, "TARGET": target, "DEPTH": depth, "DRY_RUN": dry})
+                self.assertEqual(done.returncode == 0, taken, done.stdout)
+
+    def test_the_fetched_run_must_be_of_the_same_app_depth_and_branch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / ".work" / "runs" / "vampi" / "quick" / "20270101-112717"
+            run.mkdir(parents=True)
+            (run / suite.BRANCH_FILE).write_text("dev\n")
+            for app, depth, branch, taken in (("vampi", "quick", "dev", True), ("vampi", "quick", "main", False),
+                                              ("vampi", "standard", "dev", False), ("dvwa", "quick", "dev", False)):
+                with self.subTest(app=app, depth=depth, branch=branch):
+                    done = self.run_step("Check the fetched run", {"APP": app, "DEPTH": depth, "ANALYZER": branch}, tmp)
+                    self.assertEqual(done.returncode == 0, taken, done.stdout)
+            self.assertEqual(run.stat().st_mode & 0o077, 0)
+
+    def test_only_a_run_to_continue_passes_resume_to_the_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in (("make", 'echo "$@"'), ("git", ":")):
+                stub = Path(tmp) / name
+                stub.write_text(f"#!/bin/sh\n{body}\n")
+                stub.chmod(0o755)
+            for number in ("", "53131758875"):
+                with self.subTest(number=number):
+                    done = self.run_step("Run the Makefile target", {
+                        "PATH": f"{tmp}:{os.environ['PATH']}", "RUNNER_TEMP": tmp, "TARGET": "vampi-assess", "SCA": "true",
+                        "DEPTH": "quick", "ANALYZER": "dev", "VERIFIER": "dev", "DRY_RUN": "false", "RESUME_RUN": number,
+                        "VERIFY_MINUTES": "", "VERIFY_CATEGORY": "all", "VERIFY_FINDINGS": "",
+                        "ANTHROPIC_API_KEY": "", "CLAUDE_CODE_OAUTH_TOKEN": ""}, ROOT)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual("--resume" in done.stdout, bool(number))
 
 
 class VerifySelection(unittest.TestCase):

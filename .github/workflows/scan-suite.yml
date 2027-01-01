@@ -117,6 +117,10 @@ on:
         description: "Verify only these findings, e.g. T-026,T-068; overrides the class. The result goes beside the full verification"
         type: string
         default: ""
+      resume_run:
+        description: "Continue the stopped assessment of an earlier run of this workflow: its number in the address, /actions/runs/NUMBER. Same app, depth, sca and analyzer branch (full-test, assess); finished steps cost nothing again"
+        type: string
+        default: ""
       dry_run:
         description: "Dry run: check the setup only, no model calls and no costs"
         type: boolean
@@ -138,6 +142,7 @@ jobs:
     timeout-minutes: 360
     permissions:
       contents: write  # push the result commits
+      actions: read  # the run directories of an earlier run, for resume_run
     env:
       FORCE_COLOR: "1"
       # The Makefile target, such as juice-shop-full-test-browser.
@@ -191,6 +196,23 @@ jobs:
             exit 1
           fi
 
+      # Only an assessment of one depth can be continued.
+      - name: Check the run to continue
+        env:
+          RESUME_RUN: ${{ inputs.resume_run }}
+          DEPTH: ${{ inputs.depth }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$RESUME_RUN" ]; then exit 0; fi
+          if [[ ! "$RESUME_RUN" =~ ^[1-9][0-9]{0,18}$ ]]; then
+            echo "::error::resume_run takes the number of a run, the digits after /actions/runs/ in its address"
+            exit 1
+          fi
+          if [[ "$TARGET" != *-full-test* && "$TARGET" != *-assess* ]] || [ "$DEPTH" = all ] || [ "$DRY_RUN" = true ]; then
+            echo "::error::resume_run continues one assessment: action full-test or assess, one depth, no dry run"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Before any model call: without an app in suite.toml there is nothing to start or verify. full-test,
@@ -233,6 +255,32 @@ jobs:
           path: .work/verifier-checkout
           fetch-depth: 0
           persist-credentials: false
+
+      # The run directories "Keep the run directories" uploaded; --resume then continues the newest one that
+      # the same analyzer branch started. Without one the job ends here, before any model call.
+      - name: Fetch the run to continue
+        if: inputs.resume_run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: runs-${{ inputs.app }}-*
+          run-id: ${{ inputs.resume_run }}
+          github-token: ${{ github.token }}
+          path: .work/runs
+          merge-multiple: true
+
+      - name: Check the fetched run
+        if: inputs.resume_run
+        env:
+          APP: ${{ inputs.app }}
+          DEPTH: ${{ inputs.depth }}
+          ANALYZER: ${{ inputs.analyzer }}
+        run: |
+          if ! grep -qsxF -- "$ANALYZER" ".work/runs/$APP/$DEPTH"/*/analyzer-branch; then
+            echo "::error::that run left no $DEPTH assessment of $APP by the analyzer branch $ANALYZER to continue, or its artifact has expired"
+            exit 1
+          fi
+          # An artifact does not keep file modes; the analyzer creates these directories for its user only.
+          chmod -R go= .work/runs
 
       # Only for the -browser targets: the verifier runs from a venv on the runner, and its proof
       # browser starts Chrome in a network namespace of its own (unshare --user --net).
@@ -296,6 +344,7 @@ jobs:
           VERIFY_MINUTES: ${{ inputs.verify_minutes }}
           VERIFY_CATEGORY: ${{ inputs.verify_category }}
           VERIFY_FINDINGS: ${{ inputs.verify_findings }}
+          RESUME_RUN: ${{ inputs.resume_run }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           PUSHWARD_TOKEN: ${{ secrets.PUSHWARD_TOKEN }}
@@ -308,6 +357,7 @@ jobs:
           # --commit: .work does not outlive the job, so each complete scan is committed right away.
           args="--commit --checkout .work/analyzer-checkout --verifier-checkout .work/verifier-checkout"
           if [ "$DRY_RUN" = true ]; then args+=" --dry-run"; fi
+          if [ -n "$RESUME_RUN" ]; then args+=" --resume"; fi
           # Only where an assessment runs.
           if [ "$SCA" = true ] && [[ "$TARGET" == *-full-test* || "$TARGET" == *-assess* ]]; then args+=" --sca"; fi
           # Without a value the limits in suite.toml hold; all depths in one job need shorter ones, or the
