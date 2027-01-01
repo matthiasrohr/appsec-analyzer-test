@@ -819,6 +819,14 @@ def verified_findings(report: Path) -> list[dict]:
     return list(found.values())
 
 
+def limit_note(report: Path) -> tuple[str, str]:
+    """What a limit (exit 3) stopped, from verification.md: the run, or only single tests at their own limit."""
+    text = report.read_text(errors="replace") if report.is_file() else ""
+    if stopped := re.search(r"^- \*\*Status\*\* Partial · (.+)$", text, re.M):
+        return CONTROL.sub("", stopped.group(1)).strip(), "the run ended early; not every finding was tested"
+    return "single tests reached a limit", "the run itself was not cut short"
+
+
 def publish(outdir: Path, dest: Path, slug: str, deliverables: list[str], full: bool = True) -> list[str]:
     """Replace this slug's files in dest with the slugged copies of the run; without full, no reports."""
     dest.mkdir(parents=True, exist_ok=True)
@@ -1852,10 +1860,10 @@ class Verifier:
                                kind="verification", notes=notes)
             return Outcome(name, depth, "dry run", kind="verification", notes=notes)
 
-        # Exit 3: a limit ended the run; the report holds what was tested until then.
+        # Exit 3: a limit ended the run or single tests; the report holds what was tested.
         ok = code in (0, 3) and (outdir / "verification.yaml").is_file()
         steps.end(ok, f"{exit_text(code)} after {duration(seconds)}"
-                      + (" · limit reached" if code == 3 else ""))
+                      + (f" · {limit_note(outdir / 'verification.md')[0]}" if code == 3 else ""))
         if not ok:
             return Outcome(name, depth, "failed", f"({exit_text(code)})", seconds=seconds,
                            kind="verification", notes=[*notes, ("Files", shown(outdir))])
@@ -1895,7 +1903,7 @@ class Verifier:
         if missing := self.combined(outdir, assessment, slug):
             notes.append(("Combined", paint(missing, YELLOW)))
         if code == 3:
-            notes.append(("Limit", "a limit ended the run; not every finding was tested"))
+            notes.append(("Limit", " · ".join(limit_note(outdir / "verification.md"))))
         files = [("Verification", shown(outdir / "verification.md"))]
         annotated = outdir / f"appsec-assessment-{slug}.annotated.html"
         if annotated.is_file():
