@@ -121,6 +121,10 @@ on:
         description: "Dry run: check the setup only, no model calls and no costs"
         type: boolean
         default: false
+      causes:
+        description: "When the check after the run finds something new, let Claude look for causes and propose fixes: at most USD 3, changes nothing"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -138,6 +142,8 @@ jobs:
     timeout-minutes: 360
     permissions:
       contents: write  # push the result commits
+    outputs:
+      search: ${{ steps.check.outputs.search }}
     env:
       FORCE_COLOR: "1"
       # The Makefile target, such as juice-shop-full-test-browser.
@@ -350,6 +356,25 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # What went wrong or got worse compared with the published runs, without model calls. It reports and
+      # never fails the run. The scan is committed by now and is left out of the comparison by its time.
+      - name: Check for errors
+        id: check
+        if: ${{ !cancelled() && !inputs.dry_run && inputs.action != 'check' }}
+        continue-on-error: true
+        run: |
+          python3 -c "import yaml" 2>/dev/null || { sudo apt-get update -q && sudo apt-get install --yes --no-install-recommends python3-yaml; }
+          python3 check-run.py --runs .work/runs --log "$RUNNER_TEMP/scan.log" --output .work/check --github
+
+      # What search-causes.yml reads, without the evidence.
+      - name: Keep the check
+        if: ${{ !cancelled() && steps.check.outputs.search == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-${{ github.run_id }}
+          path: .work/check
+          include-hidden-files: true
+
       # Everything the runs left under .work/runs, also of a failed run: evidence/ with the HAR
       # files and screenshots the reports link to, which results/ does not take.
       - name: Keep the run directories
@@ -371,3 +396,17 @@ jobs:
           fi
           git pull --rebase --quiet origin "$GITHUB_REF_NAME"
           git push --quiet origin "HEAD:$GITHUB_REF_NAME"
+
+  # Costs model calls, so only for something new, and in a job that can read but not push.
+  causes:
+    name: Causes
+    needs: scan
+    if: ${{ !cancelled() && inputs.causes && needs.scan.outputs.search == 'true' }}
+    uses: ./.github/workflows/search-causes.yml
+    with:
+      check: check-${{ github.run_id }}
+      analyzer: ${{ inputs.analyzer }}
+      verifier: ${{ inputs.verifier }}
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
