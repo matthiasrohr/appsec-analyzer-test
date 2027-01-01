@@ -1,0 +1,173 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2027-01-01T16:43:24.035080Z",
+    "verifier_version": "0.1.2.dev0 (7c16566a, 2027-01-01)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/results/dvws-node/standard/20270101-112717_dev_ccd4ab9b/appsec-assessment-dvws-node-standard.yaml",
+    "source_assessment_sha256": "bc2059780b758ce0b5570abebce120be8405a19598ecbea4542f31874b80be75",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:108",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source analysis (steps 1-2) shows a plausible CWE-94 sink: yaml.load with a custom !js/function tag builds new Function(source) and the handler invokes batch.postImport(require, process) without sandboxing. However, every attempt to exercise this sink at runtime via the declared multipart 'file' form field returned a uniform 400 with a withheld body regardless of payload content (control-character breakout probes, require(known-module) vs require(unknown-module) differential probes, both run twice each). No response ever differentiated between syntactically valid and invalid postImport code, and no engine/evaluation error signal appeared for any variant. This uniform failure across all payload variants (including ones that should parse as valid YAML with a valid orders list) suggests the request may not be reaching the YAML-parsing/postImport code path at all via this input mechanism (e.g., the multipart 'file' form field may not populate req.files.file as required by the handler, causing the generic 'Supplier order file is required' 400 before yaml.load is ever called), rather than the sink rejecting the injected code. Because response bodies are withheld and no differential or out-of-band signal was observed, I cannot establish that the !js/function tag was actually parsed and executed at runtime. The evidence gathered (steps 4-19, 22-29, 32-39) rules out any confirmed proof of runtime code execution, but does not establish a negative either, since the uniform 400s are also consistent with the request never reaching the vulnerable code path due to how the file was transmitted.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:46:20.161038Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "src/controllers/files.js|CWE-22",
+      "instance": "src/controllers/files.js:81",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: Source confirms sampleFile.name is concatenated unsanitized into the mv() destination path (files.js:78-81), and a POST /api/upload with a filename containing '../' traversal segments and an allowed extension was accepted (status 200, response echoed the traversal filename unmodified), indicating the file-write path computation used the attacker-controlled traversal segments. However, the only evidenced route for reading back the target path (POST /api/upload/fetch) could not be used as proof because it was not established via a recorded source declaration/link per the derive_request rules, and no GET/read-back route for arbitrary filesystem paths was available within the finding's declared routes. No marker_read:true was obtained on any request, so the required marker-file proof could not be completed within the remaining budget. The vulnerable mechanism (unsanitized filename in mv() destination) is demonstrated by source and by the server accepting a traversal-laden filename, but the out-of-directory write effect itself (marker appearing outside the user upload dir) was not independently confirmed via a successful read of /tmp/verifier-marker.txt.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T16:49:36.419761Z",
+      "result_ref": "VF-002",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T16:50:00.348144Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:34",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: Unauthenticated POST /dvwsuserservice (step 6) and the identical request sent as account-1 (step 8) produced byte-identical responses (same status 500, same body_sha256), demonstrating the handler applies no authentication/authorization differentiation between an anonymous caller and a signed-in account, consistent with the source at user-service.js showing no auth check before the User.findOne lookup. However, both requests used a JSON body rather than well-formed SOAP/XML, so they only reached the XML parser (failing with 'missing root element') and not the username lookup/role-disclosure logic itself; the access-control plan_test for a POST data-read could not be accepted under the tool's schema (requires GET/owner/change semantics not applicable to this stateless lookup), and budget was exhausted before a well-formed SOAP body or the /xmlrpc CheckUptime variant could be tested. This shows the missing-auth condition at the entry point but not the full data-disclosure effect.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T16:54:38.957649Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:54",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms /dvwsuserservice POST handler has no auth/role middleware and returns admin/user role for any queried username (user-service.js:14-54). However, the only available http_request mechanism serializes bodies as form-urlencoded/JSON, not the raw SOAP/XML text the bodyParser.text({type:'*/*'}) handler and parseVulnerableXml() expect; step 9's attempt produced a 500 (xml.search is not a function) because the body was not delivered as raw XML text, so no successful unauthenticated disclosure response was obtained to cite as proof. No raw-body or XML-send capability is available in this session's toolset to construct the required marker-bearing SOAP request, and proof_feedback confirms no indirect/code-based proof path applies here (VER-066). This is a missing-capability/missing-prerequisite situation, not a negative finding. Earlier proof attempt was not accepted: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066)",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T17:00:15.489026Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:11",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T17:03:50.844619Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T17:04:11.990914Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/xml-rpc/server.js:38",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: Source confirms /xmlrpc handler has no authentication check in code (step 1). However, attempts to actually invoke dvws.CheckUptime failed at the XML deserialization stage (both anonymous and authenticated requests got identical 400 parse errors due to the request body being JSON-wrapped rather than raw text/xml), so neither request reached the method dispatch or CheckUptime handler itself. The identical failures only show the parse bug is identity-independent, not that an unauthenticated caller can successfully execute the state-changing method. No raw-body text/xml POST capability was available within the remaining budget to properly exercise the deserializer, and the callback listener received no outbound request. Proof of the missing-authentication vulnerability for this route could not be completed. Earlier proof attempt was not accepted: declare an access-control plan using an operator-supplied test resource",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T17:07:47.988671Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    }
+  ]
+}
