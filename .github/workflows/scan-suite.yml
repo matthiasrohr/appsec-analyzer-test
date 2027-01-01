@@ -131,7 +131,7 @@ permissions:
 
 # One suite run at a time, so result commits never race each other.
 concurrency:
-  group: scan-suite
+  group: ${{ inputs.action == 'measure' && format('measure-{0}', inputs.app) || 'scan-suite' }}
   cancel-in-progress: false
 
 jobs:
@@ -291,13 +291,14 @@ jobs:
           fi
           printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
 
-      # Inputs reach the shell only as environment variables, never as expanded text.
       # Trial on this branch only: the request tracing of the analyzer branch on the saved assessment, then the
-      # chosen findings verified without and with its result. At most USD 5.9 for juice-shop, 4.5 otherwise.
+      # chosen findings verified with its result, and those confirmed then verified without it. At most USD 6.6
+      # for juice-shop and 5 otherwise. A dry run makes no model call.
       - name: Measure the request tracing
         if: inputs.action == 'measure'
         env:
           APP: ${{ inputs.app }}
+          DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_FINDINGS: ${{ inputs.verify_findings }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -307,6 +308,7 @@ jobs:
           [ -n "$VERIFY_FINDINGS" ] || { echo "::error::measure needs verify_findings"; exit 1; }
           bash measure-tracing.sh "$APP" "$VERIFY_FINDINGS"
 
+      # Inputs reach the shell only as environment variables, never as expanded text.
       - name: Run the Makefile target
         if: inputs.action != 'measure'
         env:
@@ -376,7 +378,7 @@ jobs:
       # never fails the run. The scan is committed by now and is left out of the comparison by its time.
       - name: Check for errors
         id: check
-        if: ${{ !cancelled() && !inputs.dry_run && inputs.action != 'check' }}
+        if: ${{ !cancelled() && !inputs.dry_run && inputs.action != 'check' && inputs.action != 'measure' }}
         continue-on-error: true
         run: |
           python3 -c "import yaml" 2>/dev/null || { sudo apt-get update -q && sudo apt-get install --yes --no-install-recommends python3-yaml; }
