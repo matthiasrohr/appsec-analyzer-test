@@ -1,0 +1,1454 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2027-01-01T12:32:46.560527Z",
+    "verifier_version": "0.1.2.dev0 (5a292a10, 2027-01-01)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/dvws-node/standard/20270101-112717/assessment/appsec-assessment-dvws-node-standard.yaml",
+    "source_assessment_sha256": "bc2059780b758ce0b5570abebce120be8405a19598ecbea4542f31874b80be75",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "src/controllers/notes.js|CWE-78",
+      "instance": "src/controllers/notes.js:69",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source at notes.js:69 shows req.params.command concatenated unsanitized into exec(), consistent with OS command injection. However, the required proof template needs a semicolon-separated payload (e.g. 'hostname; printf ...') in the path segment, and the test harness itself refuses to send any request whose path contains ';' or an encoded separator as 'ambiguous', before it ever reaches the target server. This blocked both attempts (steps 5 and the equivalent step 7 rejection), so no comparable true/false control pair could be executed to observe the injected arithmetic result in the response. The baseline request (step 4) succeeded, but without a corresponding positive/negative control reaching the server, the boolean injection proof cannot be completed within the available request mechanism.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:34:15.286105Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "src/routes/notes.js|code-eval",
+      "instance": "src/routes/notes.js:25",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The name query parameter is compiled and executed server-side via new Function. Boolean arithmetic controls (multiplication vs addition) produced stable response-length splits matching expected computed values across two repetitions, confirming server-side expression evaluation consistent with CWE-94 code injection.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/v2/greeter",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T12:34:43.497111Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-008-8d975891edd2dfa5-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "src/controllers/passphrase.js|CWE-89",
+      "instance": "src/controllers/passphrase.js:59",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The control-character probe on the unauthenticated GET /api/v2/passphrase/:username path parameter shows a single quote consistently triggers a backend SQL engine error (status 500) while the balanced double-quote payload closes the literal and returns normally (status 200), across two repeated rounds. This confirms the username value is interpolated raw into a SQL string literal without sanitization, proving the SQL injection at passphrase.js:59.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "variant-001",
+        "tested_path": "/api/v2/passphrase/:username",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T12:36:19.241700Z",
+      "result_ref": "VF-003",
+      "evidence_ref": "evidence/T-006-4e48a365fdba13cb-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-038",
+      "match_key": "src/routes/passphrase.js|CWE-639",
+      "instance": "src/routes/passphrase.js:17",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the marker is visible without a login, so the resource is public unless the application itself keeps it to its owner: plan existing with records and list_path to show that (VER-087). Agent's claim: Account-2 created a passphrase record with marker vrf07519e572fd22dc7 via POST /api/v2/passphrase (step 2). The owner read it back at GET /api/v2/passphrase/suite-bob (step 8), obtaining the marker. The identical request without any authentication role returned the same marker (step 9), and another normal account (account-1) also received the identical marker (step 10). This shows the route requires no authentication and returns another user's stored passphrase/reminder by username, confirming the unauthenticated passphrase lookup IDOR (T-038).",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T12:39:08.498926Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "src/controllers/passphrase.js|CWE-89",
+      "instance": "src/controllers/passphrase.js:44",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The control-character probe on the reminder field of POST /api/v2/passphrase showed a stable true/false split: an unbalanced single quote (SQL metacharacter) reliably produced a 500 engine error (breaking the INSERT statement at passphrase.js:44), while its balanced counterpart (doubled quote) reliably returned 200 success, repeated twice. Double-quote and backtick controls did not break the query, consistent with a MySQL single-quote string literal context. This confirms the reminder input is interpolated unsanitized into the SQL INSERT statement, matching the scanner finding at passphrase.js:44-45.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/v2/passphrase",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T12:40:20.906271Z",
+      "result_ref": "VF-005",
+      "evidence_ref": "evidence/T-005-57e66f1cdcfc8e8a-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-003",
+      "match_key": "src/middleware/auth.js|CWE-22",
+      "instance": "src/middleware/auth.js:28",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires crafting a custom JWT with a traversal value in the 'kid' header field and sending it via an Authorization: Bearer header to a validateToken-protected route (e.g. GET /v2/reports/monthly). The http_request tool schema (confirmed at step 5) does not support a 'headers' parameter at all - only role, method, path, params, json, and form are accepted. Available identity roles (account-1, account-2, admin-1) are pre-configured credentials managed by the harness; there is no mechanism exposed to this tool to inject a custom Authorization header carrying a forged token with an attacker-chosen kid value. Without the ability to set that header, the crafted-JWT attack described in the finding cannot be executed through any available tool action. This is a missing capability (no way to send the required Authorization header with a custom token), not a negative security result - the vulnerable code path at auth.js:28 was read and confirmed to contain the unguarded path.resolve+readFileSync pattern, but runtime exploitation cannot be attempted with the tools provided.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:42:55.395606Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-035",
+      "match_key": "src/middleware/auth.js|CWE-22",
+      "instance": "src/middleware/auth.js:28",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at auth.js:28 uses header.kid as a path segment to read a key file, but that file's bytes become HMAC key material for JWT verification - they are never reflected back in any response. The http_request tool exposes no way to set a custom Authorization header (the task states custom headers are unavailable), so a forged JWT with a traversal kid cannot even be delivered to a validateToken-protected route. Without the ability to send the crafted Authorization: Bearer <token> header, there is no way to exercise the vulnerable code path, and even if exercised, the marker-file content would not be observable in the response (it is consumed as key bytes, not returned). Source review (step 1) confirms the vulnerable construction (path.resolve('/opt/dvws/keys', header.kid) with no containment check), but no runtime request could be constructed within the available tool capabilities to prove exploitation or read the marker file's content via this sink.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:44:56.249085Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-009",
+      "match_key": "src/controllers/users.js|CWE-639",
+      "instance": "src/controllers/users.js:489",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Claude CLI call failed: action_called_as_tool",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:46:36.332491Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controllers/support-tickets.js|CWE-639",
+      "instance": "src/controllers/support-tickets.js:27",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "Support ticket GET endpoint performs no ownership check. Account-1 created a ticket with marker vrf5b11b4921435cb71 (step 2) and could read it (step 3). The unauthenticated request was rejected with 401 (step 4), confirming a login is required. However, account-2, a different authenticated normal user, retrieved the identical ticket body (step 5) including the marker and account-1's username, proving the IDOR: any authenticated user can read another user's support ticket by substituting the ID.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/v2/support/tickets/:id",
+        "scope": "cited requests only, on a resource account-1 created; the record with the marker stays on the target"
+      },
+      "verified_at": "2027-01-01T12:48:01.132752Z",
+      "result_ref": "VF-009",
+      "evidence_ref": "evidence/T-001-f297f73a06dc2892-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-026",
+      "match_key": "src/controllers/users.js|CWE-639",
+      "instance": "src/controllers/users.js:456",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "step budget exhausted without a verdict",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:51:46.038992Z",
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "src/graphql/schema.js|CWE-862",
+      "instance": "src/graphql/schema.js:78",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:52:39.960697Z",
+      "result_ref": "VF-011",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-037",
+      "match_key": "src/graphql/schema.js|CWE-639",
+      "instance": "src/graphql/schema.js:86",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Account-2 created a marked secret note (id=1) via createNote (step 10), confirming the note exists and is owned by suite-bob. However, the subsequent noteFindbyId read (step 11) failed with an internal server error ('Query was already executed') rather than returning data, due to an apparent query-deduplication issue in the test harness/GraphQL client. No successful read of the note by owner, by an unauthenticated caller, or by account-1 was obtained before the decision budget was exhausted. Without at least one successful read establishing that the resolver returns the note regardless of caller identity, the cross-identity-contrast proof cannot be completed. The source code at schema.js:86 does show noteFindbyId calls Note.findById(args.id) with no ownership check, supporting the hypothesis, but source inspection alone is not runtime proof per the verification rules.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:54:47.017618Z",
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-017",
+      "match_key": "src/graphql/schema.js|CWE-22",
+      "instance": "src/graphql/schema.js:124",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: http_request (refused): a write must carry vrfe96da406 in its path or a value, so the change can be found (VER-014)",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:55:41.545233Z",
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:108",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The route requires a genuine multipart file part (express-fileupload populates req.files.file only from a real file attachment with a filename, per the guard at line 69-70). Every available request mechanism (http_request's 'form' parameter, as used in steps 4-19 and 22) transmitted the YAML content as a plain form field rather than a file part, so the server never reached req.files.file and consistently returned 400 'Supplier order file is required' before the yaml.load/!js/function sink at line 108 could be invoked. The plan_test schema's input_location enum (query, json, form, path) offers no 'file'/multipart-file option, and no tool in this session exposes a way to attach a named file with a filename metadata field. This is a missing capability of the verification tooling, not evidence that the sink is unreachable or that the vulnerability is absent \u2014 per instructions, a missing capability must not be read as a negative result. No request in this session ever reached src/controllers/integrations.js:108, so no proof (positive or negative) of the RCE mechanism could be obtained.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T12:59:15.955662Z",
+      "result_ref": "VF-014",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-022",
+      "match_key": "src/middleware/auth.js|CWE-918",
+      "instance": "src/middleware/auth.js:13",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The vulnerable code path requires sending a forged JWT in a custom Authorization: Bearer header with attacker-controlled jku/kid fields in the JWT header (auth.js:7-13). The http_request tool schema offers only role, method, path, params, json, and form fields \u2014 there is no mechanism to set a custom Authorization header carrying a crafted token, and custom headers are explicitly stated as unavailable in this environment. Without the ability to supply an arbitrary Bearer token with a jku pointing at the listener, the SSRF sink (fetch(url) at line 13) cannot be reached in a controlled way: using a role's real credentials would not contain our jku/kid payload, and we have no way to inject a forged header. This is a missing tool capability, not a negative result, so I cannot reach or disprove the SSRF in this run.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:00:22.225134Z",
+      "result_ref": "VF-015",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at server.js:29 (dvws.CheckUptime -> needle.get with no destination filtering) is clearly vulnerable by code inspection, and the route has no auth check (confirming the lack of authentication). However, proving the SSRF out-of-band requires sending a raw XML-RPC methodCall body with Content-Type text/xml (per express.text middleware at server.js line 9), since the deserializer expects req.body to be the raw XML string. The available http_request tool only supports json or form-encoded bodies, neither of which produces a raw text/xml body; attempts to wrap the XML payload in a json or form field were refused by the harness (VER-012) rather than reaching the parser, and no schema field exists to set a raw text body or content-type. This is a missing capability of the verification tool, not evidence against the finding. No callback_hit was ever obtained or refused due to a confirmed bad destination, so the out-of-band proof could not be completed within the available write attempts.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:03:29.703000Z",
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:34",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:05:34.196065Z",
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-060",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/soap/user-service.js:54",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the SOAP handler at src/services/soap/user-service.js performs no authentication or role check before returning a user's admin/user role (lines 36-54), matching the finding. However, every attempt to send a well-formed SOAP XML body carrying the required marker failed: the custom XML parser rejected both JSON and malformed XML bodies (500 'missing root element'), and a correctly-rooted XML envelope still failed at runtime with 'TypeError: xml.search is not a function', indicating the parseVulnerableXml helper does not support the minimal envelope shape used. No successful unauthenticated request reached the UsernameResponse branch to actually observe the admin-role disclosure at runtime, so the vulnerable code path was not exercised end-to-end despite matching source evidence. Remaining budget is exhausted (1 decision left) without replicating a working XML shape from the test suite.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:10:12.374767Z",
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-021",
+      "match_key": "frontend/src/routes/(app)/admin/users/status/+page.svelte|CWE-79",
+      "instance": "frontend/src/routes/(app)/admin/users/status/+page.svelte:104",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The SOAP XSS requires sending a raw text/xml body with the fixed SOAP envelope (including required XML namespace URIs like http://schemas.xmlsoap.org/soap/envelope/) to POST /dvwsuserservice. The http_request tool only supports json/form encoding, not a raw XML body with a custom content-type, so the exact request shape the source uses could not be constructed. Attempts to send the required envelope were refused: a JSON-encoded body caused a server-side XML parse error (step 9), and a form-encoded raw XML body was refused by the tool's URL-probe filter because the mandatory SOAP namespace URIs (w3.org/xmlsoap.org) were flagged as disallowed probe URLs, even though these are fixed protocol boilerplate, not attacker-controlled values (step 10). No alternative route or form was found for submitting SOAP XML content in this environment, so the stored-payload write that the proof requires could not be sent, and no browser_check of an executed marker could be performed.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:12:55.202063Z",
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/routes/(app)/admin/users/status/+page.svelte|CWE-79",
+      "instance": "frontend/src/routes/(app)/admin/users/status/+page.svelte:104",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires reaching the {@html} sink at admin/users/status/+page.svelte:104 via a SOAP response from POST /dvwsuserservice containing an attacker-controlled username/role/status field. Two independent attempts with valid XML (one with the exact marker as username) both returned HTTP 500 'TypeError: xml.search is not a function' rather than a parsed SOAP response. This indicates the server-side SOAP handler is broken/non-functional in this deployment, so no response ever reaches the vulnerable client-side parsing/rendering code; the sink cannot be exercised through the named request. This is a server-side failure independent of payload content (same error occurred with and without the marker), not a filter or sanitization rejection, so no follow-up payload variation would change the outcome. Without a working SOAP response, the XSS sink at this location cannot be verified as reachable or exploitable.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:14:22.487456Z",
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-020",
+      "match_key": "src/controllers/notes.js|CWE-943",
+      "instance": "src/controllers/notes.js:164",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding hypothesizes that the search input can break out of the $where JS string in /api/v2/notesearch and alter which notes are returned. The Verifier's control-character probe (steps 3-7) found no engine-error difference between break/balance payloads. A boolean injection experiment was run (steps 10-20) with a true/false numeric predicate spliced via && into the $where string, but the baseline search value did not match any stored note (account-1 has zero notes, step 24), so both true and false predicates returned identical empty results in all repeated trials - this cannot distinguish injected code execution from simple no-match behavior. An attempt to create a baseline note to search against was refused by the tooling because it required the plan's declared sink value (search) rather than note-creation fields, and no write permission/plan exists for POST /api/v2/notes to create a matching record within this finding's declared routes. No other evidenced route was available to establish a matching baseline within the remaining budget (1 decision, 1 request action left). Therefore the required behavioural split (true class stable non-baseline-matching vs false class suppressed) was never observed; only identical empty-result controls were recorded, which do not confirm injection per the proof rules, but also do not rule it out since the baseline never matched a record.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:16:46.203693Z",
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "src/controllers/files.js|CWE-22",
+      "instance": "src/controllers/files.js:81",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The vulnerable sink requires an actual multipart file upload where the uploaded file's filename contains the traversal sequence (sampleFile.name). The available http_request tool only supports form as string key/value pairs, not a true multipart file part with a controllable filename; attempts sending 'file' as a text field result in 'No files were uploaded.' (steps 6-7), meaning req.files.file was never populated and the vulnerable code path (lines 72-81) was never reached. Without a capability to send a real multipart file upload with a crafted filename, the traversal write could not be exercised or proven against the marker file.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:18:13.615565Z",
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-023",
+      "match_key": "src/controllers/files.js|CWE-22",
+      "instance": "src/controllers/files.js:94",
+      "class": "path-traversal",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "POST /api/download with a filename containing ../ segments successfully returned the operator's marker file from outside the uploads directory, confirming arbitrary file read via path traversal.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T13:18:43.348198Z",
+      "result_ref": "VF-023",
+      "evidence_ref": "evidence/T-023-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "src/controllers/integrations.js|CWE-22",
+      "instance": "src/controllers/integrations.js:139",
+      "class": "path-traversal",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: no indirect proof exists for this class; only code evaluation has one, the name test (VER-066). Agent's claim: The endpoint resolves path.resolve(cacheDir, ownerDir, `${period}.json`) with period taken directly from user input and joined without containment checks. Step 4 sent period=../../../../../../../../tmp/verifier-marker.txt as account-1; the server returned 404 'Cached report not found' (ENOENT) rather than any access-denied or invalid-path error, indicating the traversal segments were honored and the resolved path actually reached /tmp/verifier-marker.txt.json (which does not exist) -- confirming the sink performs unguarded path traversal. However, the code unconditionally appends a literal '.json' suffix to the resolved path, so the operator's marker file at /tmp/verifier-marker.txt (without .json) can never be named exactly; any period value that reaches it will instead target '<name>.json', which is a different, non-existent file. Attempts to request the marker without the .json-forcing suffix were refused by policy (steps 3, 5) since only the literal marker name is permitted. Thus the traversal vulnerability is demonstrated by behavior (escapes the intended directory, reaches arbitrary filesystem paths) but the specific required marker-file proof (marker_read=true) cannot be produced given the fixed .json suffix constraint inherent to this sink.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T13:21:36.799655Z",
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "src/controllers/notes.js|CWE-643",
+      "instance": "src/controllers/notes.js:80",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: the finding's experiment allowance is exhausted (at most three)",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:23:43.747767Z",
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-059",
+      "match_key": "src/routes/users.js|CWE-862",
+      "instance": "src/routes/users.js:56",
+      "class": "access-control",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "account-1 and account-2, non-admin users, received identical 200 responses (length 447) to GET /api/v2/admin/logs as admin-1 did, while an unauthenticated request was rejected with 401 and a random sibling path returned 404. This confirms the admin log endpoint lacks a role check and any authenticated user can read admin login logs.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": "v1",
+        "tested_path": "/api/v2/admin/logs",
+        "scope": "cited requests only; the access comparison and its expected restriction are recorded separately"
+      },
+      "verified_at": "2027-01-01T13:24:28.536695Z",
+      "result_ref": "VF-026",
+      "evidence_ref": "evidence/T-059-e2d507d858fbb546-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-052",
+      "match_key": "src/routes/users.js|CWE-306",
+      "instance": "src/routes/users.js:83",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding targets POST /api/v2/users/ldap-search, a non-GraphQL POST search endpoint. The plan_test tool's access-control proof mechanism requires either a GET request or a GraphQL query to use the signed_in/reference comparison semantics; it explicitly refused this POST search route under signed_in, reference, and plain form three separate times. Direct http_request attempts to the route were also refused, since this finding's exposure class requires proof via the plan_test comparison mechanism rather than ad hoc requests, and that mechanism structurally does not support this route's method/shape. No alternative evidenced route (e.g. a GET-based lookup or GraphQL endpoint performing the same search) was available to substitute. Without a usable proof mechanism for this specific route, the unauthenticated-exposure hypothesis could not be tested within the tool constraints, so I cannot confirm or refute it.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:27:26.618288Z",
+      "result_ref": "VF-027",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-024",
+      "match_key": "src/server.js|CWE-200",
+      "instance": "src/server.js:65",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires sending an HTTP TRACE request to /internal/diagnostics. The http_request tool explicitly refuses non-standard methods, stating TRACE has no matching route and is not supported (step 2's error_kind 'refused'). The source code (step 1) confirms the route exists and would return account data (username, email, admin) without any authentication check, matching the description. However, no tool in this environment can issue a TRACE request, so the vulnerability cannot be exercised at runtime to produce a proof. This is a missing capability/tooling limitation rather than evidence that the control is absent or present.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:27:57.245028Z",
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "src/server.js|CWE-306",
+      "instance": "src/server.js:65",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding's proof method requires an access-control comparison via plan_test using this finding's GET route, but plan_test rejected the only available path (/internal/diagnostics) as not matching any declared route for this finding, since the finding specifically involves an HTTP TRACE request which the controller does not support as a plan_test method. The prior related finding T-024 (same endpoint) was also inconclusive. No alternative evidenced GET route for the diagnostics data exists in context, and no tool can send TRACE. Without a viable proof mechanism, the exposure cannot be confirmed or refuted at runtime.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:28:41.827368Z",
+      "result_ref": "VF-029",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "src/server.js|CWE-862",
+      "instance": "src/server.js:67",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires sending an HTTP TRACE request to /internal/diagnostics, as confirmed by reading the source at src/server.js:67 which registers app.trace('/internal/diagnostics', ...). The http_request tool only supports GET/HEAD/OPTIONS (safe mode) or POST/PUT/PATCH (intrusive mode); TRACE is not a supported method and the tool explicitly refused the request with error_kind 'refused', stating no matching route/method is available. This is a missing capability in the verification tooling, not a negative result about the target's behavior. No other route or method substitution is evidenced for this finding (no GET/POST alias for /internal/diagnostics was found in source), so the access-control proof (cross-identity-contrast) cannot be executed. Retrying the same TRACE request would hit the same tool-level refusal without new information.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:29:20.406476Z",
+      "result_ref": "VF-030",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controllers/support-tickets.js|CWE-639",
+      "instance": "src/controllers/support-tickets.js:27",
+      "class": "access-control",
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "the variant's evidence names none of the finding's locations",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-031",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-041",
+      "match_key": "src/controllers/users.js|CWE-915",
+      "instance": "src/controllers/users.js:352",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-032",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-042",
+      "match_key": "src/controllers/integrations.js|CWE-915",
+      "instance": "src/controllers/integrations.js:185",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-033",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-042",
+      "match_key": "src/controllers/integrations.js|CWE-915",
+      "instance": "src/controllers/integrations.js:185",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-034",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "src/controllers/files.js|sig-verify",
+      "instance": "src/controllers/files.js:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-035",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-018",
+      "match_key": "src/routes/resource-store.js|CWE-840",
+      "instance": "src/routes/resource-store.js:141",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-840",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-036",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "src/controllers/notes.js|CWE-915",
+      "instance": "src/controllers/notes.js:133",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-037",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "src/utils/vulnerable-xml.js|CWE-611",
+      "instance": "src/utils/vulnerable-xml.js:64",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-611",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-038",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "src/utils/vulnerable-xml.js|CWE-611",
+      "instance": "src/utils/vulnerable-xml.js:64",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-611",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-039",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-036",
+      "match_key": "src/controllers/passphrase.js|CWE-502",
+      "instance": "src/controllers/passphrase.js:96",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-502",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-040",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-039",
+      "match_key": "src/controllers/users.js|CWE-640",
+      "instance": "src/controllers/users.js:492",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-041",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-039",
+      "match_key": "src/controllers/users.js|CWE-640",
+      "instance": "src/controllers/users.js:492",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-042",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-010",
+      "match_key": "src/middleware/auth.js|sig-verify",
+      "instance": "src/middleware/auth.js:13",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-043",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "src/middleware/auth.js|sig-verify",
+      "instance": "src/middleware/auth.js:50",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-044",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-015",
+      "match_key": "src/server.js|sig-verify",
+      "instance": "src/server.js:101",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-045",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-033",
+      "match_key": "frontend/src/lib/components/vulnerable/receiveriframe.svelte|CWE-201",
+      "instance": "frontend/src/lib/components/vulnerable/ReceiverIframe.svelte:57",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-201",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-046",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-034",
+      "match_key": "frontend/src/lib/stores/auth.ts|CWE-922",
+      "instance": "frontend/src/lib/stores/auth.ts:23",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-922",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-047",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-046",
+      "match_key": "src/services/websocket-notifications.js|sig-verify",
+      "instance": "src/services/websocket-notifications.js:35",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-048",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-074",
+      "match_key": "package-lock.json|CWE-1395",
+      "instance": "package-lock.json:4582",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1395",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-049",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-053",
+      "match_key": "src/controllers/users.js|CWE-598",
+      "instance": "src/controllers/users.js:144",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-598",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-050",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-051",
+      "match_key": "src/routes/resource-store.js|CWE-208",
+      "instance": "src/routes/resource-store.js:81",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-208",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-051",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-055",
+      "match_key": "src/server.js|CWE-307",
+      "instance": "src/server.js:95",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-307",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-052",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-072",
+      "match_key": "src/routes/users.js|CWE-613",
+      "instance": "src/routes/users.js:38",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-613",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-053",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-044",
+      "match_key": "src/middleware/auth.js|sig-verify",
+      "instance": "src/middleware/auth.js:43",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-347",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-054",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-045",
+      "match_key": "src/services/websocket-notifications.js|CWE-613",
+      "instance": "src/services/websocket-notifications.js:35",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-613",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-055",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-047",
+      "match_key": "src/server.js|CWE-942",
+      "instance": "src/server.js:46",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-942",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-056",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-048",
+      "match_key": "src/services/websocket-notifications.js|CWE-1385",
+      "instance": "src/services/websocket-notifications.js:45",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1385",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-057",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-049",
+      "match_key": "dockerfile|CWE-506",
+      "instance": "Dockerfile:18",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-506",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-058",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-050",
+      "match_key": "dockerfile|CWE-1104",
+      "instance": "Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1104",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-059",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-054",
+      "match_key": "src/middleware/rate-limiter.js|resource-exhaustion",
+      "instance": "src/middleware/rate-limiter.js:9",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-770",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-060",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-056",
+      "match_key": "src/server.js|resource-exhaustion",
+      "instance": "src/server.js:56",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-770",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-061",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-057",
+      "match_key": "src/server.js|resource-exhaustion",
+      "instance": "src/server.js:95",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-770",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-062",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-058",
+      "match_key": "src/middleware/auth.js|CWE-613",
+      "instance": "src/middleware/auth.js:44",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-613",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-063",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-061",
+      "match_key": "dockerfile|CWE-250",
+      "instance": "Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-250",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-064",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-073",
+      "match_key": "",
+      "instance": null,
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-693",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-065",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-075",
+      "match_key": "docker-compose.yml|hardcoded-key",
+      "instance": "docker-compose.yml:14",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-066",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-043",
+      "match_key": "src/routes/users.js|CWE-307",
+      "instance": "src/routes/users.js:62",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-307",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-067",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "src/controllers/notes.js|CWE-78",
+      "instance": "src/controllers/notes.js:69",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source shows req.params.command is concatenated unescaped into exec() at notes.js:69, consistent with OS command injection. However, the only proof template the tool accepted requires a semicolon separator in the path segment, and every attempt to send that payload was refused by the request-scope filter as an 'ambiguous path' (dot segment/slash/semicolon/encoded separator), so no control request ever reached the target. The baseline request (step 4) succeeded, but no true/false control pair was ever answered, so the required boolean proof set (baseline/true/false, each twice) was never obtained. Attempts to substitute a different observation (distinct command names without separators) were also refused because the accepted experiment plan locks the request to its declared sink values. No runtime evidence of arbitrary command execution was obtained; only the source-level sink and a single unremarkable baseline response are available.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:31:35.960662Z",
+      "result_ref": "VF-068",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "src/controllers/passphrase.js|CWE-89",
+      "instance": "src/controllers/passphrase.js:45",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The control-character probe on the reminder field of POST /api/v2/passphrase shows a single unescaped quote consistently causes a 500 engine error while a balanced pair of quotes (escaping the quote) returns 200, across two repeated trials. This matches the unescaped string interpolation into the INSERT statement seen at src/controllers/passphrase.js:45, confirming SQL injection via the reminder parameter.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/api/v2/passphrase",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T13:32:16.302014Z",
+      "result_ref": "VF-069",
+      "evidence_ref": "evidence/T-005-ed5b74480d0ed2b6-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controllers/support-tickets.js|CWE-639",
+      "instance": "src/controllers/notes.js:123",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:33:48.983364Z",
+      "result_ref": "VF-070",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controllers/support-tickets.js|CWE-639",
+      "instance": "src/controllers/notes.js:143",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Every plan_test call for the notes read/update route (/api/v2/notes/:noteId) was refused by the controller as not matching this finding's declared routes or operator-declared resources, so no accepted plan/marker was ever issued and no http_request could legitimately be sent to exercise the cross-account IDOR. Source review (step 2) confirms the handler lacks an ownership clause (Note.findById/findOneAndUpdate without a user filter), but this is static evidence only, not a runtime proof. No GET, PUT, or DELETE was actually executed against the route with any identity, so the alleged bypass was never observed end-to-end. Without an accepted plan_test or evidenced alternate route, the required cross-identity-contrast proof could not be constructed within the allowed actions.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:36:43.262307Z",
+      "result_ref": "VF-071",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controllers/support-tickets.js|CWE-639",
+      "instance": "src/controllers/users.js:446",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: The evidence location src/controllers/users.js:446 is getUserProfileDetails, reached via GET /v2/users/:id/profile-details. This route is not among the finding's declared/registered requests (PUT /v2/users/profile/bio, POST /v1/login, POST /v2/users/profile/restore/xml), and plan_test/derive_request for that path was refused as out of scope for this finding. None of the three in-scope routes operate on another user's resource by ID (bio update acts on the caller's own username via the JWT; restore/xml likewise binds to req.decoded.user and rejects a username mismatch with 400). Without an evidenced, in-scope route that reaches the vulnerable getUserProfileDetails handler, the IDOR at line 446 cannot be exercised under this finding's declared routes, and no other write surface is available to substitute. This is a missing prerequisite (no in-scope route to the cited code), not a negative finding about the code itself. Earlier proof attempt was not accepted: declare a hypothesis and cite a reference plus a fresh test attempt",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T13:39:59.731783Z",
+      "result_ref": "VF-072",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controllers/integrations.js|code-eval",
+      "instance": "src/controllers/integrations.js:11",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The sink at integrations.js:11 requires req.files.file (a multipart file upload field) per the route handler's check 'if (!req.files || !req.files.file)'. All attempts sent the YAML payload as a plain form field named 'file' via http_request's form mechanism, which produces req.body.file, not req.files.file (which requires a multipart file-upload middleware like express-fileupload). Every request consistently returned 400 'Supplier order file is required' regardless of payload content (control-character probe steps 6-21, and name_template differential steps 24-31 all identical, body-withheld but status/behavior unchanged), indicating the request never reached the YAML-parsing/postImport code path at all. This is a tooling/capability gap (no multipart file upload support available) rather than evidence the vulnerability is absent or present. The code at integrations.js:11 does show the unsafe !js/function tag wired to new Function and postImport invocation with require/process, but no runtime request has been shown to actually execute that sink.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:41:32.615970Z",
+      "result_ref": "VF-073",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-032",
+      "match_key": "src/services/xml-rpc/server.js|CWE-918",
+      "instance": "src/services/xml-rpc/server.js:29",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: action repetition allowance exhausted; no further execution",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:42:04.660508Z",
+      "result_ref": "VF-074",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-040",
+      "match_key": "src/services/soap/user-service.js|CWE-862",
+      "instance": "src/services/xml-rpc/server.js:38",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The /xmlrpc route requires a raw text/xml request body (express.text({type:['text/xml','application/xml']}) middleware) to deserialize the XML-RPC methodCall. The http_request tool only supports json (application/json) or form (application/x-www-form-urlencoded) bodies, neither of which matches the required content-type, so express.text never parses req.body into a string and the deserializer fails with a generic parse error (step 4), unrelated to any authentication check. This is a tool capability gap, not evidence that the endpoint enforces or lacks authentication. No access-control proof could be constructed either, since this finding concerns a stateless RPC method (CheckUptime) with no per-account resource to contrast ownership against; plan_test for access-control was correctly refused since it's not an ownership/resource read. Without the ability to send a well-formed XML-RPC POST body, the specific variant-001 request cannot be exercised, so the missing-authentication claim on /xmlrpc cannot be confirmed or refuted here.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:44:44.530032Z",
+      "result_ref": "VF-075",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/routes/(app)/admin/users/status/+page.svelte|CWE-79",
+      "instance": "frontend/src/routes/(app)/search/+page.svelte:94",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The {@html note.body} sink at +page.svelte:94 only renders searchResults/allResults, which are populated exclusively via the onclick handlers searchNotes()/getAllNotes() triggered by UI button clicks; the page does not read any URL query parameter to auto-populate results on load. A stored note containing the XSS payload was created successfully (step 2), but browser_check navigation to /search?q=... does not trigger the search (confirmed by steps 3-4: no execution, no dialogs, context_verified false). Since browser clicks are not available as a tool capability, there is no way to invoke searchNotes() or getAllNotes() to get the stored payload rendered into the {@html} sink during this session. This is a missing-capability limitation, not a negative finding about the sink itself (the sink code itself, read in step 1, is unsanitized {@html} and would render the payload if reached).",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:46:33.497360Z",
+      "result_ref": "VF-076",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "frontend/src/routes/(app)/admin/users/status/+page.svelte|CWE-79",
+      "instance": "frontend/src/routes/+page.svelte:124",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The vulnerable sink at +page.svelte:124 only renders successMessage, which is set client-side inside handleRegister() after the user's own browser submits the registration form and receives the response. There is no server-rendered page or GET route that embeds a stored username value into this sink; the data never reaches the page through a URL or stored record read via navigation. Proving execution would require driving the actual form submission (POST from within the page context) so handleRegister() sets successMessage = `${data.user} created successfully!`, but the available browser_check tool only supports GET navigation and response_step only renders a recorded response at its own request path (API route /api/v2/users), not the Svelte /login page that contains the {@html} sink. Step 3 confirms the raw JSON API response does not execute script (it's not HTML-rendered), and step 4 confirms a vanilla GET to /login shows no execution since no registration flow was triggered by navigation. No tool capability exists to simulate the client-side form submission needed to populate successMessage in the browser context, so the sink cannot be exercised end-to-end with the available actions.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T13:49:12.512128Z",
+      "result_ref": "VF-077",
+      "evidence_ref": null
+    }
+  ]
+}
