@@ -1,0 +1,28 @@
+# Offline tests of the suite's own scripts: no model calls, no Docker, no secrets.
+name: 7 Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["results/**"]
+  pull_request:
+    paths-ignore: ["results/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Offline tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the tests
+        run: python3.12 -m unittest discover -s tests

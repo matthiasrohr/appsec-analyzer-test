@@ -1,0 +1,608 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated": "2027-01-01T09:21:48.487701Z",
+    "verifier_version": "0.1.2.dev0 (fa4efcb8, 2027-01-01)",
+    "source_assessment": "/home/runner/work/appsec-analyzer-test/appsec-analyzer-test/.work/runs/vulnerable-symfony/standard/20270101-090501/assessment/appsec-assessment-vulnerable-symfony-standard.yaml",
+    "source_assessment_sha256": "7046557ee13b4af5c9192fb15901ce397d891c051ce1d105bd34e8cc83569b69",
+    "verification_report": "verification.yaml",
+    "target": {
+      "base_url": "http://127.0.0.1:32768",
+      "environment": "local",
+      "build_match": "unknown"
+    }
+  },
+  "annotations": [
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-003",
+      "match_key": "src/repository/userrepository.php|CWE-89",
+      "instance": "src/Repository/UserRepository.php:74",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The control-character probe (steps 3-14) found no syntax-breaking metacharacter that produced a distinguishable engine error versus its balanced counterpart, despite two full repetitions. A subsequent boolean-injection experiment (steps 17-27) using sql_template on the email field also failed to produce any divergence between true and false predicate controls across two repetitions; baseline, true and false all returned identical status and length, because the baseline email does not correspond to any stored row so no predicate could ever change which row matches. No known, permitted account email is available to use as a baseline that would match an existing row without naming another account's record in the request, and the test identity account-1 returned 404 on /profile, giving no confirmed email to substitute. Without a baseline that matches a stored record, the required two-class split (VER-008) cannot be produced, and source inspection alone is not runtime proof. The finding cannot be confirmed or ruled out with the available evidence and request budget.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:23:41.424274Z",
+      "result_ref": "VF-001",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-012",
+      "match_key": "src/repository/postrepository.php|CWE-89",
+      "instance": "src/Repository/PostRepository.php:64",
+      "class": "injection",
+      "verdict": "confirmed",
+      "confidence": "medium",
+      "rationale": "The /search endpoint's s parameter is concatenated unescaped into raw SQL LIKE clauses (confirmed via source read). Boolean injection controls using OR (true) vs OR (false) predicates within a closed string literal produced stable, repeated differing responses: true-predicate requests returned full article listings while false-predicate requests returned 'No post found.' across two repeated pairs, consistent with SQL injection altering the query logic.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": "/search",
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T09:24:56.462094Z",
+      "result_ref": "VF-002",
+      "evidence_ref": "evidence/T-012-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "src/services/analytics.php|CWE-78",
+      "instance": "src/Services/Analytics.php:32",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires setting a custom HTTP Referer header on an unauthenticated GET / to inject shell metacharacters into the curl command at Analytics.php:32. The available http_request tool has no header-setting capability (only method, path, path_inputs, params, json, form), and plan_test's input_location options (params/query/json/form/path) cannot represent an HTTP header either. This is an explicitly documented missing capability ('Custom headers and browser clicks are unavailable'), not a negative test result. Additionally, the sink is gated by a trackingEnabled flag (Analytics.php:19-21) whose runtime value cannot be determined from any recorded request/response (check_prerequisite requires citing answered target requests, and no such request reveals this config). Without the ability to send a crafted Referer header, the injection cannot be tested, and without confirming trackingEnabled=true, even an attempt's negative result would not rule out the vulnerability. No proof or disproof is possible with the tools available.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:26:41.759209Z",
+      "result_ref": "VF-003",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-005",
+      "match_key": "src/controller/admincontroller.php|CWE-862",
+      "instance": "src/Controller/AdminController.php:32",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "stopped: repeated tool failures without a usable observation; the last: plan_test (refused): request has no matching route in this finding or its operator-declared resources; allowed: ANY /admin, POST /user/role/{user}, ANY /admin/delete/{user}, ANY /admin/create",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:27:17.100324Z",
+      "result_ref": "VF-004",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-021",
+      "match_key": "src/controller/admincontroller.php|CWE-862",
+      "instance": "src/Controller/AdminController.php:28",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The finding requires testing POST /user/role/{user} changing another account's admin role. The access-control proof framework requires either an own-resource write (owner creates a record, then another account changes it via the finding's write) or an existing-record read proof. Here the write is inherently privilege-escalation against an existing user id, and the intrusive-mode constraint forbids naming an existing record's identifier in a write's path or naming another account's record in its body (VER-014). plan_test for owner+change was rejected because no GET read route for a user's admin status independent of the restricted /admin listing exists, and account-1 itself got 403 on /admin (step 5), so no route is available to validate the effect without violating the write constraints. No evidenced preparation route creates a test user account-1 could escalate without naming an existing identifier. Given the controller's explicit refusal of the direct POST attempt (step 6) under VER-014/VER-010, and the plan_test rejection (step 10), the required evidence chain cannot be completed within the allowed actions.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:30:10.404466Z",
+      "result_ref": "VF-005",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-020",
+      "match_key": "src/controller/usercontroller.php|CWE-639",
+      "instance": "src/Controller/UserController.php:41",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Tooling became unavailable mid-investigation (http_request, read_source, read_response, search_source, find_source, check_prerequisite, derive_request all returned 'no such tool'), preventing completion of the access-control write proof. Source review (step 1) confirms changeEmail/changePassword handlers lack any ownership comparison between $user and the session user (unlike uploadAvatar which does compare), consistent with the finding, but this is a source observation, not a runtime proof. The plan_test was accepted (step 3) providing marker/second_marker, but the required write (account-1 setting its own email with the marker), the owner read-back, the cross-account change attempt, and the final owner read could not be executed due to tool unavailability.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:31:21.456731Z",
+      "result_ref": "VF-006",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-028",
+      "match_key": "src/controller/usercontroller.php|CWE-639",
+      "instance": "src/Controller/UserController.php:152",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The plan required account-2 to set an avatar carrying the finding's marker, then have account-1 delete it via GET /user/avatar/delete/{account-2 id}, then account-2 re-read /user to confirm loss. The only route to set an avatar (POST /user/avatar/url/{user}) was refused by the controller as not matching this finding's declared/evidenced routes, so no marker-bearing victim resource could be created. Without that preparation step, the cross-account delete cannot be tied to a marker-bearing record, and the proof's required creation+read-back chain cannot be completed within the allowed routes. Source review (UserController.php:152-163) shows the deleteAvatar() handler indeed has no ownership comparison (unlike getAvatarFromUrl and resizeAvatar which explicitly check $user !== $this->getUser()), supporting the hypothesis structurally, but this is a source observation, not runtime proof. No destructive write was sent to any existing account avatar absent the marker preparation, per the intrusive-mode constraints.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:35:17.597278Z",
+      "result_ref": "VF-007",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-006",
+      "match_key": "src/twig/templatefromstringextension.php|CWE-1336",
+      "instance": "src/Twig/TemplateFromStringExtension.php:22",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": null,
+      "rationale": "step budget exhausted without a verdict",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:36:44.062445Z",
+      "result_ref": "VF-008",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-011",
+      "match_key": "templates/blog/post.html.twig|CWE-79",
+      "instance": "templates/blog/post.html.twig:40",
+      "class": "xss",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The only evidenced write route for this finding, POST /post/{post}/comment, requires naming an existing post by its numeric id in the URL path. The run-mode write control (VER-014) refused this request because it names an existing record in the path, and no alternative route exists (confirmed in src/Controller/BlogController.php) to create a comment without referencing the target post id. There is no other documented route to submit a comment, so the stored-XSS write cannot be executed under the current run-mode constraints. This is a testing prerequisite failure, not evidence the vulnerability is absent or present.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:37:57.336291Z",
+      "result_ref": "VF-009",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-017",
+      "match_key": "src/services/avatar.php|CWE-918",
+      "instance": "src/Services/Avatar.php:18",
+      "class": "ssrf",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "The only evidenced route for this finding, POST /user/avatar/url/{user}, requires the target user's numeric id in the URL path. The only id account-1 can legitimately target is its own (id 2, confirmed via the /user page at step 3/4/6), but the write tool categorically refuses any POST whose path names an existing record identifier, even the requester's own, per VER-014 (step 5). There is no alternate route or self-referencing identifier (e.g. 'me') evidenced in source to avoid naming an id. This is a hard constraint of the verification tooling, not a target-side control, so it cannot be bypassed by rewording; no SSRF callback could be attempted. Without being able to send the out-of-band URL to the server, the proof (callback_hit) could not be obtained in either direction.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:39:28.876580Z",
+      "result_ref": "VF-010",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-014",
+      "match_key": "src/controller/blogcontroller.php|CWE-22",
+      "instance": "src/Controller/BlogController.php:95",
+      "class": "path-traversal",
+      "verdict": "confirmed",
+      "confidence": "high",
+      "rationale": "GET /legal/content?p=traversal sequence returned the operator-placed marker file outside templates/legal, proving unauthenticated path traversal via the p parameter.",
+      "tested_scope": {
+        "checked": true,
+        "contract": 3,
+        "variant": null,
+        "tested_path": null,
+        "scope": "cited requests only"
+      },
+      "verified_at": "2027-01-01T09:39:49.935332Z",
+      "result_ref": "VF-011",
+      "evidence_ref": "evidence/T-014-e295a1d526895c69-exchanges.json"
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-025",
+      "match_key": "public/info.php|CWE-200",
+      "instance": "public/info.php:2",
+      "class": "access-control",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "indicative, not proven: the request without credentials did not receive the identical answer account-1 received; an answer that changes between requests or names the signed-in user is never identical; if it changes between requests, a test_resources entry with anonymous_only: true and a text the answer always shows can prove it. Agent's claim: Step 3 shows GET /info.php without any credentials returns HTTP 200 with a full phpinfo() page (title 'PHP 8.1.2-1ubuntu2.21 - phpinfo()', full configuration table), proving the page is publicly exposed to unauthenticated visitors. Step 2 shows the same route answers 200 for a signed-in account, and step 4 shows a random neighboring path returns 404, confirming normal routing and that the 200/phpinfo response at /info.php is specific to that route rather than a generic catch-all. The dynamic nature of phpinfo() output (timestamps, random tokens) means it cannot be byte-identical across separate requests, but the unauthenticated request independently returns the same privileged phpinfo content (status 200, identical title/banner, full configuration dump) that the authenticated request returns, which is sufficient to establish that no authentication is required to view this sensitive configuration page.",
+      "tested_scope": {
+        "checked": false,
+        "contract": 3
+      },
+      "verified_at": "2027-01-01T09:42:59.135362Z",
+      "result_ref": "VF-012",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-004",
+      "match_key": "src/services/userpref.php|CWE-502",
+      "instance": "src/Services/UserPref.php:36",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-502",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-013",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-007",
+      "match_key": "src/controller/usercontroller.php|CWE-620",
+      "instance": "src/Controller/UserController.php:41",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-620",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-014",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-013",
+      "match_key": "src/controller/usercontroller.php|CWE-434",
+      "instance": "src/Controller/UserController.php:98",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-434",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-015",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-016",
+      "match_key": "src/controller/logincontroller.php|password-weak",
+      "instance": "src/Controller/LoginController.php:106",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-916",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-016",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-022",
+      "match_key": "src/entity/user.php|CWE-915",
+      "instance": "src/Entity/User.php:59",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-915",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-017",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-008",
+      "match_key": "src/services/mail.php|CWE-640",
+      "instance": "src/Services/Mail.php:31",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-640",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-018",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-009",
+      "match_key": "src/command/bloginitcommand.php|hardcoded-key",
+      "instance": "src/Command/BlogInitCommand.php:91",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-019",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-010",
+      "match_key": "docker-compose.yml|hardcoded-key",
+      "instance": "docker-compose.yml:8",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-020",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-015",
+      "match_key": "dockerfile|hardcoded-key",
+      "instance": "Dockerfile:27",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-021",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-018",
+      "match_key": "docker-compose.yml|hardcoded-key",
+      "instance": "docker-compose.yml:8",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-022",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-019",
+      "match_key": "docker-compose.yml|CWE-1327",
+      "instance": "docker-compose.yml:15",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1327",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-023",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-030",
+      "match_key": "composer.lock|CWE-1395",
+      "instance": "composer.lock:7457",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1395",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-024",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-023",
+      "match_key": "src/controller/logincontroller.php|CWE-204",
+      "instance": "src/Controller/LoginController.php:78",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-204",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-025",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-001",
+      "match_key": "src/controller/admincontroller.php|CWE-328",
+      "instance": "src/Controller/AdminController.php:105",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-328",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-026",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-024",
+      "match_key": "dockerfile|CWE-1104",
+      "instance": "Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-1104",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-027",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-026",
+      "match_key": "docker-compose.override.yml|CWE-668",
+      "instance": "docker-compose.override.yml:7",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-668",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-028",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-027",
+      "match_key": "dockerfile|CWE-250",
+      "instance": "Dockerfile:1",
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-250",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-029",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-029",
+      "match_key": "",
+      "instance": null,
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-693",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-030",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-031",
+      "match_key": "",
+      "instance": null,
+      "class": null,
+      "verdict": "not-attempted",
+      "confidence": null,
+      "rationale": "no supported proof method for CWE-798",
+      "tested_scope": {},
+      "verified_at": null,
+      "result_ref": "VF-031",
+      "evidence_ref": null
+    },
+    {
+      "tested_build": {
+        "detected_build": null,
+        "build_match": "unknown"
+      },
+      "retained": false,
+      "finding_id": "T-002",
+      "match_key": "src/services/analytics.php|CWE-78",
+      "instance": "src/Controller/UserController.php:195",
+      "class": "injection",
+      "verdict": "inconclusive",
+      "confidence": "low",
+      "rationale": "Source confirms the real sink: resizeAvatar() (line 195) builds 'convert '.$avatarFile.' -resize 200x200 '.$avatarFile and shell_exec()s it, where $avatarFile is derived from $user->getAvatar(), a filename set in uploadAvatar() from the uploaded file's client-provided extension. To inject, an attacker must upload a file whose filename/extension contains shell metacharacters (e.g. 'x.php;id'), which requires control over the multipart Content-Disposition filename field. The available http_request tool only supports form-encoded fields (form: map of string values) or JSON, not multipart file uploads with an arbitrary filename, and no browser-based multipart file upload action is exposed by my toolset despite qa_feedback's suggestion. Without a way to set a malicious filename via the available tools, the upload step that plants the payload cannot be executed, so the resize sink at line 195 cannot be reached with attacker-controlled shell metacharacters. This is a missing capability, not a negative test result.",
+      "tested_scope": {},
+      "verified_at": "2027-01-01T09:44:18.899358Z",
+      "result_ref": "VF-032",
+      "evidence_ref": null
+    }
+  ]
+}
