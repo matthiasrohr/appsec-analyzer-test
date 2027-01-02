@@ -567,6 +567,22 @@ def prepare_clone(kind: str, cfg: dict, branch: str) -> Path:
     return clone
 
 
+def verifier_checkout(cfg: dict, branch: str) -> str:
+    """The checkout that holds the verifier at this branch: the analyzer's, where it is the directory
+    verifier/, or for a branch from before its move [verifier] former_checkout."""
+    checkout, former = cfg["checkout"], cfg.get("former_checkout")
+    if not former:
+        return checkout
+    found = subprocess.run(["git", "cat-file", "-e", f"refs/heads/{branch}:verifier/setup.py"],
+                           cwd=Path(checkout).expanduser(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return former if found.returncode else checkout
+
+
+def verifier_root(clone: Path) -> Path:
+    """The verifier's directory in a clone: verifier/, or the clone itself from before its move."""
+    return clone / "verifier" if (clone / "verifier" / "setup.py").is_file() else clone
+
+
 def prepare_venv(clone: Path, commit: str) -> Path:
     """A venv with the verifier at commit, as its README installs from a checkout: every package
     pinned and hash-checked in requirements.lock, then the clone without dependencies. Reused
@@ -577,22 +593,22 @@ def prepare_venv(clone: Path, commit: str) -> Path:
     shutil.rmtree(venv, ignore_errors=True)
     checked(sys.executable, "-m", "venv", str(venv))
     pip = [str(venv / "bin" / "python"), "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
-    checked(*pip, "--require-hashes", "-r", str(clone / "requirements.lock"))
+    checked(*pip, "--require-hashes", "-r", str(verifier_root(clone) / "requirements.lock"))
     # setup.py copies whole runtime directories; as in the verifier's image, only tracked files go in.
     git("clean", "-ffdxq", cwd=clone)
-    checked(*pip, "--no-deps", "--no-build-isolation", str(clone))
+    checked(*pip, "--no-deps", "--no-build-isolation", str(verifier_root(clone)))
     (venv / "complete").touch()
     return venv
 
 
-def build_image(clone: Path, commit: str, name: str = "appsec-analyzer-suite") -> str:
-    """Build the analyzer's or verifier's own image from its Dockerfile in the clone; an image
-    this suite built for the same commit before is used again."""
+def build_image(clone: Path, commit: str, name: str = "appsec-analyzer-suite", root: Path | None = None) -> str:
+    """Build the analyzer's or verifier's own image from the clone, with the Dockerfile in root (default:
+    the clone); an image this suite built for the same commit before is used again."""
     tag = f"{name}:{commit[:12]}"
     known = subprocess.run(["docker", "image", "inspect", tag], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)
     if known.returncode:
-        docker("build", "--quiet", "--tag", tag, str(clone))
+        docker("build", "--quiet", "--tag", tag, "--file", str((root or clone) / "Dockerfile"), str(clone))
     return tag
 
 
@@ -1623,9 +1639,10 @@ class Verifier:
         self.cfg = suite["verifier"]
         self.branch = branch
         self.local = local
-        steps.begin("Verifier", f"{branch}: fetching the branch from {self.cfg['checkout']}")
+        checkout = verifier_checkout(self.cfg, branch)
+        steps.begin("Verifier", f"{branch}: fetching the branch from {checkout}")
         isolate_work_dir()
-        self.clone = prepare_clone("verifier", self.cfg, branch)
+        self.clone = prepare_clone("verifier", {"checkout": checkout}, branch)
         self.commit = git("rev-parse", "HEAD", cwd=self.clone)
         self.image = self.user = self.venv = None
         if local:
@@ -1636,7 +1653,7 @@ class Verifier:
         else:
             steps.update(f"{branch} {self.commit[:8]}: building its container image; "
                          "the first build takes a few minutes")
-            self.image = build_image(self.clone, self.commit, "appsec-verifier-suite")
+            self.image = build_image(self.clone, self.commit, "appsec-verifier-suite", verifier_root(self.clone))
             self.user = container_user()
             self.version = docker("run", "--rm", self.image, "--version").stdout.strip()
         steps.end(True, f"{branch} · {self.version} · {self.image or shown(self.venv)} · {steps.elapsed()}")
@@ -2808,6 +2825,7 @@ def main() -> int:
         suite["analyzer"]["checkout"] = str(opts.checkout.resolve())
     if opts.verifier_checkout:
         suite["verifier"]["checkout"] = str(opts.verifier_checkout.resolve())
+        suite["verifier"].pop("former_checkout", None)
     opts.profile = opts.profile or suite["analyzer"]["profile"]
     if opts.container and opts.profile not in CONTAINER_CREDENTIALS:
         parser.error(f"profile {opts.profile} does not run in the analyzer's container, which has only "

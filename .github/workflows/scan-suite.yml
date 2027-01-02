@@ -231,10 +231,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The verifier is verifier/ in the analyzer's repository; branches from before its move are in its former one.
+      - name: Find the repository of the verifier
+        id: verifier
+        env:
+          VERIFIER: ${{ inputs.verifier }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          repository=$(python3 verifier-repository.py "$VERIFIER")
+          echo "verifier $VERIFIER from $repository"
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+
       - name: Check out the verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: appsec-foundry/appsec-verifier
+          repository: ${{ steps.verifier.outputs.repository }}
           ref: ${{ inputs.verifier }}
           path: .work/verifier-checkout
           fetch-depth: 0
@@ -254,7 +265,8 @@ jobs:
           fi
           # The verifier's claude profile needs the Claude CLI, as its image has it: the version
           # its Dockerfile pins, checked against the hash pinned there. No npm install script runs.
-          dockerfile=.work/verifier-checkout/Dockerfile
+          dockerfile=.work/verifier-checkout/verifier/Dockerfile
+          [ -f "$dockerfile" ] || dockerfile=.work/verifier-checkout/Dockerfile  # before its move
           version=$(sed -n 's/^ARG CLAUDE_CLI_VERSION=//p' "$dockerfile")
           sha512=$(sed -n 's/^ARG CLAUDE_CLI_SHA512_X64=//p' "$dockerfile")
           if [ -z "$version" ] || [ -z "$sha512" ]; then
