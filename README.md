@@ -309,6 +309,7 @@ Jeder veröffentlichte Lauf bekommt ein eigenes Verzeichnis `results/<ziel>/<tie
 ```
 results/juice-shop/standard/20261206-125000_dev_743fa223/
   appsec-assessment-juice-shop-standard.md / .yaml / .html   Report und Daten
+  appsec-assessment-juice-shop-standard.threats*.svg        Bedrohungsübersicht, hell und dunkel
   appsec-assessment-juice-shop-standard.figure*.svg         Diagramme
   appsec-assessment-juice-shop-standard.sarif.json
   sbom-juice-shop-standard.cdx.json                         Stückliste der Pakete (CycloneDX), nur mit --sca

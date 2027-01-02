@@ -239,9 +239,11 @@ def on_github(path: Path, kind: str = "tree") -> str:
 
 
 def caption(name: str) -> str:
-    """figure1b.svg: Figure 1b; data-flow-F-004.svg: Data flow F-004; abuse-case-AC-B-001_F-030.svg:
-    Abuse case AC-B-001 · F-030."""
+    """threats.svg: Threat overview; figure1b.svg: Figure 1b; data-flow-F-004.svg: Data flow F-004;
+    abuse-case-AC-B-001_F-030.svg: Abuse case AC-B-001 · F-030."""
     name = name.removesuffix(".svg").replace("_", " · ")
+    if name == "threats":
+        return "Threat overview"
     name = re.sub(r"^figure(?=\d)", "Figure ", name)
     return re.sub(r"^(data-flow|abuse-case)-", lambda m: m[1].replace("-", " ").capitalize() + " ", name)
 
@@ -257,8 +259,8 @@ def diagrams(run: Path, slug: str, files: list[Path], title: str) -> int:
     prefix = f"appsec-assessment-{slug}."
     names = {path.as_posix() for path in files if path.suffix == ".svg"}
     figures = []
-    # The report's figures first, then diagrams/.
-    for name in sorted(names, key=lambda name: ("/" in name, name)):
+    # The report's figures in its order, the threat overview first, then diagrams/.
+    for name in sorted(names, key=lambda name: ("/" in name, not name.startswith(f"{prefix}threats"), name)):
         light = name.removesuffix("-dark.svg") + ".svg"
         if name.endswith("-dark.svg") and light in names:
             continue
