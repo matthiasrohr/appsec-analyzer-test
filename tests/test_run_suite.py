@@ -662,6 +662,11 @@ class ResultsOfARun(unittest.TestCase):
             "  Findings     2\n               Medium     2  ━━━━━━━━\n  Mitigations  2 · 1 P2 · 1 P3\n")), [
                 "Security assessment of demo written in 3m", "Findings: 2 · Medium 2", "Mitigations: 2 · 1 P2 · 1 P3"])
 
+    def test_the_code_checks_row_of_analyzers_from_0_3(self):
+        self.assertEqual(suite.closing_summary(self.write(
+            "✓ Security assessment of demo written in 3m\n\n  Code checks  270 check results · 37 with findings\n")), [
+                "Security assessment of demo written in 3m", "Code checks: 270 check results · 37 with findings"])
+
     def test_the_verifier_rows_are_the_same_with_and_without_colour(self):
         verdicts = "Verdicts: 15 verified · 2 undecided · 66 unsupported or incomplete"
         run = "Run: 2h00m · 610 model calls · $12.25 of $30.00 at API prices"
@@ -673,6 +678,15 @@ class ResultsOfARun(unittest.TestCase):
             "                            T-040 (Technical QA needs attention)\n"
             "  Usage                     610 model calls · $12.25 of $30.00 at API prices\n"
             "  Status                    Partial\n")), [verdicts, run])
+        self.assertEqual(suite.verifier_summary(self.write(
+            "\x1b[1mVerification of juice-shop finished in 2h00m · claude-sonnet-5-5\x1b[0m\n\n"
+            "  \x1b[90mFindings    \x1b[0m \x1b[1m83\x1b[0m\x1b[90m · \x1b[0m17 tested\n"
+            "               \x1b[31mverified                 \x1b[0m  15\n"
+            "               undecided                   2\n               unsupported or incomplete  66\n"
+            "  Review       T-050 (2 open evidence issues)\n               T-040 (Technical QA needs attention)\n"
+            "  Cost         ≈ USD 12.25 of 30.00 at API prices · 610 model calls\n"
+            "  Details      Evidence review: 3 model calls · 4.00s\n"
+            "  Next steps   appsec-analyzer verify --resume\n")), [verdicts, run])
         self.assertEqual(suite.verifier_summary(self.write(
             "  Run           : 2h00m · 610 model calls · $12.25 of $30.00 at API prices\n"
             "  Verdicts      : 15 verified · 2 undecided ·\n                  66 unsupported or incomplete\n")),
