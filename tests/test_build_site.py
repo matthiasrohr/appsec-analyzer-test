@@ -169,6 +169,14 @@ class BuildSite(unittest.TestCase):
             self.assertIn((f"{path}/{figure}", f"Figure {number}"), LINK.findall(text))
             self.assertIn(f'<a href="{figure}">Figure {number}</a>', (self.site / path / "diagrams.html").read_text())
 
+    def test_the_threat_overview_comes_first(self):
+        run = self.publish("20270102-080606_dev_aaaaaaaa", [
+            f"appsec-assessment-{SLUG}.{end}" for end in ("figure1.svg", "threats.svg", "threats-dark.svg")])
+        self.index()
+        text = (self.site / run.relative_to(self.results) / "diagrams.html").read_text()
+        self.assertEqual(re.findall(r"<figcaption><a[^>]*>([^<]+)</a>", text), ["Threat overview", "Figure 1"])
+        self.assertIn(f'srcset="appsec-assessment-{SLUG}.threats-dark.svg"', text)
+
     def test_only_html_and_svg_reach_the_site(self):
         run = self.publish("20261220-080606_dev_4bd36fec",
                            [f"appsec-assessment-{SLUG}.{end}" for end in ("html", "md", "yaml", "sarif.json")]
