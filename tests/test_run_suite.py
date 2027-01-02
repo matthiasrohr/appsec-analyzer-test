@@ -1362,7 +1362,17 @@ class ReviewContext(unittest.TestCase):
                          ["/venv/bin/python", str(suite.COMBINE_SCRIPT)])
 
     def test_a_run_of_verifier_dev_is_combined_as_one_of_main(self):
-        self.run_combined(branch="dev")[1].assert_called_once()
+        for branch in ("dev", "dev-0.3"):
+            self.run_combined(branch=branch)[1].assert_called_once()
+
+    def test_the_development_branch_of_a_version_counts_as_dev_and_a_feature_branch_does_not(self):
+        for branch in ("main", "dev", "dev-0.3", "dev-1.10"):
+            self.assertTrue(suite.FULL_BRANCH.fullmatch(branch), branch)
+        for branch in ("dev-x", "dev-0.3-fix", "feature/dev-0.3", "development", ""):
+            self.assertFalse(suite.FULL_BRANCH.fullmatch(branch), branch)
+        # combine-verifications.py keeps its own copy.
+        self.assertIn(f'FULL_VERIFIER_BRANCH = re.compile(r"{suite.FULL_BRANCH.pattern}")',
+                      suite.COMBINE_SCRIPT.read_text())
 
     def test_no_combined_report_for_a_trial_a_first_verification_or_without_the_html_report(self):
         for case in ({"branch": "claude/x"}, {"published": False}, {"page": False}):
@@ -1488,6 +1498,58 @@ class LocalVerifier(unittest.TestCase):
             checked.reset_mock()
             self.assertEqual(suite.prepare_venv(Path("/clone"), "a" * 40), venv)
             checked.assert_not_called()
+
+
+class VerifierInTheAnalyzerRepository(unittest.TestCase):
+    """The verifier is verifier/ in the analyzer's repository; older branches are in its former one."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.checkout = self.root / "analyzer"
+        (self.checkout / "verifier").mkdir(parents=True)
+        self.git("init", "--quiet", "--initial-branch", "old")
+        self.git("commit", "--quiet", "--allow-empty", "-m", "before the move")
+        self.git("checkout", "--quiet", "-b", "feature/new")
+        for name in ("setup.py", "Dockerfile", "requirements.lock"):
+            (self.checkout / "verifier" / name).write_text("")
+        self.git("add", "--all")
+        self.git("commit", "--quiet", "-m", "move")
+        self.cfg = {"checkout": str(self.checkout), "former_checkout": "/former"}
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false",
+                        *args], cwd=self.checkout, check=True)
+
+    def test_the_branch_decides_which_checkout_is_used(self):
+        self.assertEqual(suite.verifier_checkout(self.cfg, "feature/new"), str(self.checkout))
+        self.assertEqual(suite.verifier_checkout(self.cfg, "old"), "/former")
+        self.assertEqual(suite.verifier_checkout(self.cfg, "only-in-the-former-one"), "/former")
+        # --verifier-checkout names the checkout: nothing else is looked at.
+        self.assertEqual(suite.verifier_checkout({"checkout": "/named"}, "old"), "/named")
+
+    def test_image_and_venv_are_built_from_the_directory_of_the_verifier(self):
+        root = suite.verifier_root(self.checkout)
+        self.assertEqual(root, self.checkout / "verifier")
+        self.assertEqual(suite.verifier_root(Path("/clone")), Path("/clone"))
+        with mock.patch.object(suite, "docker") as docker, \
+                mock.patch.object(suite.subprocess, "run", return_value=mock.Mock(returncode=1)):
+            suite.build_image(self.checkout, "a" * 40, "v", root)
+            suite.build_image(Path("/clone"), "b" * 40, "v")
+        # The context stays the whole clone: the Dockerfile reads the version from its Git directory.
+        self.assertEqual(docker.call_args_list[0].args[-3:], ("--file", str(root / "Dockerfile"), str(self.checkout)))
+        self.assertEqual(docker.call_args_list[1].args[-3:], ("--file", "/clone/Dockerfile", "/clone"))
+
+        def checked(*command):
+            if command[1:3] == ("-m", "venv"):
+                Path(command[3]).mkdir(parents=True)
+
+        with mock.patch.object(suite, "WORK", self.root / "work"), mock.patch.object(suite, "git"), \
+                mock.patch.object(suite, "checked", side_effect=checked) as calls:
+            suite.prepare_venv(self.checkout, "a" * 40)
+        self.assertIn(str(root / "requirements.lock"), calls.call_args_list[1].args)
+        self.assertEqual(calls.call_args_list[2].args[-1], str(root))
 
 
 if __name__ == "__main__":

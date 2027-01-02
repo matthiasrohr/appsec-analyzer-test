@@ -379,7 +379,7 @@ def static_layer(run: Path, slug: str, manifest: dict, files: list[Path], count:
     figures = f'<span class="count">{total[0]} findings</span>' if total else ""
     figures += f'<div class="parts small">{levels}</div>' if levels else ""
     if not href:
-        figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev and main '
+        figures += ('<p class="small muted">Data only: runs of analyzer branches other than dev, dev-X.Y and main '
                     "keep no report.</p>")
     profile = manifest.get("profile")
     return layer("static", "Static Assessment", ANALYZER,

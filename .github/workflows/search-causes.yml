@@ -118,13 +118,35 @@ jobs:
           path: analyzer
           persist-credentials: false
 
+      # The verifier is verifier/ in the analyzer's repository; branches from before its move are in its former one.
+      - name: Find the repository of the verifier
+        id: verifier
+        env:
+          VERIFIER: ${{ inputs.verifier }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          repository=$(python3 suite/verifier-repository.py "$VERIFIER")
+          echo "verifier $VERIFIER from $repository"
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+
       - name: Check out the verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: appsec-foundry/appsec-verifier
+          repository: ${{ steps.verifier.outputs.repository }}
           ref: ${{ inputs.verifier }}
-          path: verifier
+          path: verifier-checkout
           persist-credentials: false
+
+      # Claude finds the verifier under verifier/ and nowhere else, whichever repository it came from.
+      - name: Keep only the verifier's own directory
+        run: |
+          if [ -d verifier-checkout/verifier ]; then
+            mv verifier-checkout/verifier verifier
+            rm -rf verifier-checkout
+          else
+            mv verifier-checkout verifier
+          fi
+          rm -rf analyzer/verifier
 
       - name: Fetch the check of the run
         if: inputs.check
