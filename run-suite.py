@@ -88,7 +88,8 @@ DEPTHS = ("quick", "standard", "thorough")
 # output and the list of optional checks that failed. Other private working
 # files stay in .work.
 EXTRA_FILES = {"console.log": "console-{slug}.log", ".run-issues.json": "run-issues-{slug}.json"}
-SUMMARY_LABELS = ("Verdict", "Findings", "Risks", "Mitigations", "Verification",
+# "Code checks" is called "Verification" in the console of analyzers before 0.3.
+SUMMARY_LABELS = ("Verdict", "Findings", "Risks", "Mitigations", "Code checks", "Verification",
                   "Abuse cases", "Dependencies", "Cost")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # The longest labels fill their column, so one space separates them from the value.
@@ -119,8 +120,12 @@ VERIFY_WINDOW = dt.timedelta(hours=12)
 # Rows of the verifier's closing block in its console.log.
 VERIFIER_ROW = re.compile(r"^\s+(Verdicts|Run)\s*:\s*(\S.*)$")
 # The same block in colour: a headline with the duration, then rows without a colon, one verdict per line.
-VERIFIER_END = re.compile(r"^Verification (?:finished|interrupted)(?: (?:in|after) (\S.*))?$")
-VERIFIER_COLOURED_ROW = re.compile(r"^  (Verdicts|Usage)\s{2,}(\S.*)$")
+# From 0.3 it names the project and the model: "Verification of juice-shop finished in 11m24s · claude-sonnet-5-5".
+VERIFIER_END = re.compile(r"^Verification(?: of \S+)? (?:finished|interrupted)(?: (?:in|after) (\S.*?))?(?: · .*)?$")
+VERIFIER_COLOURED_ROW = re.compile(r"^  (Verdicts|Findings|Usage|Cost)\s{2,}(\S.*)$")
+# From 0.3 the count follows the verdict, and the cost comes first: "≈ USD 6.55 of 10.00 at API prices · 111 …".
+VERDICT_COUNT = re.compile(r"(\S.*?)\s{2,}(\d+)$")
+COST_FIRST = re.compile(r"≈ USD ([\d.]+) of ([\d.]+)([^·]*?) · (.*)$")
 DOLLARS = re.compile(r"\$([0-9]+(?:\.[0-9]+)?) of \$")
 # The end of an analyzer phase in its console.log:
 # "13:15:38  6/8 Consolidation     done   ~81%   25m   ~6m  4m09s · … · ≈ USD 0.86 · …"
@@ -984,13 +989,15 @@ def verifier_summary(console: Path) -> list[str]:
         took = VERIFIER_END.match(lines[ends[-1]]).group(1)
         for line in lines[ends[-1] + 1:]:
             if row := VERIFIER_COLOURED_ROW.match(line):
-                if row.group(1) == "Usage":
-                    rows.append("Run: " + " · ".join([*([took] if took else []), row.group(2)]))
-                else:
-                    rows.append(f"Verdicts: {row.group(2)}")
+                if row.group(1) in ("Usage", "Cost"):
+                    used = COST_FIRST.sub(r"\4 · $\1 of $\2\3", row.group(2))
+                    rows.append("Run: " + " · ".join([*([took] if took else []), used]))
+                else:  # "Findings" holds only the total, the verdicts follow
+                    rows.append("Verdicts: " + (row.group(2) if row.group(1) == "Verdicts" else ""))
             elif open_row and line.startswith(" " * 15):
                 # Each verdict has a line of its own; a long usage wraps between its parts.
-                rows[-1] += " · " + line.strip()
+                text = VERDICT_COUNT.sub(r"\2 \1", line.strip())
+                rows[-1] += text if rows[-1].endswith(": ") else " · " + text
                 continue
             open_row = bool(row)
         return rows
