@@ -1362,7 +1362,17 @@ class ReviewContext(unittest.TestCase):
                          ["/venv/bin/python", str(suite.COMBINE_SCRIPT)])
 
     def test_a_run_of_verifier_dev_is_combined_as_one_of_main(self):
-        self.run_combined(branch="dev")[1].assert_called_once()
+        for branch in ("dev", "dev-0.3"):
+            self.run_combined(branch=branch)[1].assert_called_once()
+
+    def test_the_development_branch_of_a_version_counts_as_dev_and_a_feature_branch_does_not(self):
+        for branch in ("main", "dev", "dev-0.3", "dev-1.10"):
+            self.assertTrue(suite.FULL_BRANCH.fullmatch(branch), branch)
+        for branch in ("dev-x", "dev-0.3-fix", "feature/dev-0.3", "development", ""):
+            self.assertFalse(suite.FULL_BRANCH.fullmatch(branch), branch)
+        # combine-verifications.py keeps its own copy.
+        self.assertIn(f'FULL_VERIFIER_BRANCH = re.compile(r"{suite.FULL_BRANCH.pattern}")',
+                      suite.COMBINE_SCRIPT.read_text())
 
     def test_no_combined_report_for_a_trial_a_first_verification_or_without_the_html_report(self):
         for case in ({"branch": "claude/x"}, {"published": False}, {"page": False}):
